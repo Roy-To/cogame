@@ -43,6 +43,8 @@ var first_battle_block_bonus = 0
 var reward_choice_bonus = 0
 var elite_reward_boost = 0
 
+var battle = {}
+
 var ending_id = ""
 var ending_title = ""
 var ending_text = ""
@@ -51,7 +53,7 @@ var log = []
 var last_message = ""
 
 func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persistent_flags: Dictionary) -> void:
-	var player = config.get("player", {})
+	var player = _ensure_dict(config.get("player", {}))
 	day = 1
 	phase = "day"
 	max_hp = int(player.get("max_hp", 70))
@@ -65,9 +67,9 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	retire_count = 0
 	deck = []
 	for card in starting_deck:
-		deck.append(card.duplicate(true))
+		deck.append(_clone(card))
 	relics = []
-	flags = persistent_flags.duplicate(true)
+	flags = _clone(persistent_flags)
 	seen_events = {}
 	day_actions_left = 2
 	day_actions_used = []
@@ -86,6 +88,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	first_battle_block_bonus = 0
 	reward_choice_bonus = 0
 	elite_reward_boost = 0
+	battle = {}
 	ending_id = ""
 	ending_title = ""
 	ending_text = ""
@@ -96,5 +99,98 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 func log_event(text: String) -> void:
 	last_message = text
 	log.append("Loop %d Day %d: %s" % [loop_index, day, text])
-	if log.size() > 24:
+	if log.size() > 32:
 		log.remove_at(0)
+
+func to_dict() -> Dictionary:
+	return {
+		"day": day,
+		"phase": phase,
+		"hp": hp,
+		"max_hp": max_hp,
+		"mp": mp,
+		"ap": ap,
+		"energy": energy,
+		"bf": bf,
+		"st": st,
+		"loop_index": loop_index,
+		"retire_count": retire_count,
+		"deck": _clone(deck),
+		"relics": _clone(relics),
+		"flags": _clone(flags),
+		"seen_events": _clone(seen_events),
+		"day_actions_left": day_actions_left,
+		"day_actions_used": _clone(day_actions_used),
+		"night_nodes": _clone(night_nodes),
+		"current_node_index": current_node_index,
+		"current_event": _clone(current_event),
+		"pending_return_phase": pending_return_phase,
+		"pending_advance_node": pending_advance_node,
+		"pending_card_choices": _clone(pending_card_choices),
+		"pending_delete_choices": _clone(pending_delete_choices),
+		"pending_memory_boss": _clone(pending_memory_boss),
+		"pending_backflow": _clone(pending_backflow),
+		"pending_forced_event_id": pending_forced_event_id,
+		"pending_enemy_warp": _clone(pending_enemy_warp),
+		"night_start_heal_bonus": night_start_heal_bonus,
+		"first_battle_block_bonus": first_battle_block_bonus,
+		"reward_choice_bonus": reward_choice_bonus,
+		"elite_reward_boost": elite_reward_boost,
+		"battle": _clone(battle),
+		"ending_id": ending_id,
+		"ending_title": ending_title,
+		"ending_text": ending_text,
+		"log": _clone(log),
+		"last_message": last_message
+	}
+
+func from_dict(payload: Dictionary) -> void:
+	day = int(payload.get("day", 1))
+	phase = str(payload.get("phase", "day"))
+	hp = int(payload.get("hp", 70))
+	max_hp = int(payload.get("max_hp", 70))
+	mp = int(payload.get("mp", 18))
+	ap = int(payload.get("ap", 0))
+	energy = int(payload.get("energy", 3))
+	bf = int(payload.get("bf", 0))
+	st = int(payload.get("st", 0))
+	loop_index = int(payload.get("loop_index", 1))
+	retire_count = int(payload.get("retire_count", 0))
+	deck = _clone(_ensure_array(payload.get("deck", [])))
+	relics = _clone(_ensure_array(payload.get("relics", [])))
+	flags = _clone(_ensure_dict(payload.get("flags", {})))
+	seen_events = _clone(_ensure_dict(payload.get("seen_events", {})))
+	day_actions_left = int(payload.get("day_actions_left", 2))
+	day_actions_used = _clone(_ensure_array(payload.get("day_actions_used", [])))
+	night_nodes = _clone(_ensure_array(payload.get("night_nodes", [])))
+	current_node_index = int(payload.get("current_node_index", 0))
+	current_event = _clone(_ensure_dict(payload.get("current_event", {})))
+	pending_return_phase = str(payload.get("pending_return_phase", ""))
+	pending_advance_node = bool(payload.get("pending_advance_node", false))
+	pending_card_choices = _clone(_ensure_array(payload.get("pending_card_choices", [])))
+	pending_delete_choices = _clone(_ensure_array(payload.get("pending_delete_choices", [])))
+	pending_memory_boss = _clone(_ensure_dict(payload.get("pending_memory_boss", {})))
+	pending_backflow = _clone(_ensure_array(payload.get("pending_backflow", [])))
+	pending_forced_event_id = str(payload.get("pending_forced_event_id", ""))
+	pending_enemy_warp = _clone(_ensure_dict(payload.get("pending_enemy_warp", {})))
+	night_start_heal_bonus = int(payload.get("night_start_heal_bonus", 0))
+	first_battle_block_bonus = int(payload.get("first_battle_block_bonus", 0))
+	reward_choice_bonus = int(payload.get("reward_choice_bonus", 0))
+	elite_reward_boost = int(payload.get("elite_reward_boost", 0))
+	battle = _clone(_ensure_dict(payload.get("battle", {})))
+	ending_id = str(payload.get("ending_id", ""))
+	ending_title = str(payload.get("ending_title", ""))
+	ending_text = str(payload.get("ending_text", ""))
+	log = _clone(_ensure_array(payload.get("log", [])))
+	last_message = str(payload.get("last_message", ""))
+
+func _clone(value):
+	if typeof(value) == TYPE_DICTIONARY or typeof(value) == TYPE_ARRAY:
+		return value.duplicate(true)
+	return value
+
+func _ensure_array(value) -> Array:
+	return value if typeof(value) == TYPE_ARRAY else []
+
+func _ensure_dict(value) -> Dictionary:
+	return value if typeof(value) == TYPE_DICTIONARY else {}

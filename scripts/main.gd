@@ -22,6 +22,11 @@ func _ready() -> void:
 	_build_ui()
 	_refresh_ui()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		if director != null:
+			director.save_run()
+
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
@@ -48,7 +53,7 @@ func _build_ui() -> void:
 	layout.add_child(title)
 
 	var subtitle = Label.new()
-	subtitle.text = "memory_night_pack.zip のデータを取り込んだ Godot プロトタイプ。昼2行動、夜テンプレート、BF/ST、ボスメモリ選択。"
+	subtitle.text = "カード戦闘、BF/ST、ボスメモリ、ループ自動保存まで含むプロトタイプ。"
 	subtitle.modulate = Color("c7d2fe")
 	layout.add_child(subtitle)
 
@@ -59,7 +64,7 @@ func _build_ui() -> void:
 
 	status_text = _make_panel(columns, "Run Status")
 	narrative_text = _make_panel(columns, "Scene")
-	deck_text = _make_panel(columns, "Deck")
+	deck_text = _make_panel(columns, "Deck / Battle")
 
 	var action_panel = PanelContainer.new()
 	action_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -67,7 +72,7 @@ func _build_ui() -> void:
 
 	var action_box = VBoxContainer.new()
 	action_box.add_theme_constant_override("separation", 12)
-	action_box.custom_minimum_size = Vector2(0, 170)
+	action_box.custom_minimum_size = Vector2(0, 220)
 	action_panel.add_child(action_box)
 
 	phase_label = Label.new()
@@ -80,9 +85,9 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	action_box.add_child(grid)
 
-	for i in range(12):
+	for i in range(16):
 		var button = Button.new()
-		button.custom_minimum_size = Vector2(220, 44)
+		button.custom_minimum_size = Vector2(220, 52)
 		button.visible = false
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(_on_action_pressed.bind(i))
@@ -140,7 +145,7 @@ func _refresh_ui() -> void:
 	deck_text.text = director.deck_text()
 	log_text.text = director.log_text()
 	phase_label.text = _phase_title(state.phase)
-	footer_label.text = "data/: cards, events, enemies, bosses, endings を取り込み済み。1周目は病院ED固定、再スタートで loop_index が進む。"
+	footer_label.text = "自動保存: user://run_save.json。起動時に続きから再開、Ending 後は次ループ開始。"
 	_render_actions()
 
 func _render_actions() -> void:
@@ -200,6 +205,16 @@ func _build_actions() -> Array:
 				_action("見る", "final", "see"),
 				_action("閉じる", "final", "close")
 			]
+		"battle":
+			var battle_actions = []
+			for i in range(state.battle.get("hand", []).size()):
+				var card = state.battle.get("hand", [])[i]
+				var cost = int(card.get("cost", -1))
+				var disabled = cost < 0 or cost > int(state.battle.get("energy", 0))
+				var prefix = "X " if cost < 0 else "%dE " % cost
+				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled))
+			battle_actions.append(_action("ターン終了", "battle_end_turn", ""))
+			return battle_actions
 		"card_reward":
 			var reward_actions = []
 			for i in range(state.pending_card_choices.size()):
@@ -246,6 +261,10 @@ func _on_action_pressed(index: int) -> void:
 			director.resolve_elite_offer(str(item.get("arg", "")) == "fight")
 		"final":
 			director.resolve_final_choice(str(item.get("arg", "")) == "see")
+		"battle_card":
+			director.play_battle_card(int(item.get("arg", "0")))
+		"battle_end_turn":
+			director.end_battle_turn()
 		"pick_card":
 			director.choose_card_reward(int(item.get("arg", "0")))
 		"skip_card":
@@ -258,6 +277,7 @@ func _on_action_pressed(index: int) -> void:
 			director.resolve_memory_choice(str(item.get("arg", "")))
 		"new_run":
 			director.begin_new_run()
+	director.save_run()
 	_refresh_ui()
 
 func _phase_title(phase: String) -> String:
@@ -274,6 +294,8 @@ func _phase_title(phase: String) -> String:
 			return "Elite Choice"
 		"final_choice":
 			return "Final Gate"
+		"battle":
+			return "Battle"
 		"card_reward":
 			return "Card Reward"
 		"card_delete":
