@@ -363,5 +363,83 @@
         ]
       }
     ]
+  },
+  {
+    "id": "ev_night_stairwell",
+    "title": "階段の踊り場",
+    "conditions": [],
+    "text": "下へ続く階段なのに、見下ろすほど上から音が落ちてくる。",
+    "choices": [
+      {
+        "id": "c_descend",
+        "label": "一段ずつ降りる",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "atk_alarm_spike",
+            "count": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "id": "c_count",
+        "label": "段数を数える",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_sub",
+            "amount": 12
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_curtain",
+    "title": "カーテンの向こう",
+    "conditions": [],
+    "text": "白いカーテンが風もないのに揺れている。向こう側に誰かが立っている気がした。",
+    "choices": [
+      {
+        "id": "c_hide",
+        "label": "息を潜める",
+        "effects": [
+          {
+            "op": "hp_heal",
+            "amount": 8
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_block_start",
+            "turns": 1,
+            "meta": {
+              "amount": 6
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_open",
+        "label": "引き開ける",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "rare_pulse_check",
+            "count": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 22
+          }
+        ]
+      }
+    ]
   }
 ]

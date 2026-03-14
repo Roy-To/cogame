@@ -19,14 +19,15 @@ var battle_kinds = {}
 var boss_names = []
 
 func _init() -> void:
-	save_manager.delete_save()
+	save_manager.delete_save(1)
 	_boot_fresh(1337)
 	_run()
 
 func _boot_fresh(seed: int) -> void:
 	state = RunState.new()
 	director = RunDirector.new()
-	director.setup(state)
+	director.setup(state, 1, false)
+	director.begin_new_run()
 	director.rng.seed = seed
 	director.save_run()
 
@@ -89,7 +90,7 @@ func _verify_save_reload() -> void:
 	}
 	var reloaded_state = RunState.new()
 	var reloaded_director = RunDirector.new()
-	reloaded_director.setup(reloaded_state)
+	reloaded_director.setup(reloaded_state, 1, true)
 	if reloaded_state.day != snapshot["day"] or reloaded_state.phase != snapshot["phase"] or reloaded_state.loop_index != snapshot["loop_index"] or reloaded_state.hp != snapshot["hp"] or reloaded_state.deck.size() != snapshot["deck_size"]:
 		push_error("Save reload mismatch")
 		quit(1)

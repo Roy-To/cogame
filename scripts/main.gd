@@ -2,154 +2,1103 @@ extends Control
 
 const RunState = preload("res://scripts/core/run_state.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
+const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 
-var state
-var director
+const BG_BASE = Color("09111d")
+const BG_DEEP = Color("132238")
+const PANEL_BG = Color("122033")
+const PANEL_EDGE = Color("3a5b74")
+const TEXT_MAIN = Color("f6efe4")
+const TEXT_MUTE = Color("a9c0cf")
+const TEXT_SOFT = Color("7f98aa")
+const GOLD = Color("e8b968")
+const TEAL = Color("79d2be")
+const RED = Color("d36b62")
+const BLUE = Color("6ca2ff")
+const SLOT_COLORS = [Color("87d6c4"), Color("f4c96b"), Color("ee8a72")]
 
-var status_text
-var narrative_text
-var deck_text
-var phase_label
-var log_text
+var save_manager = SaveManagerClass.new()
+
+var state = null
+var director = null
+var session_active = false
+var selected_slot = SaveManagerClass.DEFAULT_SLOT
+
+var game_root
+var title_overlay
+var title_resume_button
+var title_status_label
+var title_emblem_rect
+var slot_cards = []
+var ambient_nodes = []
+var reveal_nodes = []
+
+var slot_badge = {}
+var phase_badge = {}
+var loop_badge = {}
+var header_blurb
 var footer_label
+var title_button
+
+var hp_metric = {}
+var bf_metric = {}
+var st_metric = {}
+var mp_value
+var ap_value
+var energy_value
+var retire_value
+var route_flow
+var relics_text
+var flags_text
+var pending_text
+
+var scene_title_label
+var scene_body_text
+var scene_detail_text
+var battle_title_label
+var battle_intent_label
+var battle_text
+var log_text
+var action_header_label
+var action_hint_label
 var action_buttons = []
 var current_actions = []
 
 func _ready() -> void:
-	state = RunState.new()
-	director = RunDirector.new()
-	director.setup(state)
 	_build_ui()
-	_refresh_ui()
+	_show_title_overlay(false)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
-		if director != null:
+		if session_active and director != null:
 			director.save_run()
+
+func _process(_delta: float) -> void:
+	var time_s = float(Time.get_ticks_msec()) / 1000.0
+	for item in ambient_nodes:
+		var node = item["node"]
+		var base = item["base"]
+		var speed = float(item["speed"])
+		var amplitude = float(item["amplitude"])
+		var phase = float(item["phase"])
+		node.position = base + Vector2(cos(time_s * speed + phase), sin(time_s * speed * 0.8 + phase)) * amplitude
+		node.modulate.a = float(item["alpha"]) + sin(time_s * speed + phase) * 0.05
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_background()
+	_build_game_root()
+	_build_title_overlay()
 
-	var background = ColorRect.new()
-	background.color = Color("101726")
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+func _build_background() -> void:
+	var base = ColorRect.new()
+	base.color = BG_BASE
+	base.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(base)
 
-	var root = MarginContainer.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("margin_left", 24)
-	root.add_theme_constant_override("margin_top", 24)
-	root.add_theme_constant_override("margin_right", 24)
-	root.add_theme_constant_override("margin_bottom", 24)
-	add_child(root)
+	var gradient_rect = TextureRect.new()
+	gradient_rect.texture = _gradient_texture(Vector2i(1600, 900), [BG_BASE, BG_DEEP, Color("1b3450")], GradientTexture2D.FILL_LINEAR, Vector2(0.0, 0.0), Vector2(1.0, 1.0))
+	gradient_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	gradient_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gradient_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	gradient_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gradient_rect.modulate = Color(1, 1, 1, 0.95)
+	add_child(gradient_rect)
 
-	var layout = VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 16)
-	root.add_child(layout)
+	var emblem = _make_emblem(Vector2(360, 360), SLOT_COLORS[0], Color("18314a"), GOLD)
+	emblem.position = Vector2(980, -40)
+	emblem.rotation = deg_to_rad(10.0)
+	emblem.modulate = Color(0.85, 0.95, 1.0, 0.08)
+	add_child(emblem)
+
+	for item in [
+		{"size": Vector2(420, 420), "base": Vector2(80, 80), "color": Color("4cccb4"), "speed": 0.14, "amplitude": 24.0, "phase": 0.2, "alpha": 0.18},
+		{"size": Vector2(340, 340), "base": Vector2(1080, 460), "color": Color("f0bd61"), "speed": 0.11, "amplitude": 18.0, "phase": 1.4, "alpha": 0.14},
+		{"size": Vector2(280, 280), "base": Vector2(860, 120), "color": Color("79a4ff"), "speed": 0.18, "amplitude": 20.0, "phase": 2.1, "alpha": 0.12}
+	]:
+		var glow = TextureRect.new()
+		glow.texture = _radial_glow_texture(Vector2i(int(item["size"].x), int(item["size"].y)), item["color"])
+		glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		glow.stretch_mode = TextureRect.STRETCH_SCALE
+		glow.custom_minimum_size = item["size"]
+		glow.size = item["size"]
+		glow.position = item["base"]
+		glow.modulate = Color(1, 1, 1, item["alpha"])
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(glow)
+		ambient_nodes.append({
+			"node": glow,
+			"base": item["base"],
+			"speed": item["speed"],
+			"amplitude": item["amplitude"],
+			"phase": item["phase"],
+			"alpha": item["alpha"]
+		})
+
+func _build_game_root() -> void:
+	game_root = MarginContainer.new()
+	game_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	game_root.add_theme_constant_override("margin_left", 24)
+	game_root.add_theme_constant_override("margin_top", 24)
+	game_root.add_theme_constant_override("margin_right", 24)
+	game_root.add_theme_constant_override("margin_bottom", 20)
+	game_root.visible = false
+	add_child(game_root)
+
+	var shell = VBoxContainer.new()
+	shell.add_theme_constant_override("separation", 16)
+	game_root.add_child(shell)
+
+	var header = PanelContainer.new()
+	_apply_panel_style(header, PANEL_BG, PANEL_EDGE, 24)
+	shell.add_child(header)
+	reveal_nodes.append(header)
+
+	var header_box = VBoxContainer.new()
+	header_box.add_theme_constant_override("separation", 12)
+	header.add_child(header_box)
+
+	var header_row = HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 12)
+	header_box.add_child(header_row)
+
+	var title_box = VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 4)
+	header_row.add_child(title_box)
 
 	var title = Label.new()
-	title.text = "CoGame: Memory Night Prototype"
-	title.add_theme_font_size_override("font_size", 28)
-	layout.add_child(title)
+	title.text = "Memory Night"
+	title.add_theme_font_size_override("font_size", 32)
+	title.modulate = TEXT_MAIN
+	title_box.add_child(title)
 
 	var subtitle = Label.new()
-	subtitle.text = "カード戦闘、BF/ST、ボスメモリ、ループ自動保存まで含むプロトタイプ。"
-	subtitle.modulate = Color("c7d2fe")
-	layout.add_child(subtitle)
+	subtitle.text = "少女の昼と夢の夜を、7日で折り返していくカードローグライク。"
+	subtitle.modulate = TEXT_MUTE
+	subtitle.add_theme_font_size_override("font_size", 14)
+	title_box.add_child(subtitle)
 
-	var columns = HBoxContainer.new()
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation", 16)
-	layout.add_child(columns)
+	header_blurb = Label.new()
+	header_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	header_blurb.modulate = TEXT_MAIN
+	header_blurb.add_theme_font_size_override("font_size", 18)
+	title_box.add_child(header_blurb)
 
-	status_text = _make_panel(columns, "Run Status")
-	narrative_text = _make_panel(columns, "Scene")
-	deck_text = _make_panel(columns, "Deck / Battle")
+	var header_right = VBoxContainer.new()
+	header_right.alignment = BoxContainer.ALIGNMENT_END
+	header_right.add_theme_constant_override("separation", 10)
+	header_row.add_child(header_right)
 
-	var action_panel = PanelContainer.new()
-	action_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layout.add_child(action_panel)
+	var chip_flow = HFlowContainer.new()
+	chip_flow.alignment = FlowContainer.ALIGNMENT_END
+	chip_flow.add_theme_constant_override("h_separation", 8)
+	chip_flow.add_theme_constant_override("v_separation", 8)
+	header_right.add_child(chip_flow)
 
-	var action_box = VBoxContainer.new()
-	action_box.add_theme_constant_override("separation", 12)
-	action_box.custom_minimum_size = Vector2(0, 220)
-	action_panel.add_child(action_box)
+	slot_badge = _make_chip(chip_flow, "SLOT 1", SLOT_COLORS[0].darkened(0.75), SLOT_COLORS[0])
+	phase_badge = _make_chip(chip_flow, "TITLE", Color("2b3550"), BLUE)
+	loop_badge = _make_chip(chip_flow, "Loop 1 / Day 1", Color("352a22"), GOLD)
 
-	phase_label = Label.new()
-	phase_label.add_theme_font_size_override("font_size", 20)
-	action_box.add_child(phase_label)
+	var button_row = HBoxContainer.new()
+	button_row.alignment = BoxContainer.ALIGNMENT_END
+	button_row.add_theme_constant_override("separation", 8)
+	header_right.add_child(button_row)
 
-	var grid = GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	action_box.add_child(grid)
+	title_button = Button.new()
+	title_button.text = "タイトルへ"
+	_style_button(title_button, "neutral")
+	title_button.pressed.connect(_show_title_overlay.bind(true))
+	button_row.add_child(title_button)
 
-	for i in range(16):
+	var content = HBoxContainer.new()
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 16)
+	shell.add_child(content)
+
+	var left_col = VBoxContainer.new()
+	left_col.custom_minimum_size = Vector2(300, 0)
+	left_col.add_theme_constant_override("separation", 16)
+	content.add_child(left_col)
+
+	var center_col = VBoxContainer.new()
+	center_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_col.add_theme_constant_override("separation", 16)
+	content.add_child(center_col)
+
+	var right_col = VBoxContainer.new()
+	right_col.custom_minimum_size = Vector2(340, 0)
+	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 16)
+	content.add_child(right_col)
+
+	var player_panel = _make_panel(left_col, "Run Status", TEAL, 250)
+	hp_metric = _make_metric_row(player_panel["body"], "HP", RED, true, 70)
+	bf_metric = _make_metric_row(player_panel["body"], "BF", GOLD, true, 30)
+	st_metric = _make_metric_row(player_panel["body"], "ST", Color("d98cc6"), true, 100)
+	mp_value = _make_value_row(player_panel["body"], "MP", TEAL)
+	ap_value = _make_value_row(player_panel["body"], "AP", GOLD)
+	energy_value = _make_value_row(player_panel["body"], "Base Energy", BLUE)
+	retire_value = _make_value_row(player_panel["body"], "Retire", TEXT_MUTE)
+
+	var route_panel = _make_panel(left_col, "Night Route", BLUE, 150)
+	route_flow = HFlowContainer.new()
+	route_flow.add_theme_constant_override("h_separation", 8)
+	route_flow.add_theme_constant_override("v_separation", 8)
+	route_panel["body"].add_child(route_flow)
+
+	var memory_panel = _make_panel(left_col, "Relics / Flags", GOLD, 190)
+	relics_text = _make_rich(memory_panel["body"], 68)
+	flags_text = _make_rich(memory_panel["body"], 68)
+	pending_text = _make_rich(memory_panel["body"], 56)
+
+	var scene_panel = _make_panel(center_col, "Current Scene", GOLD, 280)
+	scene_title_label = Label.new()
+	scene_title_label.modulate = TEXT_MAIN
+	scene_title_label.add_theme_font_size_override("font_size", 28)
+	scene_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scene_panel["body"].add_child(scene_title_label)
+
+	scene_detail_text = Label.new()
+	scene_detail_text.modulate = TEXT_MUTE
+	scene_detail_text.add_theme_font_size_override("font_size", 13)
+	scene_detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scene_panel["body"].add_child(scene_detail_text)
+
+	scene_body_text = _make_rich(scene_panel["body"], 220)
+	scene_body_text.scroll_active = true
+
+	var action_panel = _make_panel(center_col, "Action Deck", TEAL, 260)
+	action_header_label = Label.new()
+	action_header_label.modulate = TEXT_MAIN
+	action_header_label.add_theme_font_size_override("font_size", 20)
+	action_panel["body"].add_child(action_header_label)
+
+	action_hint_label = Label.new()
+	action_hint_label.modulate = TEXT_MUTE
+	action_hint_label.add_theme_font_size_override("font_size", 13)
+	action_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	action_panel["body"].add_child(action_hint_label)
+
+	var action_scroll = ScrollContainer.new()
+	action_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	action_scroll.custom_minimum_size = Vector2(0, 210)
+	action_panel["body"].add_child(action_scroll)
+
+	var action_grid = GridContainer.new()
+	action_grid.columns = 3
+	action_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_grid.add_theme_constant_override("h_separation", 10)
+	action_grid.add_theme_constant_override("v_separation", 10)
+	action_scroll.add_child(action_grid)
+
+	for i in range(18):
 		var button = Button.new()
-		button.custom_minimum_size = Vector2(220, 52)
 		button.visible = false
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size = Vector2(0, 74)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_action_pressed.bind(i))
-		grid.add_child(button)
+		_style_button(button, "neutral")
+		action_grid.add_child(button)
 		action_buttons.append(button)
 
-	var log_panel = PanelContainer.new()
-	log_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layout.add_child(log_panel)
+	var battle_panel = _make_panel(right_col, "Deck / Battle", RED, 260)
+	battle_title_label = Label.new()
+	battle_title_label.modulate = TEXT_MAIN
+	battle_title_label.add_theme_font_size_override("font_size", 22)
+	battle_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	battle_panel["body"].add_child(battle_title_label)
 
-	var log_box = VBoxContainer.new()
-	log_panel.add_child(log_box)
+	battle_intent_label = Label.new()
+	battle_intent_label.modulate = TEXT_MUTE
+	battle_intent_label.add_theme_font_size_override("font_size", 13)
+	battle_intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	battle_panel["body"].add_child(battle_intent_label)
 
-	var log_title = Label.new()
-	log_title.text = "Recent Log"
-	log_box.add_child(log_title)
+	battle_text = _make_rich(battle_panel["body"], 220)
 
-	log_text = RichTextLabel.new()
-	log_text.fit_content = false
+	var log_panel = _make_panel(right_col, "Recent Log", Color("77b6ff"), 280)
+	log_text = _make_rich(log_panel["body"], 280)
 	log_text.scroll_active = true
 	log_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	log_text.custom_minimum_size = Vector2(0, 200)
-	log_box.add_child(log_text)
 
 	footer_label = Label.new()
-	footer_label.modulate = Color("93c5fd")
-	layout.add_child(footer_label)
+	footer_label.modulate = TEXT_SOFT
+	footer_label.add_theme_font_size_override("font_size", 12)
+	shell.add_child(footer_label)
 
-func _make_panel(parent: Node, title_text: String) -> RichTextLabel:
+func _build_title_overlay() -> void:
+	title_overlay = ColorRect.new()
+	title_overlay.color = Color(0.03, 0.05, 0.09, 0.92)
+	title_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(title_overlay)
+
+	var overlay_margin = MarginContainer.new()
+	overlay_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay_margin.add_theme_constant_override("margin_left", 42)
+	overlay_margin.add_theme_constant_override("margin_top", 42)
+	overlay_margin.add_theme_constant_override("margin_right", 42)
+	overlay_margin.add_theme_constant_override("margin_bottom", 42)
+	title_overlay.add_child(overlay_margin)
+
+	var overlay_shell = VBoxContainer.new()
+	overlay_shell.alignment = BoxContainer.ALIGNMENT_CENTER
+	overlay_shell.add_theme_constant_override("separation", 20)
+	overlay_margin.add_child(overlay_shell)
+
+	var hero = PanelContainer.new()
+	_apply_panel_style(hero, Color("112033"), Color("436a82"), 30)
+	overlay_shell.add_child(hero)
+
+	var hero_box = VBoxContainer.new()
+	hero_box.add_theme_constant_override("separation", 16)
+	hero.add_child(hero_box)
+
+	title_emblem_rect = _make_emblem(Vector2(140, 140), SLOT_COLORS[0], Color("18314a"), GOLD)
+	title_emblem_rect.modulate = Color(1, 1, 1, 0.9)
+	hero_box.add_child(title_emblem_rect)
+
+	var title = Label.new()
+	title.text = "Memory Night"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.modulate = TEXT_MAIN
+	title.add_theme_font_size_override("font_size", 36)
+	hero_box.add_child(title)
+
+	var intro = Label.new()
+	intro.text = "昼は生活の選択、夜は夢のダンジョン。続きから入るか、新しい 7 日を始めるかを選ぶ。"
+	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.modulate = TEXT_MUTE
+	intro.add_theme_font_size_override("font_size", 15)
+	hero_box.add_child(intro)
+
+	title_status_label = Label.new()
+	title_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_status_label.modulate = TEXT_SOFT
+	title_status_label.add_theme_font_size_override("font_size", 12)
+	hero_box.add_child(title_status_label)
+
+	title_resume_button = Button.new()
+	title_resume_button.text = "ゲームに戻る"
+	_style_button(title_resume_button, "memory")
+	title_resume_button.pressed.connect(_resume_from_title)
+	hero_box.add_child(title_resume_button)
+
+	var slots_wrap = HBoxContainer.new()
+	slots_wrap.add_theme_constant_override("separation", 14)
+	overlay_shell.add_child(slots_wrap)
+
+	for slot_id in range(1, SaveManagerClass.SLOT_COUNT + 1):
+		var card = PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(0, 280)
+		_apply_panel_style(card, Color("101c2d"), SLOT_COLORS[slot_id - 1], 24)
+		slots_wrap.add_child(card)
+
+		var card_box = VBoxContainer.new()
+		card_box.add_theme_constant_override("separation", 12)
+		card.add_child(card_box)
+
+		var title_row = HBoxContainer.new()
+		card_box.add_child(title_row)
+
+		var slot_title = Label.new()
+		slot_title.text = "SLOT %d" % slot_id
+		slot_title.modulate = TEXT_MAIN
+		slot_title.add_theme_font_size_override("font_size", 20)
+		title_row.add_child(slot_title)
+
+		var slot_tag = Label.new()
+		slot_tag.text = ""
+		slot_tag.modulate = SLOT_COLORS[slot_id - 1]
+		title_row.add_child(slot_tag)
+
+		var summary = Label.new()
+		summary.modulate = TEXT_MAIN
+		summary.add_theme_font_size_override("font_size", 15)
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card_box.add_child(summary)
+
+		var meta = Label.new()
+		meta.modulate = TEXT_MUTE
+		meta.add_theme_font_size_override("font_size", 12)
+		meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card_box.add_child(meta)
+
+		var body = Label.new()
+		body.modulate = TEXT_SOFT
+		body.add_theme_font_size_override("font_size", 12)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		card_box.add_child(body)
+
+		var button_box = VBoxContainer.new()
+		button_box.add_theme_constant_override("separation", 8)
+		card_box.add_child(button_box)
+
+		var continue_button = Button.new()
+		continue_button.text = "続きから"
+		_style_button(continue_button, "slot_%d" % slot_id)
+		continue_button.pressed.connect(_start_slot.bind(slot_id, true))
+		button_box.add_child(continue_button)
+
+		var new_button = Button.new()
+		new_button.text = "このスロットで開始"
+		_style_button(new_button, "memory")
+		new_button.pressed.connect(_start_slot.bind(slot_id, false))
+		button_box.add_child(new_button)
+
+		var delete_button = Button.new()
+		delete_button.text = "保存を削除"
+		_style_button(delete_button, "danger")
+		delete_button.pressed.connect(_delete_slot.bind(slot_id))
+		button_box.add_child(delete_button)
+
+		slot_cards.append({
+			"panel": card,
+			"slot_title": slot_title,
+			"slot_tag": slot_tag,
+			"summary": summary,
+			"meta": meta,
+			"body": body,
+			"continue": continue_button,
+			"new": new_button,
+			"delete": delete_button
+		})
+
+func _make_panel(parent: Node, title_text: String, accent: Color, min_height: float = 0.0) -> Dictionary:
 	var panel = PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if min_height > 0.0:
+		panel.custom_minimum_size = Vector2(0, min_height)
+	_apply_panel_style(panel, PANEL_BG, accent, 22)
 	parent.add_child(panel)
+	reveal_nodes.append(panel)
 
 	var box = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
+
+	var title_row = HBoxContainer.new()
+	box.add_child(title_row)
 
 	var title = Label.new()
 	title.text = title_text
+	title.modulate = TEXT_MAIN
 	title.add_theme_font_size_override("font_size", 18)
-	box.add_child(title)
+	title_row.add_child(title)
 
-	var content = RichTextLabel.new()
-	content.fit_content = false
-	content.scroll_active = true
-	content.custom_minimum_size = Vector2(0, 270)
-	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(content)
-	return content
+	var line = ColorRect.new()
+	line.color = accent
+	line.custom_minimum_size = Vector2(0, 2)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(line)
+
+	var body = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(body)
+	return {"panel": panel, "body": body}
+
+func _make_metric_row(parent: Node, label_text: String, fill_color: Color, with_bar: bool, max_value: int) -> Dictionary:
+	var row = VBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	parent.add_child(row)
+
+	var head = HBoxContainer.new()
+	row.add_child(head)
+
+	var label = Label.new()
+	label.text = label_text
+	label.modulate = TEXT_MUTE
+	label.add_theme_font_size_override("font_size", 12)
+	head.add_child(label)
+
+	var value = Label.new()
+	value.text = "0"
+	value.modulate = TEXT_MAIN
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value.add_theme_font_size_override("font_size", 14)
+	head.add_child(value)
+
+	var bar = null
+	if with_bar:
+		bar = ProgressBar.new()
+		bar.max_value = max_value
+		bar.show_percentage = false
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.custom_minimum_size = Vector2(0, 14)
+		_apply_progress_style(bar, fill_color)
+		row.add_child(bar)
+	return {"value": value, "bar": bar}
+
+func _make_value_row(parent: Node, label_text: String, value_color: Color) -> Label:
+	var row = HBoxContainer.new()
+	parent.add_child(row)
+
+	var label = Label.new()
+	label.text = label_text
+	label.modulate = TEXT_MUTE
+	label.add_theme_font_size_override("font_size", 12)
+	row.add_child(label)
+
+	var value = Label.new()
+	value.text = "0"
+	value.modulate = value_color
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value.add_theme_font_size_override("font_size", 15)
+	row.add_child(value)
+	return value
+
+func _make_rich(parent: Node, min_height: float) -> RichTextLabel:
+	var rich = RichTextLabel.new()
+	rich.fit_content = false
+	rich.scroll_active = false
+	rich.selection_enabled = true
+	rich.custom_minimum_size = Vector2(0, min_height)
+	rich.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rich.add_theme_color_override("default_color", TEXT_MAIN)
+	rich.add_theme_font_size_override("normal_font_size", 14)
+	parent.add_child(rich)
+	return rich
+
+func _make_chip(parent: Node, text_value: String, bg: Color, edge: Color) -> Dictionary:
+	var panel = PanelContainer.new()
+	_apply_panel_style(panel, bg, edge, 18)
+	parent.add_child(panel)
+
+	var label = Label.new()
+	label.text = text_value
+	label.modulate = TEXT_MAIN
+	label.add_theme_font_size_override("font_size", 12)
+	panel.add_child(label)
+	return {"panel": panel, "label": label}
+
+func _make_emblem(size: Vector2, edge: Color, fill: Color, accent: Color) -> Control:
+	var root = Control.new()
+	root.custom_minimum_size = size
+	root.size = size
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var frame = PanelContainer.new()
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_apply_panel_style(frame, Color(fill.r, fill.g, fill.b, 0.9), edge, int(min(size.x, size.y) * 0.11))
+	root.add_child(frame)
+
+	var gate = PanelContainer.new()
+	gate.anchor_left = 0.24
+	gate.anchor_top = 0.2
+	gate.anchor_right = 0.76
+	gate.anchor_bottom = 0.8
+	_apply_panel_style(gate, Color("112033"), accent, int(min(size.x, size.y) * 0.08))
+	root.add_child(gate)
+
+	var slit_top = ColorRect.new()
+	slit_top.color = TEXT_MAIN
+	slit_top.anchor_left = 0.2
+	slit_top.anchor_top = 0.36
+	slit_top.anchor_right = 0.68
+	slit_top.anchor_bottom = 0.4
+	gate.add_child(slit_top)
+
+	var slit_bottom = ColorRect.new()
+	slit_bottom.color = TEXT_MAIN
+	slit_bottom.anchor_left = 0.2
+	slit_bottom.anchor_top = 0.52
+	slit_bottom.anchor_right = 0.68
+	slit_bottom.anchor_bottom = 0.56
+	gate.add_child(slit_bottom)
+
+	var lock_ring = PanelContainer.new()
+	lock_ring.anchor_left = 0.63
+	lock_ring.anchor_top = 0.34
+	lock_ring.anchor_right = 0.94
+	lock_ring.anchor_bottom = 0.66
+	_apply_panel_style(lock_ring, Color("0d1624"), accent, int(min(size.x, size.y) * 0.2))
+	gate.add_child(lock_ring)
+
+	var keyhole = PanelContainer.new()
+	keyhole.anchor_left = 0.35
+	keyhole.anchor_top = 0.35
+	keyhole.anchor_right = 0.65
+	keyhole.anchor_bottom = 0.65
+	_apply_panel_style(keyhole, accent, accent, int(min(size.x, size.y) * 0.2))
+	lock_ring.add_child(keyhole)
+
+	var echo_a = ColorRect.new()
+	echo_a.color = edge
+	echo_a.anchor_left = 0.14
+	echo_a.anchor_top = 0.72
+	echo_a.anchor_right = 0.44
+	echo_a.anchor_bottom = 0.74
+	echo_a.rotation = deg_to_rad(-40.0)
+	root.add_child(echo_a)
+
+	var echo_b = ColorRect.new()
+	echo_b.color = edge
+	echo_b.anchor_left = 0.18
+	echo_b.anchor_top = 0.8
+	echo_b.anchor_right = 0.48
+	echo_b.anchor_bottom = 0.81
+	echo_b.rotation = deg_to_rad(-40.0)
+	root.add_child(echo_b)
+
+	return root
+
+func _apply_panel_style(panel: PanelContainer, bg: Color, edge: Color, radius: int) -> void:
+	var style = StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = edge
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 16
+	style.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel", style)
+
+func _apply_progress_style(bar: ProgressBar, fill_color: Color) -> void:
+	var bg = StyleBoxFlat.new()
+	bg.bg_color = Color("233448")
+	bg.set_corner_radius_all(7)
+	bg.content_margin_left = 0
+	bg.content_margin_right = 0
+	bg.content_margin_top = 0
+	bg.content_margin_bottom = 0
+	bar.add_theme_stylebox_override("background", bg)
+
+	var fill = StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	fill.set_corner_radius_all(7)
+	bar.add_theme_stylebox_override("fill", fill)
+
+func _style_button(button: Button, tone: String) -> void:
+	var palette = _button_palette(tone)
+	button.add_theme_color_override("font_color", palette["text"])
+	button.add_theme_color_override("font_hover_color", palette["text"])
+	button.add_theme_color_override("font_pressed_color", palette["text"])
+	button.add_theme_color_override("font_disabled_color", palette["disabled_text"])
+	button.add_theme_font_size_override("font_size", 13)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+	var normal = StyleBoxFlat.new()
+	normal.bg_color = palette["normal"]
+	normal.border_color = palette["border"]
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(18)
+	normal.content_margin_left = 14
+	normal.content_margin_right = 14
+	normal.content_margin_top = 12
+	normal.content_margin_bottom = 12
+	button.add_theme_stylebox_override("normal", normal)
+
+	var hover = normal.duplicate()
+	hover.bg_color = palette["hover"]
+	button.add_theme_stylebox_override("hover", hover)
+
+	var pressed = normal.duplicate()
+	pressed.bg_color = palette["pressed"]
+	button.add_theme_stylebox_override("pressed", pressed)
+
+	var disabled = normal.duplicate()
+	disabled.bg_color = palette["disabled"]
+	disabled.border_color = palette["disabled_border"]
+	button.add_theme_stylebox_override("disabled", disabled)
+
+func _button_palette(tone: String) -> Dictionary:
+	match tone:
+		"day":
+			return {
+				"normal": Color("18314a"),
+				"hover": Color("21415f"),
+				"pressed": Color("142739"),
+				"disabled": Color("0f1926"),
+				"border": Color("69b9ff"),
+				"disabled_border": Color("33485d"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"rest":
+			return {
+				"normal": Color("173241"),
+				"hover": Color("21495c"),
+				"pressed": Color("102734"),
+				"disabled": Color("101a21"),
+				"border": TEAL,
+				"disabled_border": Color("38505b"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"shop":
+			return {
+				"normal": Color("372919"),
+				"hover": Color("4a3620"),
+				"pressed": Color("2a1f13"),
+				"disabled": Color("1e1710"),
+				"border": GOLD,
+				"disabled_border": Color("5b4934"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"memory":
+			return {
+				"normal": Color("2d233a"),
+				"hover": Color("3b2b4b"),
+				"pressed": Color("221a2d"),
+				"disabled": Color("18141d"),
+				"border": Color("d39fff"),
+				"disabled_border": Color("554766"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"danger":
+			return {
+				"normal": Color("3d1f22"),
+				"hover": Color("50272b"),
+				"pressed": Color("30171a"),
+				"disabled": Color("201315"),
+				"border": RED,
+				"disabled_border": Color("614244"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"attack":
+			return {
+				"normal": Color("3b2024"),
+				"hover": Color("4a272c"),
+				"pressed": Color("30181b"),
+				"disabled": Color("211316"),
+				"border": Color("ef8d78"),
+				"disabled_border": Color("624348"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"skill":
+			return {
+				"normal": Color("172f3b"),
+				"hover": Color("1f3c4b"),
+				"pressed": Color("122631"),
+				"disabled": Color("101920"),
+				"border": TEAL,
+				"disabled_border": Color("35545e"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"locked":
+			return {
+				"normal": Color("272a31"),
+				"hover": Color("2c3139"),
+				"pressed": Color("1d2025"),
+				"disabled": Color("1a1b1f"),
+				"border": Color("a6adb8"),
+				"disabled_border": Color("5d6673"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"event":
+			return {
+				"normal": Color("213229"),
+				"hover": Color("2a4135"),
+				"pressed": Color("1a271f"),
+				"disabled": Color("131a16"),
+				"border": Color("97d6ab"),
+				"disabled_border": Color("4f6456"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"slot_1":
+			return {
+				"normal": Color("18313b"),
+				"hover": Color("20404c"),
+				"pressed": Color("11242b"),
+				"disabled": Color("10161a"),
+				"border": SLOT_COLORS[0],
+				"disabled_border": Color("41555d"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"slot_2":
+			return {
+				"normal": Color("382b17"),
+				"hover": Color("473620"),
+				"pressed": Color("2a2012"),
+				"disabled": Color("19140f"),
+				"border": SLOT_COLORS[1],
+				"disabled_border": Color("61523e"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		"slot_3":
+			return {
+				"normal": Color("3a241e"),
+				"hover": Color("492d24"),
+				"pressed": Color("2d1c18"),
+				"disabled": Color("1b1412"),
+				"border": SLOT_COLORS[2],
+				"disabled_border": Color("634b46"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+		_:
+			return {
+				"normal": Color("162435"),
+				"hover": Color("203246"),
+				"pressed": Color("101b28"),
+				"disabled": Color("10161e"),
+				"border": PANEL_EDGE,
+				"disabled_border": Color("374755"),
+				"text": TEXT_MAIN,
+				"disabled_text": TEXT_SOFT
+			}
+
+func _show_title_overlay(allow_resume: bool) -> void:
+	if session_active and director != null:
+		director.save_run()
+	title_overlay.visible = true
+	title_resume_button.visible = allow_resume and session_active
+	title_status_label.text = "現在のプレイ: SLOT %d" % selected_slot if session_active else "保存スロットを選ぶとここから開始する。"
+	_refresh_title_overlay()
+	game_root.visible = session_active
+
+func _resume_from_title() -> void:
+	title_overlay.visible = false
+	game_root.visible = session_active
+	_refresh_ui()
+	_animate_reveal()
+
+func _refresh_title_overlay() -> void:
+	var summaries = save_manager.list_slots()
+	for i in range(slot_cards.size()):
+		var info = slot_cards[i]
+		var summary = summaries[i]
+		var slot_id = int(summary.get("slot_id", i + 1))
+		var has_save = bool(summary.get("has_save", false))
+		info["slot_tag"].text = "現在プレイ中" if session_active and selected_slot == slot_id else ""
+		info["summary"].text = _slot_summary_text(summary)
+		info["meta"].text = _slot_meta_text(summary)
+		info["body"].text = _slot_body_text(summary)
+		info["continue"].visible = has_save
+		info["continue"].disabled = not has_save
+		info["new"].text = "上書きして開始" if has_save else "このスロットで開始"
+		info["delete"].visible = has_save
+		info["delete"].disabled = session_active and selected_slot == slot_id
+
+func _slot_summary_text(summary: Dictionary) -> String:
+	if not bool(summary.get("has_save", false)):
+		return "空きスロット"
+	var title = str(summary.get("ending_title", ""))
+	if title != "":
+		return "Loop %d / Day %d\nEnding: %s" % [int(summary.get("loop_index", 1)), int(summary.get("day", 1)), title]
+	return "Loop %d / Day %d\n%s" % [int(summary.get("loop_index", 1)), int(summary.get("day", 1)), _phase_title(str(summary.get("phase", "day")))]
+
+func _slot_meta_text(summary: Dictionary) -> String:
+	if not bool(summary.get("has_save", false)):
+		return "このスロットは未使用。"
+	var updated = int(summary.get("updated_at_unix", 0))
+	var updated_text = _format_timestamp(updated)
+	return "HP %d/%d  MP %d  BF %d  ST %d\n更新: %s" % [
+		int(summary.get("hp", 0)),
+		int(summary.get("max_hp", 0)),
+		int(summary.get("mp", 0)),
+		int(summary.get("bf", 0)),
+		int(summary.get("st", 0)),
+		updated_text
+	]
+
+func _slot_body_text(summary: Dictionary) -> String:
+	if not bool(summary.get("has_save", false)):
+		return "夢に潜る準備はできている。新規開始で Day 1 から入る。"
+	var last = str(summary.get("last_message", ""))
+	if last == "":
+		last = "前回のログがまだ無い。"
+	return last
+
+func _format_timestamp(unix_time: int) -> String:
+	if unix_time <= 0:
+		return "-"
+	var dt = Time.get_datetime_dict_from_unix_time(unix_time)
+	return "%04d-%02d-%02d %02d:%02d" % [int(dt.year), int(dt.month), int(dt.day), int(dt.hour), int(dt.minute)]
+
+func _start_slot(slot_id: int, continue_existing: bool) -> void:
+	selected_slot = slot_id
+	state = RunState.new()
+	director = RunDirector.new()
+	if continue_existing and save_manager.has_save(slot_id):
+		director.setup(state, slot_id, true)
+	else:
+		director.setup(state, slot_id, false)
+		director.delete_saved_run(slot_id)
+		director.begin_new_run()
+	session_active = true
+	title_overlay.visible = false
+	game_root.visible = true
+	_refresh_ui()
+	_animate_reveal()
+
+func _delete_slot(slot_id: int) -> void:
+	save_manager.delete_save(slot_id)
+	_refresh_title_overlay()
+
+func _animate_reveal() -> void:
+	var tween = create_tween()
+	tween.set_parallel(true)
+	for node in reveal_nodes:
+		node.modulate.a = 0.0
+		node.position.y += 12.0
+		tween.tween_property(node, "modulate:a", 1.0, 0.22)
+		tween.tween_property(node, "position:y", node.position.y - 12.0, 0.22)
 
 func _refresh_ui() -> void:
-	status_text.text = director.status_text()
-	narrative_text.text = director.narrative_text()
-	deck_text.text = director.deck_text()
+	if not session_active or director == null or state == null:
+		game_root.visible = false
+		return
+	game_root.visible = true
+	title_button.visible = true
+	slot_badge["label"].text = "SLOT %d" % selected_slot
+	phase_badge["label"].text = _phase_title(state.phase)
+	loop_badge["label"].text = "Loop %d / Day %d" % [state.loop_index, state.day]
+	header_blurb.text = state.last_message
+
+	_update_metric(hp_metric, state.hp, state.max_hp, "%d / %d" % [state.hp, state.max_hp])
+	_update_metric(bf_metric, state.bf, 30, "%d / 30" % state.bf)
+	_update_metric(st_metric, state.st, 100, "%d / 100" % state.st)
+	mp_value.text = str(state.mp)
+	ap_value.text = str(state.ap)
+	energy_value.text = str(state.energy)
+	retire_value.text = str(state.retire_count)
+
+	_refresh_route_preview()
+	_refresh_collection_panel()
+	_refresh_scene_panel()
+	_refresh_battle_panel()
 	log_text.text = director.log_text()
-	phase_label.text = _phase_title(state.phase)
-	footer_label.text = "自動保存: user://run_save.json。起動時に続きから再開、Ending 後は次ループ開始。"
+	footer_label.text = "Autosave: SLOT %d / user://saves/slot_%d.json  |  タイトルへ戻るとスロット切替と新規開始ができる。" % [selected_slot, selected_slot]
 	_render_actions()
+
+func _update_metric(metric: Dictionary, value: int, max_value: int, text_value: String) -> void:
+	metric["value"].text = text_value
+	if metric["bar"] != null:
+		metric["bar"].max_value = max_value
+		metric["bar"].value = value
+
+func _refresh_route_preview() -> void:
+	_clear_children(route_flow)
+	var nodes = []
+	if not state.night_nodes.is_empty():
+		nodes = state.night_nodes
+	else:
+		for token_variant in director.data.night_template_for_day(state.day):
+			nodes.append({"token": str(token_variant), "kind": _kind_for_token(str(token_variant)), "label": _label_for_token(str(token_variant))})
+	for i in range(nodes.size()):
+		var node = nodes[i]
+		var token = str(node.get("token", node.get("label", "?")))
+		var fill = Color("20334b")
+		var edge = PANEL_EDGE
+		if i < state.current_node_index:
+			fill = Color("1b2d2e")
+			edge = TEAL
+		elif i == state.current_node_index and not state.night_nodes.is_empty():
+			fill = Color("332918")
+			edge = GOLD
+		else:
+			match str(node.get("kind", "event")):
+				"boss", "final":
+					edge = RED
+				"elite_option":
+					edge = GOLD
+				"event":
+					edge = TEAL
+		var chip = _make_chip(route_flow, token, fill, edge)
+		chip["label"].modulate = TEXT_MAIN
+	if nodes.is_empty():
+		var chip = _make_chip(route_flow, "Day Hub", Color("20334b"), TEAL)
+		chip["label"].modulate = TEXT_MAIN
+
+func _refresh_collection_panel() -> void:
+	var relic_text = "Relics\n%s" % ("なし" if state.relics.is_empty() else ", ".join(state.relics))
+	relics_text.text = relic_text
+
+	var memory_flags = []
+	for key in state.flags.keys():
+		var name = str(key)
+		if name.begins_with("mf"):
+			memory_flags.append(name)
+	memory_flags.sort()
+	flags_text.text = "Memory Flags\n%s" % ("なし" if memory_flags.is_empty() else ", ".join(memory_flags))
+
+	var pending_parts = []
+	if not state.pending_backflow.is_empty():
+		pending_parts.append("逆流予兆 %d" % state.pending_backflow.size())
+	var forced_count = state.pending_forced_events.size()
+	if state.pending_forced_event_id != "" and forced_count == 0:
+		forced_count = 1
+	if forced_count > 0:
+		pending_parts.append("強制イベント %d" % forced_count)
+	var warp_count = state.pending_enemy_warps.size()
+	if not state.pending_enemy_warp.is_empty() and warp_count == 0:
+		warp_count = 1
+	if warp_count > 0:
+		pending_parts.append("敵歪み %d" % warp_count)
+	pending_text.text = "Pending\n%s" % ("なし" if pending_parts.is_empty() else ", ".join(pending_parts))
+
+func _refresh_scene_panel() -> void:
+	scene_title_label.text = _scene_title()
+	scene_detail_text.text = _scene_detail()
+	scene_body_text.text = director.narrative_text()
+
+func _refresh_battle_panel() -> void:
+	if state.phase == "battle":
+		var enemy = state.battle.get("enemy", {})
+		battle_title_label.text = str(enemy.get("name", "Battle"))
+		battle_intent_label.text = "Intent: %s" % str(state.battle.get("next_intent", "待機"))
+		battle_text.text = director.deck_text()
+	else:
+		battle_title_label.text = "Deck / Route Notes"
+		battle_intent_label.text = "デッキ枚数 %d  |  昼行動 %d" % [state.deck.size(), state.day_actions_left]
+		battle_text.text = director.deck_text()
+
+func _scene_title() -> String:
+	match state.phase:
+		"event":
+			return str(state.current_event.get("title", "イベント"))
+		"battle":
+			return "Battle"
+		"card_reward":
+			return "Card Reward"
+		"memory_choice":
+			return "Boss Memory"
+		"ended":
+			return state.ending_title
+		_:
+			return _phase_title(state.phase)
+
+func _scene_detail() -> String:
+	match state.phase:
+		"day":
+			return "昼の行動は 2 回まで。同じ行動はその日は選べない。"
+		"night_map":
+			return "現在地点だけが選択可能。強制イベントがあればノードに割り込む。"
+		"battle":
+			return director.status_text()
+		"shop":
+			return "MP を使ってカード購入、削除、強化ができる。"
+		"ended":
+			return "次のループを始めるか、タイトルへ戻って別スロットを選ぶ。"
+		_:
+			return state.last_message
 
 func _render_actions() -> void:
 	current_actions = _build_actions()
+	action_header_label.text = _phase_title(state.phase)
+	action_hint_label.text = _action_hint()
 	for i in range(action_buttons.size()):
 		var button = action_buttons[i]
 		if i < current_actions.size():
@@ -157,35 +1106,38 @@ func _render_actions() -> void:
 			button.visible = true
 			button.text = str(item.get("label", "Action"))
 			button.disabled = bool(item.get("disabled", false))
+			_style_button(button, str(item.get("tone", "neutral")))
 		else:
 			button.visible = false
 
 func _build_actions() -> Array:
+	if not session_active:
+		return []
 	match state.phase:
 		"event":
 			var event_actions = []
 			for i in range(state.current_event.get("choices", []).size()):
 				var choice = state.current_event.get("choices", [])[i]
-				event_actions.append(_action(str(choice.get("label", "選択")), "event_choice", str(i)))
+				event_actions.append(_action(str(choice.get("label", "選択")), "event_choice", str(i), false, "event"))
 			return event_actions
 		"day":
 			return [
-				_action("散歩", "day_action", "walk", state.day_actions_used.has("walk")),
-				_action("昼寝", "day_action", "nap", state.day_actions_used.has("nap")),
-				_action("家事", "day_action", "chores", state.day_actions_used.has("chores")),
-				_action("夢日記", "day_action", "shop", state.day_actions_used.has("shop")),
-				_action("読書", "day_action", "book", state.day_actions_used.has("book"))
+				_action("散歩\n駅前や通学路を歩く", "day_action", "walk", state.day_actions_used.has("walk"), "day"),
+				_action("昼寝\nMP を整えて夢を見る", "day_action", "nap", state.day_actions_used.has("nap"), "rest"),
+				_action("家事\n部屋や流しに向き合う", "day_action", "chores", state.day_actions_used.has("chores"), "day"),
+				_action("夢日記\n店でデッキを整える", "day_action", "shop", state.day_actions_used.has("shop"), "shop"),
+				_action("読書\n静かなページを開く", "day_action", "book", state.day_actions_used.has("book"), "memory")
 			]
 		"shop":
 			var shop = director.data.run_config.get("shop", {})
 			return [
-				_action("コモン購入 MP%d" % int(shop.get("buy_common_cost_mp", 2)), "shop", "buy_common"),
-				_action("アンコモン購入 MP%d" % int(shop.get("buy_uncommon_cost_mp", 3)), "shop", "buy_uncommon"),
-				_action("レア購入 MP%d" % int(shop.get("buy_rare_cost_mp", 5)), "shop", "buy_rare"),
-				_action("メモリー購入 MP%d" % int(shop.get("buy_memory_cost_mp", 7)), "shop", "buy_memory"),
-				_action("カード削除 MP%d" % int(shop.get("remove_cost_mp", 2)), "shop", "remove"),
-				_action("ランダム強化 MP%d" % int(shop.get("upgrade_cost_mp", 2)), "shop", "upgrade"),
-				_action("閉じる", "shop", "leave")
+				_action("コモン購入\nMP %d" % int(shop.get("buy_common_cost_mp", 2)), "shop", "buy_common", false, "shop"),
+				_action("アンコモン購入\nMP %d" % int(shop.get("buy_uncommon_cost_mp", 3)), "shop", "buy_uncommon", false, "shop"),
+				_action("レア購入\nMP %d" % int(shop.get("buy_rare_cost_mp", 5)), "shop", "buy_rare", false, "shop"),
+				_action("メモリー購入\nMP %d" % int(shop.get("buy_memory_cost_mp", 7)), "shop", "buy_memory", false, "memory"),
+				_action("カード削除\nMP %d" % int(shop.get("remove_cost_mp", 2)), "shop", "remove", false, "danger"),
+				_action("ランダム強化\nMP %d" % int(shop.get("upgrade_cost_mp", 2)), "shop", "upgrade", false, "shop"),
+				_action("閉じる", "shop", "leave", false, "neutral")
 			]
 		"night_map":
 			var actions = []
@@ -193,17 +1145,17 @@ func _build_actions() -> Array:
 				var node = state.night_nodes[i]
 				var disabled = i != state.current_node_index
 				var prefix = "[今] " if i == state.current_node_index else "[済] " if i < state.current_node_index else "[先] "
-				actions.append(_action(prefix + str(node.get("label", node.get("token", "node"))), "night_node", str(i), disabled))
+				actions.append(_action(prefix + str(node.get("label", node.get("token", "node"))), "night_node", str(i), disabled, _tone_for_node(str(node.get("kind", "event")))))
 			return actions
 		"elite_offer":
 			return [
-				_action("挑む", "elite", "fight"),
-				_action("やり過ごす", "elite", "skip")
+				_action("挑む\n高リスクの報酬を取る", "elite", "fight", false, "attack"),
+				_action("やり過ごす\n被弾を避けて進む", "elite", "skip", false, "rest")
 			]
 		"final_choice":
 			return [
-				_action("見る", "final", "see"),
-				_action("閉じる", "final", "close")
+				_action("見る\n扉の先を受け入れる", "final", "see", false, "memory"),
+				_action("閉じる\n夜明けを見ないで進む", "final", "close", false, "danger")
 			]
 		"battle":
 			var battle_actions = []
@@ -213,40 +1165,60 @@ func _build_actions() -> Array:
 				var locked = bool(card.get("locked", false))
 				var disabled = locked or cost < 0 or cost > int(state.battle.get("energy", 0))
 				var prefix = "LOCK " if locked else "X " if cost < 0 else "%dE " % cost
-				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled))
-			battle_actions.append(_action("ターン終了", "battle_end_turn", ""))
+				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled, _battle_card_tone(card)))
+			battle_actions.append(_action("ターン終了\n敵の行動へ進む", "battle_end_turn", "", false, "neutral"))
 			return battle_actions
 		"card_reward":
 			var reward_actions = []
 			for i in range(state.pending_card_choices.size()):
 				var card = state.pending_card_choices[i]
-				reward_actions.append(_action("[%s] %s" % [str(card.get("rarity", "common")), str(card.get("name", "Unknown"))], "pick_card", str(i)))
-			reward_actions.append(_action("見送る", "skip_card", ""))
+				reward_actions.append(_action("[%s] %s\n%s" % [str(card.get("rarity", "common")), str(card.get("name", "Unknown")), str(card.get("text", ""))], "pick_card", str(i), false, _tone_for_rarity(str(card.get("rarity", "common")))))
+			reward_actions.append(_action("見送る", "skip_card", "", false, "neutral"))
 			return reward_actions
 		"card_delete":
 			var delete_actions = []
 			for i in range(state.pending_delete_choices.size()):
 				var deck_index = int(state.pending_delete_choices[i])
 				var card_to_delete = state.deck[deck_index]
-				delete_actions.append(_action("削除: %s" % str(card_to_delete.get("name", "Unknown")), "delete_card", str(i)))
-			delete_actions.append(_action("やめる", "cancel_delete", ""))
+				delete_actions.append(_action("削除\n%s" % str(card_to_delete.get("name", "Unknown")), "delete_card", str(i), false, "danger"))
+			delete_actions.append(_action("やめる", "cancel_delete", "", false, "neutral"))
 			return delete_actions
 		"memory_choice":
 			return [
-				_action("seal: 封じる", "memory", "seal"),
-				_action("touch: 触れる", "memory", "touch"),
-				_action("write: 書く", "memory", "write")
+				_action("seal\nざわめきを下げて封じる", "memory", "seal", false, "rest"),
+				_action("touch\n記憶カードと危険を取る", "memory", "touch", false, "memory"),
+				_action("write\nレリックとして記録する", "memory", "write", false, "shop")
 			]
 		"ended":
-			return [_action("次のループを始める", "new_run", "")]
+			return [
+				_action("次のループを始める", "new_run", "", false, "memory"),
+				_action("タイトルへ戻る", "back_to_title", "", false, "neutral")
+			]
 		_:
 			return []
 
-func _action(label: String, cmd: String, arg: String, disabled: bool = false) -> Dictionary:
-	return {"label": label, "cmd": cmd, "arg": arg, "disabled": disabled}
+func _action(label: String, cmd: String, arg: String, disabled: bool = false, tone: String = "neutral") -> Dictionary:
+	return {"label": label, "cmd": cmd, "arg": arg, "disabled": disabled, "tone": tone}
+
+func _action_hint() -> String:
+	match state.phase:
+		"day":
+			return "残り昼行動 %d。重複した行動はその日は選べない。" % state.day_actions_left
+		"night_map":
+			return "[今] のノードだけ進行可能。強制イベントや敵歪みが残っていればここで消化される。"
+		"battle":
+			return "手札を切るかターン終了。右上の戦闘欄で Intent と山札状況を確認できる。"
+		"shop":
+			return "MP 消費はその場で反映。削除と強化はサブフェーズに入る。"
+		"card_reward":
+			return "候補から 1 枚取るか見送る。"
+		"memory_choice":
+			return "ボス勝利後の分岐。封じると安定、触れると伸びるが逆流しやすい。"
+		_:
+			return "画面下のボタンから現在フェーズの処理を進める。"
 
 func _on_action_pressed(index: int) -> void:
-	if index >= current_actions.size():
+	if index >= current_actions.size() or director == null:
 		return
 	var item = current_actions[index]
 	match str(item.get("cmd", "")):
@@ -278,6 +1250,9 @@ func _on_action_pressed(index: int) -> void:
 			director.resolve_memory_choice(str(item.get("arg", "")))
 		"new_run":
 			director.begin_new_run()
+		"back_to_title":
+			_show_title_overlay(true)
+			return
 	director.save_run()
 	_refresh_ui()
 
@@ -288,11 +1263,11 @@ func _phase_title(phase: String) -> String:
 		"day":
 			return "Day Hub"
 		"shop":
-			return "Dream Diary Shop"
+			return "Dream Diary"
 		"night_map":
 			return "Night Route"
 		"elite_offer":
-			return "Elite Choice"
+			return "Elite Offer"
 		"final_choice":
 			return "Final Gate"
 		"battle":
@@ -307,3 +1282,104 @@ func _phase_title(phase: String) -> String:
 			return "Ending"
 		_:
 			return phase.capitalize()
+
+func _tone_for_node(kind: String) -> String:
+	match kind:
+		"combat":
+			return "attack"
+		"elite_option":
+			return "shop"
+		"boss", "final":
+			return "danger"
+		_:
+			return "event"
+
+func _kind_for_token(token: String) -> String:
+	match token:
+		"C":
+			return "combat"
+		"E?":
+			return "elite_option"
+		"BOSS":
+			return "boss"
+		"FINAL":
+			return "final"
+		_:
+			return "event"
+
+func _label_for_token(token: String) -> String:
+	match token:
+		"C":
+			return "戦闘"
+		"?":
+			return "夜イベント"
+		"E?":
+			return "エリート?"
+		"BOSS":
+			return "ボス"
+		"FINAL":
+			return "最終扉"
+		_:
+			return token
+
+func _tone_for_rarity(rarity: String) -> String:
+	match rarity:
+		"memory":
+			return "memory"
+		"rare":
+			return "shop"
+		"uncommon":
+			return "skill"
+		"curse":
+			return "danger"
+		_:
+			return "day"
+
+func _battle_card_tone(card: Dictionary) -> String:
+	if bool(card.get("locked", false)):
+		return "locked"
+	var rarity = str(card.get("rarity", "common"))
+	if rarity == "memory":
+		return "memory"
+	if rarity == "curse" or str(card.get("type", "")) == "curse" or int(card.get("cost", 0)) < 0:
+		return "danger"
+	match str(card.get("type", "skill")):
+		"attack":
+			return "attack"
+		"skill":
+			return "skill"
+		_:
+			return "neutral"
+
+func _clear_children(node: Node) -> void:
+	for child in node.get_children():
+		child.queue_free()
+
+func _gradient_texture(size: Vector2i, colors: Array, fill_mode: int, from: Vector2, to: Vector2) -> GradientTexture2D:
+	var gradient = Gradient.new()
+	gradient.colors = PackedColorArray(colors)
+	var offsets = PackedFloat32Array()
+	for i in range(colors.size()):
+		offsets.append(float(i) / float(max(1, colors.size() - 1)))
+	gradient.offsets = offsets
+	var texture = GradientTexture2D.new()
+	texture.width = size.x
+	texture.height = size.y
+	texture.gradient = gradient
+	texture.fill = fill_mode
+	texture.fill_from = from
+	texture.fill_to = to
+	return texture
+
+func _radial_glow_texture(size: Vector2i, color: Color) -> GradientTexture2D:
+	var gradient = Gradient.new()
+	gradient.colors = PackedColorArray([Color(color.r, color.g, color.b, 1.0), Color(color.r, color.g, color.b, 0.0)])
+	gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	var texture = GradientTexture2D.new()
+	texture.width = size.x
+	texture.height = size.y
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 1.0)
+	return texture

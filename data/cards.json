@@ -1270,5 +1270,267 @@
         }
       ]
     }
+  },
+  {
+    "id": "atk_hesitation",
+    "name": "ためらい",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に5ダメージ。カードを1枚引く。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 5,
+        "target": "target"
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 7,
+          "target": "target"
+        },
+        {
+          "op": "draw",
+          "amount": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_fold_sheet",
+    "name": "シーツを整える",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック7。脆弱を1除去。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 7,
+        "target": "actor"
+      },
+      {
+        "op": "status_remove",
+        "status": "vulnerable",
+        "stacks": 1,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 10,
+          "target": "actor"
+        },
+        {
+          "op": "status_remove",
+          "status": "vulnerable",
+          "stacks": 2,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_alarm_spike",
+    "name": "アラーム片",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に8ダメージ。弱体1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 8,
+        "target": "target"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 11,
+          "target": "target"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 2,
+          "target": "target"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_spare_key",
+    "name": "予備の鍵",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック6。カードを1枚引く。次ターンのエナジー+1。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 6,
+        "target": "actor"
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      },
+      {
+        "op": "buff_add",
+        "buff_id": "next_turn_energy_add",
+        "turns": 1,
+        "meta": {
+          "amount": 1
+        }
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 8,
+          "target": "actor"
+        },
+        {
+          "op": "draw",
+          "amount": 2
+        },
+        {
+          "op": "buff_add",
+          "buff_id": "next_turn_energy_add",
+          "turns": 1,
+          "meta": {
+            "amount": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "rare_pulse_check",
+    "name": "脈を確かめる",
+    "type": "skill",
+    "rarity": "rare",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "HPを6回復。カードを2枚引く。",
+    "effects": [
+      {
+        "op": "hp_heal",
+        "amount": 6,
+        "target": "actor"
+      },
+      {
+        "op": "draw",
+        "amount": 2
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_heal",
+          "amount": 8,
+          "target": "actor"
+        },
+        {
+          "op": "draw",
+          "amount": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_alarm_echo",
+    "name": "遅れたベル",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 1,
+    "target": "all_enemies",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】敵全体に8ダメージ。カードを1枚引く。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 8,
+        "target": "all_enemies"
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 10
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 11,
+          "target": "all_enemies"
+        },
+        {
+          "op": "draw",
+          "amount": 1
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 10
+        }
+      ]
+    }
   }
 ]

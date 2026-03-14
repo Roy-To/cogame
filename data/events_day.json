@@ -636,5 +636,168 @@
         ]
       }
     ]
+  },
+  {
+    "id": "ev_crosswalk_bell",
+    "title": "横断歩道のベル",
+    "tags": [
+      "walk"
+    ],
+    "conditions": [],
+    "text": "信号機のベルが、病室の呼び出し音みたいに少し遅れて響いた。",
+    "choices": [
+      {
+        "id": "c_follow",
+        "label": "音の方を見る",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "atk_hesitation",
+            "count": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 12
+          }
+        ]
+      },
+      {
+        "id": "c_pass",
+        "label": "そのまま渡る",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_sub",
+            "amount": 8
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_clinic_window",
+    "title": "医院の窓",
+    "tags": [
+      "walk"
+    ],
+    "conditions": [],
+    "text": "白いカーテンの向こうで、人の影だけがゆっくり揺れていた。",
+    "choices": [
+      {
+        "id": "c_watch",
+        "label": "しばらく眺める",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_heal_start",
+            "turns": 1,
+            "meta": {
+              "amount": 4
+            }
+          },
+          {
+            "op": "st_add",
+            "amount": 12
+          }
+        ]
+      },
+      {
+        "id": "c_leave",
+        "label": "目をそらす",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 12
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_laundry_pin",
+    "title": "洗濯ばさみ",
+    "tags": [
+      "chores"
+    ],
+    "conditions": [],
+    "text": "乾ききらないシーツを引っ張ると、指先に薄い冷たさが残った。",
+    "choices": [
+      {
+        "id": "c_fix",
+        "label": "しわを伸ばす",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "skl_fold_sheet",
+            "count": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 6
+          }
+        ]
+      },
+      {
+        "id": "c_fold",
+        "label": "丁寧に畳む",
+        "effects": [
+          {
+            "op": "hp_heal",
+            "amount": 5
+          },
+          {
+            "op": "mp_add",
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_nap_tinny_bell",
+    "title": "金属質のベル",
+    "tags": [
+      "nap_dream"
+    ],
+    "conditions": [],
+    "text": "眠りかけのところで、小さなベルが頭の内側だけで鳴った。",
+    "choices": [
+      {
+        "id": "c_hold",
+        "label": "鳴り止むまで待つ",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "mem_alarm_echo",
+            "count": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 16
+          }
+        ]
+      },
+      {
+        "id": "c_wake",
+        "label": "すぐに起きる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
   }
 ]

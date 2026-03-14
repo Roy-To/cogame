@@ -15,12 +15,26 @@ var loop_index = 1
 func _init() -> void:
 	rng.randomize()
 
-func setup(run_state) -> void:
+func setup(run_state, slot_id: int = SaveManagerClass.DEFAULT_SLOT, autoload: bool = true) -> void:
 	state = run_state
+	save_manager.set_current_slot(slot_id)
+	persistent_memory_flags = {}
+	loop_index = 1
+	if not autoload:
+		return
 	if not _load_saved_run():
 		begin_new_run()
 	else:
 		save_run()
+
+func current_slot() -> int:
+	return save_manager.get_current_slot()
+
+func has_saved_run(slot_id: int = -1) -> bool:
+	return save_manager.has_save(slot_id)
+
+func delete_saved_run(slot_id: int = -1) -> void:
+	save_manager.delete_save(slot_id)
 
 func begin_new_run() -> void:
 	if state == null:
@@ -37,7 +51,7 @@ func save_run() -> void:
 	if state == null:
 		return
 	var payload = {
-		"version": 3,
+		"version": 4,
 		"loop_index": loop_index,
 		"persistent_memory_flags": persistent_memory_flags.duplicate(true),
 		"state": state.to_dict()

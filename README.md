@@ -28,20 +28,23 @@ Godot 4 用のプロトタイプです。
 - `walk / nap / chores / shop / book` の昼イベント
 - `day_schedule.json` に基づく夜ルート進行
 - `C / ? / E? / BOSS / FINAL` ノード進行
+- タイトル画面と 3 スロットのセーブ導線
 - 手札 / ドロー / 捨て札 / エナジーを持つターン制カード戦闘
+- ステータスバー、ルート表示、ログ、戦闘意図を分けた UI
 - `cards.json` / `curses.json` の `effects`, `on_draw_effects`, `battle_start_effects`, `end_turn_effects` の一部反映
 - `cards.json` / `curses.json` ベースの開始デッキと報酬
+- 追加カード、追加敵、追加昼イベント、追加夜イベント
 - `backflow_events.json` ベースの BF/ST と逆流予兆
 - 逆流の強制イベント / 敵歪みキューの保存と復帰
 - `bosses.json` ベースのボスメモリ選択
 - `bosses.json` ベースのボス特殊処理
 - `ending_rules.json` / `ending_texts.json` ベースのエンディング表示
-- `user://run_save.json` への自動保存と起動時の続きから再開
+- `user://saves/slot_1.json` などへの自動保存
+- 旧 `user://run_save.json` から slot 1 への移行
 
 ## まだ簡略化している部分
 - UI 演出、立ち絵、マップ分岐表示の強化
 - データ DSL の完全対応
-- セーブデータの複数スロット化
 - 複数敵や対象選択を前提にした戦闘拡張
 
 ## 次の有力候補

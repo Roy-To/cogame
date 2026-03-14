@@ -408,5 +408,172 @@
         "dmg_cap": 24
       }
     ]
+  },
+  {
+    "id": "enm_curtain_breath",
+    "name": "カーテンの息",
+    "tier": "common",
+    "max_hp": 40,
+    "actions": {
+      "a_brush": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      },
+      "a_wrap": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 7,
+            "target": "actor"
+          }
+        ]
+      },
+      "a_press": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_brush",
+      "a_wrap",
+      "a_press"
+    ]
+  },
+  {
+    "id": "enm_rollcall_mark",
+    "name": "点呼の印",
+    "tier": "common",
+    "max_hp": 44,
+    "actions": {
+      "a_tap": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "times": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "a_mark": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "a_hide": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 8,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_tap",
+      "a_mark",
+      "a_hide"
+    ]
+  },
+  {
+    "id": "elv_stair_echo",
+    "name": "階段の残響",
+    "tier": "elite",
+    "max_hp": 88,
+    "actions": {
+      "a_drop": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 12,
+            "target": "target"
+          }
+        ]
+      },
+      "a_wait": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 14,
+            "target": "actor"
+          }
+        ]
+      },
+      "a_ring": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "a_punish": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 16,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_drop",
+      "a_wait",
+      "a_ring",
+      "a_punish"
+    ],
+    "specials": [
+      {
+        "id": "task_deadline",
+        "cycle": 3,
+        "window": 2,
+        "damage_req": 26,
+        "fail_effects": [
+          {
+            "op": "card_add",
+            "card_id": "curse_noise",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          }
+        ]
+      }
+    ]
   }
 ]
