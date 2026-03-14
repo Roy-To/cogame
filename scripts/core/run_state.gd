@@ -37,6 +37,8 @@ var pending_memory_boss = {}
 var pending_backflow = []
 var pending_forced_event_id = ""
 var pending_enemy_warp = {}
+var pending_forced_events = []
+var pending_enemy_warps = []
 
 var night_start_heal_bonus = 0
 var first_battle_block_bonus = 0
@@ -84,6 +86,8 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	pending_backflow = []
 	pending_forced_event_id = ""
 	pending_enemy_warp = {}
+	pending_forced_events = []
+	pending_enemy_warps = []
 	night_start_heal_bonus = 0
 	first_battle_block_bonus = 0
 	reward_choice_bonus = 0
@@ -103,6 +107,12 @@ func log_event(text: String) -> void:
 		log.remove_at(0)
 
 func to_dict() -> Dictionary:
+	var next_forced_event_id = pending_forced_event_id
+	if not pending_forced_events.is_empty():
+		next_forced_event_id = str(pending_forced_events[0])
+	var next_enemy_warp = _clone(pending_enemy_warp)
+	if not pending_enemy_warps.is_empty():
+		next_enemy_warp = _clone(_ensure_dict(pending_enemy_warps[0]))
 	return {
 		"day": day,
 		"phase": phase,
@@ -130,8 +140,10 @@ func to_dict() -> Dictionary:
 		"pending_delete_choices": _clone(pending_delete_choices),
 		"pending_memory_boss": _clone(pending_memory_boss),
 		"pending_backflow": _clone(pending_backflow),
-		"pending_forced_event_id": pending_forced_event_id,
-		"pending_enemy_warp": _clone(pending_enemy_warp),
+		"pending_forced_event_id": next_forced_event_id,
+		"pending_enemy_warp": next_enemy_warp,
+		"pending_forced_events": _clone(pending_forced_events),
+		"pending_enemy_warps": _clone(pending_enemy_warps),
 		"night_start_heal_bonus": night_start_heal_bonus,
 		"first_battle_block_bonus": first_battle_block_bonus,
 		"reward_choice_bonus": reward_choice_bonus,
@@ -173,6 +185,12 @@ func from_dict(payload: Dictionary) -> void:
 	pending_backflow = _clone(_ensure_array(payload.get("pending_backflow", [])))
 	pending_forced_event_id = str(payload.get("pending_forced_event_id", ""))
 	pending_enemy_warp = _clone(_ensure_dict(payload.get("pending_enemy_warp", {})))
+	pending_forced_events = _clone(_ensure_array(payload.get("pending_forced_events", [])))
+	pending_enemy_warps = _clone(_ensure_array(payload.get("pending_enemy_warps", [])))
+	if pending_forced_events.is_empty() and pending_forced_event_id != "":
+		pending_forced_events.append(pending_forced_event_id)
+	if pending_enemy_warps.is_empty() and not pending_enemy_warp.is_empty():
+		pending_enemy_warps.append(_clone(pending_enemy_warp))
 	night_start_heal_bonus = int(payload.get("night_start_heal_bonus", 0))
 	first_battle_block_bonus = int(payload.get("first_battle_block_bonus", 0))
 	reward_choice_bonus = int(payload.get("reward_choice_bonus", 0))

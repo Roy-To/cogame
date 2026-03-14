@@ -210,8 +210,9 @@ func _build_actions() -> Array:
 			for i in range(state.battle.get("hand", []).size()):
 				var card = state.battle.get("hand", [])[i]
 				var cost = int(card.get("cost", -1))
-				var disabled = cost < 0 or cost > int(state.battle.get("energy", 0))
-				var prefix = "X " if cost < 0 else "%dE " % cost
+				var locked = bool(card.get("locked", false))
+				var disabled = locked or cost < 0 or cost > int(state.battle.get("energy", 0))
+				var prefix = "LOCK " if locked else "X " if cost < 0 else "%dE " % cost
 				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled))
 			battle_actions.append(_action("ターン終了", "battle_end_turn", ""))
 			return battle_actions

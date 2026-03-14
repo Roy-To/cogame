@@ -1,0 +1,299 @@
+extends SceneTree
+
+const RunState = preload("res://scripts/core/run_state.gd")
+const RunDirector = preload("res://scripts/core/run_director.gd")
+const SaveManager = preload("res://scripts/core/save_manager.gd")
+
+var state
+var director
+var save_manager = SaveManager.new()
+
+var steps = 0
+var did_reload = false
+var battle_count = 0
+var battle_turn_total = 0
+var battle_turn_max = 0
+var in_battle = false
+var current_battle_peak_turn = 0
+var battle_kinds = {}
+var boss_names = []
+
+func _init() -> void:
+	save_manager.delete_save()
+	_boot_fresh(1337)
+	_run()
+
+func _boot_fresh(seed: int) -> void:
+	state = RunState.new()
+	director = RunDirector.new()
+	director.setup(state)
+	director.rng.seed = seed
+	director.save_run()
+
+func _run() -> void:
+	while state.phase != "ended" and steps < 5000:
+		steps += 1
+		_track_battle_phase()
+		if not did_reload and (steps > 40 and (state.phase == "battle" or state.day >= 3)):
+			_verify_save_reload()
+		_match_phase()
+		director.save_run()
+	_track_battle_phase(true)
+	if state.phase != "ended":
+		push_error("Simulation did not finish within step budget")
+		quit(1)
+	_print_summary()
+	quit()
+
+func _match_phase() -> void:
+	match state.phase:
+		"event":
+			director.resolve_event_choice(_choose_event_choice())
+		"day":
+			director.perform_day_action(_choose_day_action())
+		"shop":
+			director.resolve_shop(_choose_shop_action())
+		"night_map":
+			director.enter_night_node(state.current_node_index)
+		"elite_offer":
+			director.resolve_elite_offer(state.hp > int(state.max_hp * 0.45))
+		"final_choice":
+			director.resolve_final_choice(true)
+		"battle":
+			var choice = _choose_battle_action()
+			if choice["cmd"] == "card":
+				director.play_battle_card(choice["index"])
+			else:
+				director.end_battle_turn()
+		"card_reward":
+			director.choose_card_reward(_choose_card_reward())
+		"card_delete":
+			director.choose_card_delete(_choose_delete_choice()) if state.pending_delete_choices.size() > 0 else director.cancel_card_delete()
+		"memory_choice":
+			director.resolve_memory_choice(_choose_memory_choice())
+		"ended":
+			return
+		_:
+			push_error("Unhandled phase: %s" % state.phase)
+			quit(1)
+
+func _verify_save_reload() -> void:
+	director.save_run()
+	var snapshot = {
+		"day": state.day,
+		"phase": state.phase,
+		"loop_index": state.loop_index,
+		"hp": state.hp,
+		"deck_size": state.deck.size(),
+		"battle": state.battle.duplicate(true)
+	}
+	var reloaded_state = RunState.new()
+	var reloaded_director = RunDirector.new()
+	reloaded_director.setup(reloaded_state)
+	if reloaded_state.day != snapshot["day"] or reloaded_state.phase != snapshot["phase"] or reloaded_state.loop_index != snapshot["loop_index"] or reloaded_state.hp != snapshot["hp"] or reloaded_state.deck.size() != snapshot["deck_size"]:
+		push_error("Save reload mismatch")
+		quit(1)
+	if snapshot["phase"] == "battle" and reloaded_state.battle.is_empty():
+		push_error("Battle state was not restored")
+		quit(1)
+	state = reloaded_state
+	director = reloaded_director
+	did_reload = true
+	print("Reload check: ok at step %d day %d phase %s" % [steps, state.day, state.phase])
+
+func _choose_day_action() -> String:
+	var options = ["book", "chores", "walk", "nap", "shop"]
+	for action in options:
+		if not state.day_actions_used.has(action):
+			if action == "shop" and state.mp < 2:
+				continue
+			return action
+	return "walk"
+
+func _choose_shop_action() -> String:
+	if state.mp >= 5:
+		return "buy_rare"
+	if state.mp >= 3:
+		return "buy_uncommon"
+	if state.mp >= 2:
+		return "buy_common"
+	return "leave"
+
+func _choose_event_choice() -> int:
+	var choices = state.current_event.get("choices", [])
+	var best_index = 0
+	var best_score = -100000
+	for i in range(choices.size()):
+		var score = _score_effects(choices[i].get("effects", []))
+		if score > best_score:
+			best_score = score
+			best_index = i
+	return best_index
+
+func _score_effects(effects: Array) -> int:
+	var score = 0
+	for effect in effects:
+		match str(effect.get("op", "")):
+			"hp_heal":
+				score += int(effect.get("amount", 0)) * 4
+			"mp_add":
+				score += int(effect.get("amount", 0)) * 5
+			"st_sub":
+				score += int(effect.get("amount", 0)) * 3
+			"st_add":
+				score -= int(effect.get("amount", 0)) * 2
+			"bf_add":
+				score -= int(effect.get("amount", 0)) * 6
+			"flag_add":
+				score += 10
+			"buff_add":
+				score += 8
+			"card_add":
+				score += 12
+			"card_upgrade":
+				score += 14
+			"queue_backflow_roll":
+				score -= 12
+	return score
+
+func _choose_card_reward() -> int:
+	var best_index = 0
+	var best_score = -100000
+	for i in range(state.pending_card_choices.size()):
+		var card = state.pending_card_choices[i]
+		var score = _score_card(card)
+		if score > best_score:
+			best_score = score
+			best_index = i
+	return best_index
+
+func _choose_delete_choice() -> int:
+	var best_index = 0
+	var best_score = -100000
+	for i in range(state.pending_delete_choices.size()):
+		var deck_index = int(state.pending_delete_choices[i])
+		var card = state.deck[deck_index]
+		var score = 0
+		if str(card.get("rarity", "")) == "curse":
+			score += 1000
+		if str(card.get("type", "")) == "curse":
+			score += 1000
+		score -= _score_card(card)
+		if score > best_score:
+			best_score = score
+			best_index = i
+	return best_index
+
+func _choose_memory_choice() -> String:
+	if state.st >= 70:
+		return "seal"
+	if state.bf <= 12:
+		return "touch"
+	return "write"
+
+func _choose_battle_action() -> Dictionary:
+	var hand = state.battle.get("hand", [])
+	var energy = int(state.battle.get("energy", 0))
+	var intent = str(state.battle.get("next_intent", ""))
+	var need_block = _intent_damage(intent) > int(state.battle.get("player_block", 0))
+	var best_index = -1
+	var best_score = -100000
+	for i in range(hand.size()):
+		var card = hand[i]
+		if bool(card.get("locked", false)):
+			continue
+		var cost = int(card.get("cost", -1))
+		if cost < 0 or cost > energy:
+			continue
+		var score = _battle_card_score(card, need_block)
+		if score > best_score:
+			best_score = score
+			best_index = i
+	if best_index >= 0:
+		return {"cmd": "card", "index": best_index}
+	return {"cmd": "end"}
+
+func _battle_card_score(card: Dictionary, need_block: bool) -> int:
+	var score = 0
+	for effect in card.get("effects", []):
+		match str(effect.get("op", "")):
+			"hp_damage":
+				score += int(effect.get("amount", 0)) * int(effect.get("times", 1)) * (3 if not need_block else 2)
+			"block_add":
+				score += int(effect.get("amount", 0)) * (4 if need_block else 2)
+			"draw":
+				score += int(effect.get("amount", 0)) * 5
+			"energy_add":
+				score += int(effect.get("amount", 0)) * 6
+			"status_add":
+				score += 7
+			"card_add":
+				score += 4
+			"buff_add":
+				score += 5
+	score += 4 if str(card.get("rarity", "")) == "memory" else 0
+	score -= max(int(card.get("cost", 0)), 0)
+	return score
+
+func _score_card(card: Dictionary) -> int:
+	var score = 0
+	score += {"common": 0, "uncommon": 4, "rare": 8, "memory": 10}.get(str(card.get("rarity", "common")), 0)
+	for effect in card.get("effects", []):
+		match str(effect.get("op", "")):
+			"hp_damage":
+				score += int(effect.get("amount", 0)) * int(effect.get("times", 1))
+			"block_add":
+				score += int(effect.get("amount", 0))
+			"draw":
+				score += int(effect.get("amount", 0)) * 4
+			"status_add":
+				score += 5
+			"energy_add":
+				score += 6
+			"card_add":
+				score += 4
+			"buff_add":
+				score += 5
+	score -= max(int(card.get("cost", 0)), 0)
+	return score
+
+func _intent_damage(intent: String) -> int:
+	var total = 0
+	for part in intent.split(","):
+		if "dmg" in part:
+			var num = part.strip_edges().split(" ")[0]
+			if num.is_valid_int():
+				total += int(num)
+	return total
+
+func _track_battle_phase(final_pass: bool = false) -> void:
+	if state.phase == "battle":
+		if not in_battle:
+			in_battle = true
+			battle_count += 1
+			current_battle_peak_turn = 1
+			var kind = str(state.battle.get("kind", "unknown"))
+			battle_kinds[kind] = int(battle_kinds.get(kind, 0)) + 1
+			var enemy = state.battle.get("enemy", {})
+			if kind == "boss" or kind == "final":
+				boss_names.append(str(enemy.get("name", kind)))
+		current_battle_peak_turn = max(current_battle_peak_turn, int(state.battle.get("turn", 1)))
+	else:
+		if in_battle or final_pass:
+			if in_battle:
+				battle_turn_total += current_battle_peak_turn
+				battle_turn_max = max(battle_turn_max, current_battle_peak_turn)
+				in_battle = false
+
+func _print_summary() -> void:
+	var avg_turns = float(battle_turn_total) / max(1, battle_count)
+	print("Simulation finished")
+	print("ending", state.ending_id, state.ending_title)
+	print("steps", steps)
+	print("reload_ok", did_reload)
+	print("battles", battle_count)
+	print("avg_battle_turns", avg_turns)
+	print("max_battle_turns", battle_turn_max)
+	print("battle_kinds", JSON.stringify(battle_kinds))
+	print("bosses", JSON.stringify(boss_names))
+	print("day", state.day, "loop", state.loop_index, "hp", state.hp, "mp", state.mp, "bf", state.bf, "st", state.st)

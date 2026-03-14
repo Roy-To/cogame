@@ -16,6 +16,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/core/save_manager.gd`: 保存 / 読込
 - `scripts/core/run_state.gd`: 周回状態
 - `scripts/core/run_director.gd`: ゲーム進行ロジック
+- `scripts/dev/simulate_run.gd`: 1 周自動検証
 - `data/*.json`: ZIP から取り込んだゲームデータ
 - `docs/ED_*.txt`: エンディング本文
 - `docs/GAME_SPEC.md`: 人間向け仕様メモ
@@ -31,17 +32,19 @@ Godot 4 用のプロトタイプです。
 - `cards.json` / `curses.json` の `effects`, `on_draw_effects`, `battle_start_effects`, `end_turn_effects` の一部反映
 - `cards.json` / `curses.json` ベースの開始デッキと報酬
 - `backflow_events.json` ベースの BF/ST と逆流予兆
+- 逆流の強制イベント / 敵歪みキューの保存と復帰
 - `bosses.json` ベースのボスメモリ選択
+- `bosses.json` ベースのボス特殊処理
 - `ending_rules.json` / `ending_texts.json` ベースのエンディング表示
 - `user://run_save.json` への自動保存と起動時の続きから再開
 
 ## まだ簡略化している部分
 - UI 演出、立ち絵、マップ分岐表示の強化
 - データ DSL の完全対応
-- 一部ボス特殊処理の厳密再現
 - セーブデータの複数スロット化
+- 複数敵や対象選択を前提にした戦闘拡張
 
 ## 次の有力候補
-1. BF/ST と逆流の適用タイミングをさらに厳密化する
-2. ボス特殊処理と状態異常の完全再現
-3. セーブスロットとリセット導線を追加する
+1. セーブスロットとリセット導線を追加する
+2. 対象選択付きカードと複数敵戦闘へ拡張する
+3. 昼イベントと夜イベントの演出を UI に載せる
