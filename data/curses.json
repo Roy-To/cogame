@@ -1,0 +1,132 @@
+[
+  {
+    "id": "curse_grit",
+    "name": "ざらつき",
+    "type": "curse",
+    "rarity": "curse",
+    "cost": -1,
+    "target": "none",
+    "tags": [
+      "curse"
+    ],
+    "text": "【呪い】プレイ不可。手札にある間、ターン終了時にブロック-2。",
+    "effects": [],
+    "end_turn_effects": [
+      {
+        "op": "block_add",
+        "amount": -2,
+        "target": "actor"
+      }
+    ],
+    "upgrade": null
+  },
+  {
+    "id": "curse_rumin",
+    "name": "反芻",
+    "type": "curse",
+    "rarity": "curse",
+    "cost": -1,
+    "target": "none",
+    "tags": [
+      "curse"
+    ],
+    "text": "【呪い】プレイ不可。引いた瞬間、弱体1。",
+    "effects": [],
+    "on_draw_effects": [
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "actor"
+      }
+    ],
+    "upgrade": null
+  },
+  {
+    "id": "curse_choke",
+    "name": "息が詰まる",
+    "type": "curse",
+    "rarity": "curse",
+    "cost": -1,
+    "target": "none",
+    "tags": [
+      "curse"
+    ],
+    "text": "【呪い】プレイ不可。引いた瞬間、次ターンのエナジー-1。",
+    "effects": [],
+    "on_draw_effects": [
+      {
+        "op": "status_add",
+        "status": "sedate",
+        "stacks": 1,
+        "target": "actor"
+      }
+    ],
+    "upgrade": null
+  },
+  {
+    "id": "curse_gaze",
+    "name": "視線",
+    "type": "curse",
+    "rarity": "curse",
+    "cost": -1,
+    "target": "none",
+    "tags": [
+      "curse"
+    ],
+    "text": "【呪い】プレイ不可。このカードが捨て札にある間、敵の与ダメ+5%。",
+    "effects": [],
+    "passive_battle_mods": [
+      {
+        "mod": "enemy_damage_mul",
+        "mul": 1.05,
+        "active_if": "in_discard"
+      }
+    ],
+    "upgrade": null
+  },
+  {
+    "id": "curse_noise",
+    "name": "ノイズ",
+    "type": "curse",
+    "rarity": "curse",
+    "cost": -1,
+    "target": "none",
+    "tags": [
+      "curse"
+    ],
+    "text": "【呪い】プレイ不可。この戦闘中、手札上限-1。",
+    "effects": [],
+    "battle_start_effects": [
+      {
+        "op": "buff_add",
+        "buff_id": "hand_limit_add",
+        "turns": 999,
+        "meta": {
+          "amount": -1
+        }
+      }
+    ],
+    "upgrade": null
+  },
+  {
+    "id": "curse_blank",
+    "name": "空白",
+    "type": "curse",
+    "rarity": "curse",
+    "cost": -1,
+    "target": "none",
+    "tags": [
+      "curse"
+    ],
+    "text": "【呪い】プレイ不可。引いた瞬間、手札からランダムに1枚捨てる。",
+    "effects": [],
+    "on_draw_effects": [
+      {
+        "op": "hand_discard_random",
+        "count": 1
+      }
+    ],
+    "upgrade": null
+  }
+]

@@ -1,0 +1,102 @@
+{
+  "days": {
+    "1": {
+      "fixed_events": [
+        "ev_day1_alarm"
+      ],
+      "night_template": "night1"
+    },
+    "2": {
+      "fixed_events": [
+        "ev_day2_antiseptic"
+      ],
+      "night_template": "night2"
+    },
+    "3": {
+      "fixed_events": [
+        "ev_day3_rollcall"
+      ],
+      "night_template": "night3"
+    },
+    "4": {
+      "fixed_events": [
+        "ev_day4_same_corner"
+      ],
+      "night_template": "night4"
+    },
+    "5": {
+      "fixed_events": [
+        "ev_day5_key_jingle"
+      ],
+      "night_template": "night5"
+    },
+    "6": {
+      "fixed_events": [
+        "ev_day6_mirror_crack"
+      ],
+      "night_template": "night6"
+    },
+    "7": {
+      "fixed_events": [
+        "ev_day7_sun_low"
+      ],
+      "night_template": "night7"
+    }
+  },
+  "night_templates": {
+    "night1": [
+      "C",
+      "C",
+      "?",
+      "C",
+      "BOSS"
+    ],
+    "night2": [
+      "C",
+      "?",
+      "C",
+      "E?",
+      "C",
+      "BOSS"
+    ],
+    "night3": [
+      "C",
+      "C",
+      "?",
+      "C",
+      "BOSS"
+    ],
+    "night4": [
+      "C",
+      "?",
+      "C",
+      "E?",
+      "?",
+      "BOSS"
+    ],
+    "night5": [
+      "C",
+      "C",
+      "?",
+      "E?",
+      "C",
+      "BOSS"
+    ],
+    "night6": [
+      "C",
+      "?",
+      "C",
+      "E?",
+      "C",
+      "BOSS"
+    ],
+    "night7": [
+      "?",
+      "C",
+      "?",
+      "E?",
+      "C",
+      "FINAL"
+    ]
+  }
+}

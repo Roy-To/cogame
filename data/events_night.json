@@ -1,0 +1,367 @@
+[
+  {
+    "id": "ev_night_hallway",
+    "title": "白い廊下",
+    "conditions": [],
+    "text": "白い廊下が続いている。壁の線がまっすぐすぎて、目が痛い。",
+    "choices": [
+      {
+        "id": "c_run",
+        "label": "走る",
+        "effects": [
+          {
+            "op": "hp_heal",
+            "amount": 6,
+            "target": "actor"
+          },
+          {
+            "op": "st_add",
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "id": "c_walk",
+        "label": "歩く",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_mirror",
+    "title": "鏡",
+    "conditions": [],
+    "text": "鏡がある。こちらを見ているのは、自分だけじゃない。",
+    "choices": [
+      {
+        "id": "c_touch",
+        "label": "触れる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "bf_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 35
+          },
+          {
+            "op": "card_add",
+            "card_id": "mem_mirror_shard",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          }
+        ]
+      },
+      {
+        "id": "c_turn",
+        "label": "背を向ける",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_locked_diary",
+    "title": "鍵のかかった日記",
+    "conditions": [],
+    "text": "鍵がかかったままのページ。開けないのに、読める気がする。",
+    "choices": [
+      {
+        "id": "c_force",
+        "label": "無理に開ける",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 3
+          },
+          {
+            "op": "bf_add",
+            "amount": 3
+          },
+          {
+            "op": "st_add",
+            "amount": 45
+          },
+          {
+            "op": "card_add",
+            "card_id": "mem_keyhole",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          },
+          {
+            "op": "card_add",
+            "card_id": "curse_blank",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          }
+        ]
+      },
+      {
+        "id": "c_leave",
+        "label": "閉じる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_bed",
+    "title": "知らないベッド",
+    "conditions": [],
+    "text": "知らないベッドに、知っている匂いがする。",
+    "choices": [
+      {
+        "id": "c_rest",
+        "label": "横になる",
+        "effects": [
+          {
+            "op": "hp_heal",
+            "amount": 10,
+            "target": "actor"
+          },
+          {
+            "op": "st_add",
+            "amount": 15
+          }
+        ]
+      },
+      {
+        "id": "c_stand",
+        "label": "立ったままいる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_phone",
+    "title": "着信",
+    "conditions": [],
+    "text": "鳴っている。画面には、番号が出ない。",
+    "choices": [
+      {
+        "id": "c_answer",
+        "label": "出る",
+        "effects": [
+          {
+            "op": "st_add",
+            "amount": 25
+          },
+          {
+            "op": "mp_add",
+            "amount": 2
+          }
+        ]
+      },
+      {
+        "id": "c_decline",
+        "label": "切る",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_mirror_front",
+    "title": "鏡の前",
+    "conditions": [],
+    "text": "気づくと、鏡の前に立っている。逃げるほど近づく。",
+    "choices": [
+      {
+        "id": "c_fix",
+        "label": "ひびを塞ぐ",
+        "effects": [
+          {
+            "op": "card_upgrade",
+            "from": "deck",
+            "selection": "random",
+            "count": 1,
+            "permanent": true
+          },
+          {
+            "op": "st_add",
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "id": "c_stare",
+        "label": "見つめ返す",
+        "effects": [
+          {
+            "op": "bf_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 45
+          },
+          {
+            "op": "card_add",
+            "card_id": "mem_mirror_shard",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_white_corridor",
+    "title": "白い廊下（逆流）",
+    "conditions": [],
+    "text": "白さが増して、戻る方向が分からなくなる。",
+    "choices": [
+      {
+        "id": "c_take",
+        "label": "進む",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 30
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_battles_enemy_warp",
+            "turns": 2,
+            "meta": {
+              "hp_mul": 1.1,
+              "str": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_breathe",
+        "label": "呼吸を数える",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 25
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_key_dream",
+    "title": "鍵の夢",
+    "conditions": [],
+    "text": "鍵束が落ちている。拾えば、音が鳴る。",
+    "choices": [
+      {
+        "id": "c_pick",
+        "label": "拾う",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "bf_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 35
+          },
+          {
+            "op": "card_add",
+            "card_id": "mem_keyhole",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          }
+        ]
+      },
+      {
+        "id": "c_leave",
+        "label": "拾わない",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 20
+          },
+          {
+            "op": "mp_add",
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_breath_returns",
+    "title": "呼吸が戻る",
+    "conditions": [],
+    "text": "息が、少しだけ深く吸える気がする。その代わりに、何かが抜け落ちる。",
+    "choices": [
+      {
+        "id": "c_accept",
+        "label": "受け入れる",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 60
+          },
+          {
+            "op": "mp_add",
+            "amount": -1
+          }
+        ]
+      },
+      {
+        "id": "c_refuse",
+        "label": "拒む",
+        "effects": [
+          {
+            "op": "st_add",
+            "amount": 20
+          }
+        ]
+      }
+    ]
+  }
+]

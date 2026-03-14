@@ -1,0 +1,640 @@
+[
+  {
+    "id": "ev_day1_alarm",
+    "title": "鳴り止まない",
+    "text": "アラームの音が、止まったはずなのに、まだどこかで鳴っている気がする。",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 1
+      }
+    ],
+    "once_per_run": true,
+    "choices": [
+      {
+        "id": "c_listen",
+        "label": "しばらく聞く",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 10
+          }
+        ]
+      },
+      {
+        "id": "c_close",
+        "label": "布団にもぐる",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_day2_antiseptic",
+    "title": "白い匂い",
+    "text": "風の向きが変わって、消毒の匂いが鼻の奥を刺した。",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "choices": [
+      {
+        "id": "c_follow",
+        "label": "少し歩く",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "id": "c_turn",
+        "label": "引き返す",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_day3_rollcall",
+    "title": "呼ばれた気がした",
+    "text": "誰かに名前を呼ばれた気がして振り返る。でも、誰もいない。",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 3
+      }
+    ],
+    "once_per_run": true,
+    "choices": [
+      {
+        "id": "c_answer",
+        "label": "小さく返事をする",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "night_reward_extra_choice",
+            "turns": 1,
+            "meta": {
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_ignore",
+        "label": "何も聞こえなかったことにする",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_day4_same_corner",
+    "title": "同じ角",
+    "text": "角を曲がったはずなのに、また同じ看板が見える。歩数だけが増える。",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 4
+      }
+    ],
+    "once_per_run": true,
+    "choices": [
+      {
+        "id": "c_count",
+        "label": "歩数を数える",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "queue_backflow_roll"
+          }
+        ]
+      },
+      {
+        "id": "c_stop",
+        "label": "立ち止まって深呼吸",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_day5_key_jingle",
+    "title": "鍵の音",
+    "text": "どこかで鍵束が鳴った。手の中が空なのに、握りしめた気がした。",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 5
+      }
+    ],
+    "once_per_run": true,
+    "choices": [
+      {
+        "id": "c_look",
+        "label": "探す",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 25
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "night_elite_reward_boost",
+            "turns": 1,
+            "meta": {
+              "amount": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_close",
+        "label": "目をそらす",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_day6_mirror_crack",
+    "title": "鏡のひび",
+    "text": "鏡の端に、昨日はなかったはずの細いひびが走っている。",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 6
+      }
+    ],
+    "once_per_run": true,
+    "choices": [
+      {
+        "id": "c_touch",
+        "label": "指でなぞる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 30
+          }
+        ]
+      },
+      {
+        "id": "c_hide",
+        "label": "タオルをかける",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_day7_sun_low",
+    "title": "低い太陽",
+    "text": "朝なのに、太陽が妙に低い位置にある気がする。影が長い。",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 7
+      }
+    ],
+    "once_per_run": true,
+    "choices": [
+      {
+        "id": "c_watch",
+        "label": "眺める",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 15
+          }
+        ]
+      },
+      {
+        "id": "c_move",
+        "label": "準備する",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_crossing_sound",
+    "title": "踏切の音",
+    "tags": [
+      "walk"
+    ],
+    "conditions": [],
+    "text": "踏切の音が、遠いのに近い。止まるまで、動けない。",
+    "choices": [
+      {
+        "id": "c_wait",
+        "label": "止まるまで待つ",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "id": "c_cover",
+        "label": "耳を塞ぐ",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_vending_light",
+    "title": "自販機の光",
+    "tags": [
+      "walk"
+    ],
+    "conditions": [],
+    "text": "自販機の光がやけに明るい。夜の続きみたいだ。",
+    "choices": [
+      {
+        "id": "c_buy",
+        "label": "温かい飲み物を買う",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 5
+          }
+        ]
+      },
+      {
+        "id": "c_pass",
+        "label": "素通りする",
+        "effects": [
+          {
+            "op": "st_add",
+            "amount": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_hospital_fence",
+    "title": "柵の向こう",
+    "tags": [
+      "walk"
+    ],
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "白い建物の周りを囲う柵。中から声がした気がして、足が止まる。",
+    "choices": [
+      {
+        "id": "c_peek",
+        "label": "覗く",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "id": "c_leave",
+        "label": "離れる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_nap_faint_steps",
+    "title": "夢：足音",
+    "tags": [
+      "nap_dream"
+    ],
+    "conditions": [],
+    "text": "眠りの端で、足音が近づいてくる。目を開けるか、閉じるか。",
+    "choices": [
+      {
+        "id": "c_open",
+        "label": "目を開ける",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "bf_add",
+            "amount": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 18
+          }
+        ]
+      },
+      {
+        "id": "c_close",
+        "label": "目を閉じる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_nap_chalk_dust",
+    "title": "夢：白い粉",
+    "tags": [
+      "nap_dream"
+    ],
+    "conditions": [],
+    "text": "黒板の粉が空中に舞っている。口に入る前に息を止めた。",
+    "choices": [
+      {
+        "id": "c_breathe",
+        "label": "息をする",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 20
+          }
+        ]
+      },
+      {
+        "id": "c_hold",
+        "label": "息を止める",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_chores_towels",
+    "title": "タオルの山",
+    "tags": [
+      "chores"
+    ],
+    "conditions": [],
+    "text": "タオルを畳む。四角い形が、少しだけ安心する。",
+    "choices": [
+      {
+        "id": "c_fold",
+        "label": "黙々と畳む",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 25
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_block_start",
+            "turns": 1,
+            "meta": {
+              "amount": 8
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_stop",
+        "label": "途中でやめる",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_chores_dishes",
+    "title": "湯気",
+    "tags": [
+      "chores"
+    ],
+    "conditions": [],
+    "text": "湯気が立つ。指先が温まると、思考が少しだけ遠のく。",
+    "choices": [
+      {
+        "id": "c_wash",
+        "label": "洗い物をする",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 25
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_heal_start",
+            "turns": 1,
+            "meta": {
+              "amount": 8
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_rinse",
+        "label": "すすぐだけ",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 15
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_block_start",
+            "turns": 1,
+            "meta": {
+              "amount": 4
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_shop_entry",
+    "title": "夢日記",
+    "tags": [
+      "shop"
+    ],
+    "conditions": [],
+    "text": "ノートを開くと、見覚えのない文字が滲んでいる。売る、買う、消す。",
+    "choices": [
+      {
+        "id": "c_open",
+        "label": "ページをめくる",
+        "effects": [],
+        "goto": "__open_shop__"
+      },
+      {
+        "id": "c_close",
+        "label": "閉じる",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_book_select",
+    "title": "読書",
+    "tags": [
+      "book"
+    ],
+    "conditions": [],
+    "text": "本棚の前に立つ。どれか一冊を選ぶと、しばらく戻れない。",
+    "choices": [
+      {
+        "id": "c_book1",
+        "label": "『睡眠と夢』",
+        "effects": [
+          {
+            "op": "flag_add",
+            "flag_id": "book_sleep"
+          }
+        ]
+      },
+      {
+        "id": "c_book2",
+        "label": "『鍵の話』",
+        "effects": [
+          {
+            "op": "flag_add",
+            "flag_id": "book_key"
+          }
+        ]
+      },
+      {
+        "id": "c_book3",
+        "label": "『鏡の章』",
+        "effects": [
+          {
+            "op": "flag_add",
+            "flag_id": "book_mirror"
+          }
+        ]
+      }
+    ]
+  }
+]

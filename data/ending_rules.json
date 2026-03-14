@@ -1,0 +1,131 @@
+{
+  "loop1_fixed": "ed_hospital",
+  "checks": [
+    {
+      "id": "ed_hospital",
+      "when_any": [
+        {
+          "type": "stat_cmp",
+          "stat": "mp",
+          "cmp": "<=",
+          "value": 12
+        },
+        {
+          "type": "stat_cmp",
+          "stat": "retire_count",
+          "cmp": ">=",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "ed_true",
+      "when_all": [
+        {
+          "type": "stat_cmp",
+          "stat": "loop_index",
+          "cmp": ">=",
+          "value": 2
+        },
+        {
+          "type": "flag_has",
+          "flag_id": "mf1_antiseptic"
+        },
+        {
+          "type": "flag_has",
+          "flag_id": "mf3_closed_door"
+        },
+        {
+          "type": "flag_has",
+          "flag_id": "mf5_diary_key"
+        },
+        {
+          "type": "flag_has",
+          "flag_id": "mf6_mirror_crack"
+        },
+        {
+          "type": "any",
+          "items": [
+            {
+              "type": "flag_has",
+              "flag_id": "mf2_steps"
+            },
+            {
+              "type": "flag_has",
+              "flag_id": "mf4_uniform_wrinkle"
+            }
+          ]
+        },
+        {
+          "type": "stat_cmp",
+          "stat": "mp",
+          "cmp": ">=",
+          "value": 25
+        },
+        {
+          "type": "stat_cmp",
+          "stat": "bf",
+          "cmp": "<=",
+          "value": 17
+        },
+        {
+          "type": "stat_cmp",
+          "stat": "retire_count",
+          "cmp": "<=",
+          "value": 1
+        },
+        {
+          "type": "flag_has",
+          "flag_id": "final_choice_see"
+        }
+      ]
+    },
+    {
+      "id": "ed_bad",
+      "when_any": [
+        {
+          "type": "stat_cmp",
+          "stat": "bf",
+          "cmp": ">=",
+          "value": 24
+        },
+        {
+          "type": "all",
+          "items": [
+            {
+              "type": "stat_cmp",
+              "stat": "retire_count",
+              "cmp": ">=",
+              "value": 3
+            },
+            {
+              "type": "stat_cmp",
+              "stat": "mp",
+              "cmp": "<",
+              "value": 18
+            }
+          ]
+        },
+        {
+          "type": "all",
+          "items": [
+            {
+              "type": "flag_has",
+              "flag_id": "final_choice_close"
+            },
+            {
+              "type": "stat_cmp",
+              "stat": "bf",
+              "cmp": ">=",
+              "value": 18
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ed_normal",
+      "default": true
+    }
+  ]
+}

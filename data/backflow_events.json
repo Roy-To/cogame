@@ -1,0 +1,109 @@
+{
+  "stage_weights": {
+    "0": {
+      "mp_leak": 40,
+      "curse": 30,
+      "enemy_warp": 30,
+      "forced_event": 0
+    },
+    "1": {
+      "mp_leak": 35,
+      "curse": 30,
+      "enemy_warp": 25,
+      "forced_event": 10
+    },
+    "2": {
+      "mp_leak": 45,
+      "curse": 25,
+      "enemy_warp": 20,
+      "forced_event": 10
+    },
+    "3": {
+      "mp_leak": 35,
+      "curse": 35,
+      "enemy_warp": 15,
+      "forced_event": 15
+    },
+    "4": {
+      "mp_leak": 25,
+      "curse": 45,
+      "enemy_warp": 10,
+      "forced_event": 20
+    }
+  },
+  "mp_leak_amount": {
+    "0": [
+      1
+    ],
+    "1": [
+      1
+    ],
+    "2": [
+      1,
+      2
+    ],
+    "3": [
+      2
+    ],
+    "4": [
+      2,
+      3
+    ]
+  },
+  "curse_counts": {
+    "0": [
+      1
+    ],
+    "1": [
+      1
+    ],
+    "2": [
+      1,
+      2
+    ],
+    "3": [
+      2
+    ],
+    "4": [
+      2,
+      3
+    ]
+  },
+  "enemy_warp": {
+    "0": {
+      "hp_mul": 1.1,
+      "str": 0
+    },
+    "1": {
+      "hp_mul": 1.1,
+      "str": 0
+    },
+    "2": {
+      "hp_mul": 1.15,
+      "str": 1
+    },
+    "3": {
+      "hp_mul": 1.2,
+      "str": 2
+    },
+    "4": {
+      "hp_mul": 1.25,
+      "str": 2,
+      "reflect": 1
+    }
+  },
+  "forced_events": [
+    "ev_mirror_front",
+    "ev_white_corridor",
+    "ev_key_dream",
+    "ev_breath_returns"
+  ],
+  "curses": [
+    "curse_grit",
+    "curse_rumin",
+    "curse_choke",
+    "curse_gaze",
+    "curse_noise",
+    "curse_blank"
+  ]
+}

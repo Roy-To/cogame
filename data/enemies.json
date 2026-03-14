@@ -1,0 +1,412 @@
+[
+  {
+    "id": "enm_small_shadow",
+    "name": "小さな影",
+    "tier": "common",
+    "max_hp": 36,
+    "actions": {
+      "a_swipe": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target"
+          }
+        ]
+      },
+      "a_glare": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_swipe",
+      "a_swipe",
+      "a_glare"
+    ]
+  },
+  {
+    "id": "enm_whisper",
+    "name": "ささやき",
+    "tier": "common",
+    "max_hp": 32,
+    "actions": {
+      "a_prick": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          }
+        ]
+      },
+      "a_sink": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_sink",
+      "a_prick",
+      "a_prick"
+    ]
+  },
+  {
+    "id": "enm_paper_doll",
+    "name": "紙人形",
+    "tier": "common",
+    "max_hp": 40,
+    "actions": {
+      "a_fold": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 8,
+            "target": "actor"
+          }
+        ]
+      },
+      "a_poke": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_fold",
+      "a_poke",
+      "a_poke"
+    ]
+  },
+  {
+    "id": "enm_fluorescent",
+    "name": "蛍光灯",
+    "tier": "common",
+    "max_hp": 34,
+    "actions": {
+      "a_flicker": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          },
+          {
+            "op": "card_add",
+            "card_id": "curse_noise",
+            "to": "discard",
+            "count": 1,
+            "permanent": false
+          }
+        ]
+      },
+      "a_buzz": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_flicker",
+      "a_buzz"
+    ]
+  },
+  {
+    "id": "enm_key_piece",
+    "name": "鍵の欠片",
+    "tier": "common",
+    "max_hp": 28,
+    "actions": {
+      "a_ping": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          }
+        ]
+      },
+      "a_shine": {
+        "intent": "buff",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 6,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_ping",
+      "a_shine",
+      "a_ping"
+    ]
+  },
+  {
+    "id": "enm_mirror_shard",
+    "name": "鏡の破片",
+    "tier": "common",
+    "max_hp": 38,
+    "actions": {
+      "a_cut": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          }
+        ]
+      },
+      "a_charge": {
+        "intent": "buff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "reflect",
+            "stacks": 2,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_charge",
+      "a_cut",
+      "a_cut"
+    ]
+  },
+  {
+    "id": "elv_corridor_guard",
+    "name": "廊下の番",
+    "tier": "elite",
+    "max_hp": 90,
+    "actions": {
+      "a_hit": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 12,
+            "target": "target"
+          }
+        ]
+      },
+      "a_plate": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 14,
+            "target": "actor"
+          }
+        ]
+      },
+      "a_shove": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 9,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_hit",
+      "a_plate",
+      "a_shove"
+    ]
+  },
+  {
+    "id": "elv_white_order",
+    "name": "白い規則",
+    "tier": "elite",
+    "max_hp": 84,
+    "actions": {
+      "a_check": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "a_inject": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "a_pulse": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target",
+            "times": 2
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_check",
+      "a_inject",
+      "a_pulse"
+    ]
+  },
+  {
+    "id": "elv_keyring",
+    "name": "鍵束",
+    "tier": "elite",
+    "max_hp": 96,
+    "actions": {
+      "a_rattle": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "a_jam": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 14,
+            "target": "target"
+          }
+        ]
+      },
+      "a_lock": {
+        "intent": "special",
+        "effects": []
+      }
+    },
+    "pattern": [
+      "a_rattle",
+      "a_jam",
+      "a_lock"
+    ],
+    "specials": [
+      {
+        "id": "card_locking",
+        "lock_every": 2,
+        "lock_count": 1,
+        "unlock_block_req": 14,
+        "unlock_count": 1
+      }
+    ]
+  },
+  {
+    "id": "elv_mirror_roomlet",
+    "name": "小さな鏡の部屋",
+    "tier": "elite",
+    "max_hp": 92,
+    "actions": {
+      "a_peek": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "a_crack": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 13,
+            "target": "target"
+          },
+          {
+            "op": "card_add",
+            "card_id": "curse_grit",
+            "to": "discard",
+            "count": 1,
+            "permanent": false
+          }
+        ]
+      },
+      "a_release": {
+        "intent": "special",
+        "effects": []
+      }
+    },
+    "pattern": [
+      "a_peek",
+      "a_crack",
+      "a_release"
+    ],
+    "specials": [
+      {
+        "id": "reflect_charge",
+        "charge_on_attack": 1,
+        "extra_on_memory": 2,
+        "release_every": 2,
+        "dmg_per_charge": 3,
+        "dmg_cap": 24
+      }
+    ]
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "player": {
+    "max_hp": 70,
+    "start_hp": 70,
+    "start_mp": 18
+  },
+  "starting_deck": [
+    "atk_strike",
+    "atk_strike",
+    "atk_strike",
+    "atk_strike",
+    "atk_strike",
+    "def_defend",
+    "def_defend",
+    "def_defend",
+    "def_defend",
+    "def_defend",
+    "skl_breath",
+    "atk_quick_cut"
+  ],
+  "shop": {
+    "remove_cost_mp": 2,
+    "upgrade_cost_mp": 2,
+    "buy_common_cost_mp": 2,
+    "buy_uncommon_cost_mp": 3,
+    "buy_rare_cost_mp": 5,
+    "buy_memory_cost_mp": 7
+  },
+  "nap": {
+    "base_mp_gain": 2,
+    "dream_chance": 0.15
+  }
+}

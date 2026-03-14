@@ -1,0 +1,264 @@
+extends RefCounted
+class_name DataStore
+
+var run_config = {}
+var day_schedule = {}
+var ending_rules = {}
+var ending_texts = {}
+var backflow_events = {}
+
+var cards = []
+var curses = []
+var all_cards = []
+var cards_by_id = {}
+var rarity_pools = {}
+
+var day_events = []
+var night_events = []
+var events_by_id = {}
+
+var enemies = []
+var common_enemies = []
+var elite_enemies = []
+
+var bosses = []
+var bosses_by_id = {}
+var boss_days = {}
+var final_boss_hand = {}
+var final_boss_dawn = {}
+
+func _init() -> void:
+	load_all()
+
+func load_all() -> void:
+	run_config = _load_json("res://data/run_config.json")
+	day_schedule = _load_json("res://data/day_schedule.json")
+	ending_rules = _load_json("res://data/ending_rules.json")
+	ending_texts = _load_json("res://data/ending_texts.json")
+	backflow_events = _load_json("res://data/backflow_events.json")
+	cards = _ensure_array(_load_json("res://data/cards.json"))
+	curses = _ensure_array(_load_json("res://data/curses.json"))
+	day_events = _ensure_array(_load_json("res://data/events_day.json"))
+	night_events = _ensure_array(_load_json("res://data/events_night.json"))
+	enemies = _ensure_array(_load_json("res://data/enemies.json"))
+	bosses = _ensure_array(_load_json("res://data/bosses.json"))
+	_build_indices()
+
+func starting_deck() -> Array:
+	var deck = []
+	for card_id in _ensure_array(run_config.get("starting_deck", [])):
+		var card = get_card(str(card_id))
+		if not card.is_empty():
+			deck.append(card)
+	return deck
+
+func get_card(card_id: String) -> Dictionary:
+	if cards_by_id.has(card_id):
+		return cards_by_id[card_id].duplicate(true)
+	return {}
+
+func get_event(event_id: String) -> Dictionary:
+	if events_by_id.has(event_id):
+		return events_by_id[event_id].duplicate(true)
+	return {}
+
+func fixed_events_for_day(day: int) -> Array:
+	var days = _ensure_dict(day_schedule.get("days", {}))
+	var day_data = _ensure_dict(days.get(str(day), {}))
+	return _ensure_array(day_data.get("fixed_events", []))
+
+func night_template_for_day(day: int) -> Array:
+	var days = _ensure_dict(day_schedule.get("days", {}))
+	var day_data = _ensure_dict(days.get(str(day), {}))
+	var template_id = str(day_data.get("night_template", ""))
+	var templates = _ensure_dict(day_schedule.get("night_templates", {}))
+	return _ensure_array(templates.get(template_id, []))
+
+func events_for_tag(tag: String) -> Array:
+	var result = []
+	for event in day_events:
+		var tags = _ensure_array(event.get("tags", []))
+		if tags.has(tag):
+			result.append(event.duplicate(true))
+	return result
+
+func random_night_events() -> Array:
+	var result = []
+	for event in night_events:
+		result.append(event.duplicate(true))
+	return result
+
+func boss_for_day(day: int) -> Dictionary:
+	if boss_days.has(day):
+		return boss_days[day].duplicate(true)
+	return {}
+
+func final_boss(use_dawn: bool) -> Dictionary:
+	return final_boss_dawn.duplicate(true) if use_dawn else final_boss_hand.duplicate(true)
+
+func random_reward_cards(rng: RandomNumberGenerator, count: int, mode: String = "weighted") -> Array:
+	var choices = []
+	var pool = _pool_for_mode(mode)
+	if pool.is_empty():
+		return choices
+	var working = []
+	for card in pool:
+		working.append(card.duplicate(true))
+	while choices.size() < count and not working.is_empty():
+		var index = _pick_index_for_mode(rng, working, mode)
+		choices.append(working[index].duplicate(true))
+		working.remove_at(index)
+	if choices.size() < count:
+		while choices.size() < count:
+			choices.append(pool[rng.randi_range(0, pool.size() - 1)].duplicate(true))
+	return choices
+
+func removable_cards(deck: Array) -> Array:
+	var result = []
+	for i in range(deck.size()):
+		result.append({"index": i, "card": deck[i]})
+	return result
+
+func upgrade_card(card: Dictionary) -> Dictionary:
+	if bool(card.get("upgraded", false)):
+		return card.duplicate(true)
+	var upgraded = card.duplicate(true)
+	var upgrade = upgraded.get("upgrade")
+	if typeof(upgrade) != TYPE_DICTIONARY:
+		return upgraded
+	upgraded["upgraded"] = true
+	upgraded["base_id"] = str(card.get("base_id", card.get("id", "")))
+	upgraded["name"] = "%s%s" % [str(card.get("name", "")), str(upgrade.get("name", "+"))]
+	if upgrade.has("cost"):
+		upgraded["cost"] = int(upgrade.get("cost", card.get("cost", 0)))
+	if upgrade.has("effects"):
+		upgraded["effects"] = _ensure_array(upgrade.get("effects", [])).duplicate(true)
+	if upgrade.has("text"):
+		upgraded["text"] = str(upgrade.get("text", card.get("text", "")))
+	else:
+		upgraded["text"] = "%s [強化]" % str(card.get("text", ""))
+	return upgraded
+
+func deck_summary(deck: Array) -> String:
+	var counts = {}
+	for card in deck:
+		var name = str(card.get("name", "Unknown"))
+		counts[name] = int(counts.get(name, 0)) + 1
+	var names = counts.keys()
+	names.sort()
+	var lines = []
+	for name_variant in names:
+		var name = str(name_variant)
+		lines.append("%s x%d" % [name, int(counts[name])])
+	return "\n".join(lines)
+
+func load_res_text(res_path: String) -> String:
+	if not FileAccess.file_exists(res_path):
+		return ""
+	return FileAccess.get_file_as_string(res_path)
+
+func random_curse_id(rng: RandomNumberGenerator) -> String:
+	var curse_ids = _ensure_array(backflow_events.get("curses", []))
+	if curse_ids.is_empty():
+		return ""
+	return str(curse_ids[rng.randi_range(0, curse_ids.size() - 1)])
+
+func _build_indices() -> void:
+	all_cards = []
+	cards_by_id = {}
+	rarity_pools = {
+		"common": [],
+		"uncommon": [],
+		"rare": [],
+		"memory": [],
+		"curse": []
+	}
+	for card in cards:
+		all_cards.append(card)
+	for curse in curses:
+		all_cards.append(curse)
+	for card in all_cards:
+		var card_id = str(card.get("id", ""))
+		if card_id == "":
+			continue
+		cards_by_id[card_id] = card.duplicate(true)
+		var rarity = str(card.get("rarity", "common"))
+		if not rarity_pools.has(rarity):
+			rarity_pools[rarity] = []
+		rarity_pools[rarity].append(card.duplicate(true))
+	events_by_id = {}
+	for event in day_events:
+		events_by_id[str(event.get("id", ""))] = event.duplicate(true)
+	for event in night_events:
+		events_by_id[str(event.get("id", ""))] = event.duplicate(true)
+	common_enemies = []
+	elite_enemies = []
+	for enemy in enemies:
+		match str(enemy.get("tier", "common")):
+			"elite":
+				elite_enemies.append(enemy.duplicate(true))
+			_:
+				common_enemies.append(enemy.duplicate(true))
+	bosses_by_id = {}
+	boss_days = {}
+	for boss in bosses:
+		var boss_id = str(boss.get("id", ""))
+		bosses_by_id[boss_id] = boss.duplicate(true)
+	if bosses.size() >= 6:
+		for i in range(6):
+			boss_days[i + 1] = bosses[i].duplicate(true)
+	if bosses_by_id.has("boss7_final_hand"):
+		final_boss_hand = bosses_by_id["boss7_final_hand"].duplicate(true)
+	if bosses_by_id.has("boss7_final_dawn"):
+		final_boss_dawn = bosses_by_id["boss7_final_dawn"].duplicate(true)
+
+func _pool_for_mode(mode: String) -> Array:
+	match mode:
+		"common", "uncommon", "rare", "memory":
+			return _ensure_array(rarity_pools.get(mode, []))
+		_:
+			var result = []
+			for rarity in ["common", "uncommon", "rare"]:
+				for card in _ensure_array(rarity_pools.get(rarity, [])):
+					result.append(card.duplicate(true))
+			return result
+
+func _pick_index_for_mode(rng: RandomNumberGenerator, pool: Array, mode: String) -> int:
+	if mode != "weighted" and mode != "commonPlus":
+		return rng.randi_range(0, pool.size() - 1)
+	var total = 0.0
+	var weights = []
+	for card in pool:
+		var rarity = str(card.get("rarity", "common"))
+		var weight = 1.0
+		match rarity:
+			"common":
+				weight = 6.0 if mode == "commonPlus" else 5.0
+			"uncommon":
+				weight = 3.0
+			"rare":
+				weight = 1.0
+		weights.append(weight)
+		total += weight
+	var roll = rng.randf_range(0.0, total)
+	for i in range(pool.size()):
+		roll -= float(weights[i])
+		if roll <= 0.0:
+			return i
+	return pool.size() - 1
+
+func _load_json(path: String):
+	if not FileAccess.file_exists(path):
+		return {}
+	var text = FileAccess.get_file_as_string(path)
+	var parsed = JSON.parse_string(text)
+	if parsed == null:
+		push_warning("Failed to parse JSON: %s" % path)
+		return {}
+	return parsed
+
+func _ensure_array(value) -> Array:
+	return value if typeof(value) == TYPE_ARRAY else []
+
+func _ensure_dict(value) -> Dictionary:
+	return value if typeof(value) == TYPE_DICTIONARY else {}

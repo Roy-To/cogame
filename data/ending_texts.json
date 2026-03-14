@@ -1,0 +1,18 @@
+{
+  "ed_hospital": {
+    "title": "白い天井",
+    "text_file": "res://docs/ED_HOSPITAL.txt"
+  },
+  "ed_normal": {
+    "title": "日常の縁",
+    "text_file": "res://docs/ED_NORMAL.txt"
+  },
+  "ed_bad": {
+    "title": "戻る場所",
+    "text_file": "res://docs/ED_BAD.txt"
+  },
+  "ed_true": {
+    "title": "夜明けの底",
+    "text_file": "res://docs/ED_TRUE.txt"
+  }
+}

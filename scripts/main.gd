@@ -6,14 +6,14 @@ const RunDirector = preload("res://scripts/core/run_director.gd")
 var state
 var director
 
-var status_text: RichTextLabel
-var narrative_text: RichTextLabel
-var deck_text: RichTextLabel
-var phase_label: Label
-var log_text: RichTextLabel
-var footer_label: Label
-var action_buttons: Array[Button] = []
-var current_actions: Array = []
+var status_text
+var narrative_text
+var deck_text
+var phase_label
+var log_text
+var footer_label
+var action_buttons = []
+var current_actions = []
 
 func _ready() -> void:
 	state = RunState.new()
@@ -25,12 +25,12 @@ func _ready() -> void:
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
-	var background := ColorRect.new()
+	var background = ColorRect.new()
 	background.color = Color("101726")
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
-	var root := MarginContainer.new()
+	var root = MarginContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("margin_left", 24)
 	root.add_theme_constant_override("margin_top", 24)
@@ -38,21 +38,21 @@ func _build_ui() -> void:
 	root.add_theme_constant_override("margin_bottom", 24)
 	add_child(root)
 
-	var layout := VBoxContainer.new()
+	var layout = VBoxContainer.new()
 	layout.add_theme_constant_override("separation", 16)
 	root.add_child(layout)
 
-	var title := Label.new()
-	title.text = "CoGame: Dream Roguelike Prototype"
+	var title = Label.new()
+	title.text = "CoGame: Memory Night Prototype"
 	title.add_theme_font_size_override("font_size", 28)
 	layout.add_child(title)
 
-	var subtitle := Label.new()
-	subtitle.text = "昼は生活、夜は夢のダンジョン。既存フォルダから復元した Godot プロトタイプ。"
+	var subtitle = Label.new()
+	subtitle.text = "memory_night_pack.zip のデータを取り込んだ Godot プロトタイプ。昼2行動、夜テンプレート、BF/ST、ボスメモリ選択。"
 	subtitle.modulate = Color("c7d2fe")
 	layout.add_child(subtitle)
 
-	var columns := HBoxContainer.new()
+	var columns = HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 16)
 	layout.add_child(columns)
@@ -61,41 +61,42 @@ func _build_ui() -> void:
 	narrative_text = _make_panel(columns, "Scene")
 	deck_text = _make_panel(columns, "Deck")
 
-	var action_panel := PanelContainer.new()
+	var action_panel = PanelContainer.new()
 	action_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.add_child(action_panel)
 
-	var action_box := VBoxContainer.new()
+	var action_box = VBoxContainer.new()
 	action_box.add_theme_constant_override("separation", 12)
-	action_box.custom_minimum_size = Vector2(0, 140)
+	action_box.custom_minimum_size = Vector2(0, 170)
 	action_panel.add_child(action_box)
 
 	phase_label = Label.new()
 	phase_label.add_theme_font_size_override("font_size", 20)
 	action_box.add_child(phase_label)
 
-	var grid := GridContainer.new()
+	var grid = GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	action_box.add_child(grid)
 
-	for i in range(8):
-		var button := Button.new()
+	for i in range(12):
+		var button = Button.new()
 		button.custom_minimum_size = Vector2(220, 44)
 		button.visible = false
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(_on_action_pressed.bind(i))
 		grid.add_child(button)
 		action_buttons.append(button)
 
-	var log_panel := PanelContainer.new()
+	var log_panel = PanelContainer.new()
 	log_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(log_panel)
 
-	var log_box := VBoxContainer.new()
+	var log_box = VBoxContainer.new()
 	log_panel.add_child(log_box)
 
-	var log_title := Label.new()
+	var log_title = Label.new()
 	log_title.text = "Recent Log"
 	log_box.add_child(log_title)
 
@@ -103,7 +104,7 @@ func _build_ui() -> void:
 	log_text.fit_content = false
 	log_text.scroll_active = true
 	log_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	log_text.custom_minimum_size = Vector2(0, 180)
+	log_text.custom_minimum_size = Vector2(0, 200)
 	log_box.add_child(log_text)
 
 	footer_label = Label.new()
@@ -111,98 +112,117 @@ func _build_ui() -> void:
 	layout.add_child(footer_label)
 
 func _make_panel(parent: Node, title_text: String) -> RichTextLabel:
-	var panel := PanelContainer.new()
+	var panel = PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 
-	var box := VBoxContainer.new()
+	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
 
-	var title := Label.new()
+	var title = Label.new()
 	title.text = title_text
 	title.add_theme_font_size_override("font_size", 18)
 	box.add_child(title)
 
-	var content := RichTextLabel.new()
+	var content = RichTextLabel.new()
 	content.fit_content = false
 	content.scroll_active = true
-	content.custom_minimum_size = Vector2(0, 260)
+	content.custom_minimum_size = Vector2(0, 270)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(content)
 	return content
 
 func _refresh_ui() -> void:
 	status_text.text = director.status_text()
-	narrative_text.text = director.narrative_text() + "\n\n" + state.last_message
+	narrative_text.text = director.narrative_text()
 	deck_text.text = director.deck_text()
 	log_text.text = director.log_text()
 	phase_label.text = _phase_title(state.phase)
-	footer_label.text = "復元した断片: 昼行動(散歩/読書/昼寝/夢日記), 夜ノード(?/rest/normal/elite/boss), 休憩所, Day3/6ボス報酬, Day7終了"
+	footer_label.text = "data/: cards, events, enemies, bosses, endings を取り込み済み。1周目は病院ED固定、再スタートで loop_index が進む。"
 	_render_actions()
 
 func _render_actions() -> void:
 	current_actions = _build_actions()
 	for i in range(action_buttons.size()):
-		var button := action_buttons[i]
+		var button = action_buttons[i]
 		if i < current_actions.size():
-			var item: Dictionary = current_actions[i]
+			var item = current_actions[i]
 			button.visible = true
-			button.text = item.get("label", "Action")
-			button.disabled = item.get("disabled", false)
+			button.text = str(item.get("label", "Action"))
+			button.disabled = bool(item.get("disabled", false))
 		else:
 			button.visible = false
 
 func _build_actions() -> Array:
 	match state.phase:
+		"event":
+			var event_actions = []
+			for i in range(state.current_event.get("choices", []).size()):
+				var choice = state.current_event.get("choices", [])[i]
+				event_actions.append(_action(str(choice.get("label", "選択")), "event_choice", str(i)))
+			return event_actions
 		"day":
 			return [
-				_action("散歩", "day_action", "walk", state.day_action_taken),
-				_action("読書", "day_action", "reading", state.day_action_taken),
-				_action("昼寝", "day_action", "nap", state.day_action_taken),
-				_action("夢日記ショップ", "day_action", "shop", state.day_action_taken),
-				_action("夜へ進む", "start_night", "", not state.day_action_taken)
+				_action("散歩", "day_action", "walk", state.day_actions_used.has("walk")),
+				_action("昼寝", "day_action", "nap", state.day_actions_used.has("nap")),
+				_action("家事", "day_action", "chores", state.day_actions_used.has("chores")),
+				_action("夢日記", "day_action", "shop", state.day_actions_used.has("shop")),
+				_action("読書", "day_action", "book", state.day_actions_used.has("book"))
 			]
 		"shop":
+			var shop = director.data.run_config.get("shop", {})
 			return [
-				_action("カード追加", "shop", "card"),
-				_action("レリック取得", "shop", "relic"),
-				_action("カード削除", "shop", "delete"),
-				_action("店を出る", "shop", "leave")
+				_action("コモン購入 MP%d" % int(shop.get("buy_common_cost_mp", 2)), "shop", "buy_common"),
+				_action("アンコモン購入 MP%d" % int(shop.get("buy_uncommon_cost_mp", 3)), "shop", "buy_uncommon"),
+				_action("レア購入 MP%d" % int(shop.get("buy_rare_cost_mp", 5)), "shop", "buy_rare"),
+				_action("メモリー購入 MP%d" % int(shop.get("buy_memory_cost_mp", 7)), "shop", "buy_memory"),
+				_action("カード削除 MP%d" % int(shop.get("remove_cost_mp", 2)), "shop", "remove"),
+				_action("ランダム強化 MP%d" % int(shop.get("upgrade_cost_mp", 2)), "shop", "upgrade"),
+				_action("閉じる", "shop", "leave")
 			]
 		"night_map":
-			var actions: Array = []
+			var actions = []
 			for i in range(state.night_nodes.size()):
-				var node: Dictionary = state.night_nodes[i]
-				var disabled: bool = i != state.current_node_index
-				var prefix := "[今] " if i == state.current_node_index else "[済] " if i < state.current_node_index else "[先] "
-				actions.append(_action(prefix + _node_label(node.get("kind", "normal")), "night_node", str(i), disabled))
+				var node = state.night_nodes[i]
+				var disabled = i != state.current_node_index
+				var prefix = "[今] " if i == state.current_node_index else "[済] " if i < state.current_node_index else "[先] "
+				actions.append(_action(prefix + str(node.get("label", node.get("token", "node"))), "night_node", str(i), disabled))
 			return actions
-		"night_rest":
+		"elite_offer":
 			return [
-				_action("休息 30%回復", "rest", "heal"),
-				_action("カード削除", "rest", "delete"),
-				_action("カード3択", "rest", "card"),
-				_action("睡眠", "rest", "sleep")
+				_action("挑む", "elite", "fight"),
+				_action("やり過ごす", "elite", "skip")
+			]
+		"final_choice":
+			return [
+				_action("見る", "final", "see"),
+				_action("閉じる", "final", "close")
 			]
 		"card_reward":
-			var reward_actions: Array = []
+			var reward_actions = []
 			for i in range(state.pending_card_choices.size()):
-				var card: Dictionary = state.pending_card_choices[i]
-				reward_actions.append(_action("[%s] %s" % [card.get("rarity", "common"), card.get("name", "Unknown")], "pick_card", str(i)))
+				var card = state.pending_card_choices[i]
+				reward_actions.append(_action("[%s] %s" % [str(card.get("rarity", "common")), str(card.get("name", "Unknown"))], "pick_card", str(i)))
 			reward_actions.append(_action("見送る", "skip_card", ""))
 			return reward_actions
 		"card_delete":
-			var delete_actions: Array = []
+			var delete_actions = []
 			for i in range(state.pending_delete_choices.size()):
-				var deck_index: int = state.pending_delete_choices[i]
-				var card_to_delete: Dictionary = state.deck[deck_index]
-				delete_actions.append(_action("削除: %s" % card_to_delete.get("name", "Unknown"), "delete_card", str(i)))
+				var deck_index = int(state.pending_delete_choices[i])
+				var card_to_delete = state.deck[deck_index]
+				delete_actions.append(_action("削除: %s" % str(card_to_delete.get("name", "Unknown")), "delete_card", str(i)))
 			delete_actions.append(_action("やめる", "cancel_delete", ""))
 			return delete_actions
+		"memory_choice":
+			return [
+				_action("seal: 封じる", "memory", "seal"),
+				_action("touch: 触れる", "memory", "touch"),
+				_action("write: 書く", "memory", "write")
+			]
 		"ended":
-			return [_action("最初からやり直す", "new_run", "")]
+			return [_action("次のループを始める", "new_run", "")]
 		_:
 			return []
 
@@ -212,18 +232,20 @@ func _action(label: String, cmd: String, arg: String, disabled: bool = false) ->
 func _on_action_pressed(index: int) -> void:
 	if index >= current_actions.size():
 		return
-	var item: Dictionary = current_actions[index]
-	match item.get("cmd", ""):
+	var item = current_actions[index]
+	match str(item.get("cmd", "")):
+		"event_choice":
+			director.resolve_event_choice(int(item.get("arg", "0")))
 		"day_action":
-			director.perform_day_action(item.get("arg", ""))
-		"start_night":
-			director.start_night()
+			director.perform_day_action(str(item.get("arg", "")))
 		"shop":
-			director.resolve_shop(item.get("arg", ""))
+			director.resolve_shop(str(item.get("arg", "")))
 		"night_node":
 			director.enter_night_node(int(item.get("arg", "0")))
-		"rest":
-			director.resolve_rest(item.get("arg", ""))
+		"elite":
+			director.resolve_elite_offer(str(item.get("arg", "")) == "fight")
+		"final":
+			director.resolve_final_choice(str(item.get("arg", "")) == "see")
 		"pick_card":
 			director.choose_card_reward(int(item.get("arg", "0")))
 		"skip_card":
@@ -232,40 +254,33 @@ func _on_action_pressed(index: int) -> void:
 			director.choose_card_delete(int(item.get("arg", "0")))
 		"cancel_delete":
 			director.cancel_card_delete()
+		"memory":
+			director.resolve_memory_choice(str(item.get("arg", "")))
 		"new_run":
 			director.begin_new_run()
 	_refresh_ui()
 
 func _phase_title(phase: String) -> String:
 	match phase:
+		"event":
+			return "Event"
 		"day":
-			return "Day Phase"
+			return "Day Hub"
 		"shop":
 			return "Dream Diary Shop"
 		"night_map":
-			return "Night Dungeon"
-		"night_rest":
-			return "Rest Site"
+			return "Night Route"
+		"elite_offer":
+			return "Elite Choice"
+		"final_choice":
+			return "Final Gate"
 		"card_reward":
 			return "Card Reward"
 		"card_delete":
 			return "Card Delete"
+		"memory_choice":
+			return "Boss Memory"
 		"ended":
-			return "Run End"
+			return "Ending"
 		_:
 			return phase.capitalize()
-
-func _node_label(kind: String) -> String:
-	match kind:
-		"question":
-			return "? イベント"
-		"rest":
-			return "休憩所"
-		"normal":
-			return "通常戦"
-		"elite":
-			return "エリート"
-		"boss":
-			return "ボス"
-		_:
-			return kind

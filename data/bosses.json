@@ -1,0 +1,964 @@
+[
+  {
+    "id": "boss1_alley_shadow",
+    "name": "路地の影",
+    "max_hp": 140,
+    "tier": "boss",
+    "actions": {
+      "b1_small_hit": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          }
+        ]
+      },
+      "b1_barrier": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 10,
+            "target": "actor"
+          },
+          {
+            "op": "status_add",
+            "status": "pursuit",
+            "stacks": 1,
+            "target": "actor"
+          }
+        ]
+      },
+      "b1_combo": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target",
+            "times": 3
+          }
+        ]
+      },
+      "b1_big_hit": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 15,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "b1_small_hit",
+      "b1_barrier",
+      "b1_combo",
+      "b1_big_hit"
+    ],
+    "specials": [
+      {
+        "id": "pursuit_on_many_cards",
+        "threshold": 5,
+        "stack_per_trigger": 1,
+        "attack_bonus_per_stack": 2
+      }
+    ],
+    "memory_flag_on_defeat": "mf2_steps",
+    "victory_memory_choice": {
+      "touch": {
+        "flag": "mf2_steps",
+        "get_card": "mem_presence_behind",
+        "bf_add": 3,
+        "st_add": 45,
+        "add_curse": 1
+      },
+      "seal": {
+        "st_sub": 20,
+        "upgrade_cards": 1
+      },
+      "write": {
+        "relic_id": "rel_soft_shoes",
+        "st_add": 15
+      }
+    }
+  },
+  {
+    "id": "boss2_night_nurse",
+    "name": "夜の看護師",
+    "max_hp": 160,
+    "tier": "boss",
+    "actions": {
+      "b2_inject": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "b2_drip": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "hp_heal",
+            "amount": 12,
+            "target": "actor"
+          },
+          {
+            "op": "block_add",
+            "amount": 8,
+            "target": "actor"
+          }
+        ]
+      },
+      "b2_check": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 2,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "b2_pulse": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target",
+            "times": 2
+          }
+        ]
+      },
+      "b2_white_lamp": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 16,
+            "target": "target"
+          },
+          {
+            "op": "card_add",
+            "card_id": "curse_noise",
+            "to": "discard",
+            "count": 1,
+            "permanent": false
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "b2_inject",
+      "b2_drip",
+      "b2_check",
+      "b2_pulse",
+      "b2_white_lamp"
+    ],
+    "specials": [],
+    "memory_flag_on_defeat": "mf1_antiseptic",
+    "victory_memory_choice": {
+      "touch": {
+        "flag": "mf1_antiseptic",
+        "get_card": "mem_white_light",
+        "bf_add": 3,
+        "st_add": 45,
+        "add_curse": 1
+      },
+      "seal": {
+        "st_sub": 20,
+        "upgrade_cards": 1
+      },
+      "write": {
+        "relic_id": "rel_bandage",
+        "st_add": 15
+      }
+    }
+  },
+  {
+    "id": "boss3_sand_classroom",
+    "name": "砂の教室",
+    "max_hp": 175,
+    "tier": "boss",
+    "actions": {
+      "b3_attack": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 9,
+            "target": "target"
+          }
+        ]
+      },
+      "b3_defend": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 12,
+            "target": "actor"
+          }
+        ]
+      },
+      "b3_debuff": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "b3_double": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target",
+            "times": 2
+          }
+        ]
+      },
+      "b3_punish": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 18,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "b3_attack",
+      "b3_defend",
+      "b3_debuff",
+      "b3_double"
+    ],
+    "specials": [
+      {
+        "id": "task_deadline",
+        "cycle": 3,
+        "window": 2,
+        "damage_req": 30,
+        "fail_effects": [
+          {
+            "op": "card_add",
+            "card_id": "curse_choke",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          }
+        ]
+      }
+    ],
+    "memory_flag_on_defeat": "mf4_uniform_wrinkle",
+    "victory_memory_choice": {
+      "touch": {
+        "flag": "mf4_uniform_wrinkle",
+        "get_card": "mem_attendance_number",
+        "bf_add": 3,
+        "st_add": 45,
+        "add_curse": 1
+      },
+      "seal": {
+        "st_sub": 20,
+        "upgrade_cards": 1
+      },
+      "write": {
+        "relic_id": "rel_student_badge",
+        "st_add": 15
+      }
+    }
+  },
+  {
+    "id": "boss4_endless_corridor",
+    "name": "終わらない廊下",
+    "max_hp": 195,
+    "tier": "boss",
+    "actions": {
+      "b4_hit": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 11,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "b4_guard": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 15,
+            "target": "actor"
+          }
+        ]
+      },
+      "b4_big": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 20,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "b4_hit",
+      "b4_guard",
+      "b4_big"
+    ],
+    "specials": [
+      {
+        "id": "corridor_loop",
+        "sections": [
+          "corner",
+          "exit",
+          "deadend"
+        ],
+        "dr_pct": 0.25,
+        "remove_if_turn_damage_ge": 25
+      }
+    ],
+    "memory_flag_on_defeat": "mf3_closed_door",
+    "victory_memory_choice": {
+      "touch": {
+        "flag": "mf3_closed_door",
+        "get_card": "mem_closed_door",
+        "bf_add": 3,
+        "st_add": 45,
+        "add_curse": 1
+      },
+      "seal": {
+        "st_sub": 20,
+        "upgrade_cards": 1
+      },
+      "write": {
+        "relic_id": "rel_door_chain",
+        "st_add": 15
+      }
+    }
+  },
+  {
+    "id": "boss5_keyring_shadow",
+    "name": "鍵束の影",
+    "max_hp": 210,
+    "tier": "boss",
+    "actions": {
+      "b5_probe": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "b5_creak": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 13,
+            "target": "target"
+          }
+        ]
+      },
+      "b5_keysound": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target",
+            "times": 2
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "b5_lockdown": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 20,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "b5_probe",
+      "b5_creak",
+      "b5_keysound",
+      "b5_lockdown"
+    ],
+    "specials": [
+      {
+        "id": "card_locking",
+        "lock_every": 2,
+        "lock_count": 2,
+        "unlock_block_req": 14,
+        "unlock_count": 1
+      }
+    ],
+    "memory_flag_on_defeat": "mf5_diary_key",
+    "victory_memory_choice": {
+      "touch": {
+        "flag": "mf5_diary_key",
+        "get_card": "mem_keyhole",
+        "bf_add": 3,
+        "st_add": 45,
+        "add_curse": 1
+      },
+      "seal": {
+        "st_sub": 20,
+        "upgrade_cards": 1
+      },
+      "write": {
+        "relic_id": "rel_keyring",
+        "st_add": 15
+      }
+    }
+  },
+  {
+    "id": "boss6_mirror_room",
+    "name": "鏡の部屋",
+    "max_hp": 230,
+    "tier": "boss",
+    "actions": {
+      "b6_peek": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "b6_crack": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 12,
+            "target": "target"
+          },
+          {
+            "op": "card_add",
+            "card_id": "curse_grit",
+            "to": "discard",
+            "count": 1,
+            "permanent": false
+          }
+        ]
+      },
+      "b6_release": {
+        "intent": "special",
+        "effects": []
+      },
+      "b6_still": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 18,
+            "target": "actor"
+          }
+        ]
+      },
+      "b6_close_voice": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 19,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "b6_peek",
+      "b6_crack",
+      "b6_release",
+      "b6_still",
+      "b6_close_voice"
+    ],
+    "specials": [
+      {
+        "id": "reflect_charge",
+        "charge_on_attack": 1,
+        "extra_on_memory": 2,
+        "release_every": 2,
+        "dmg_per_charge": 3,
+        "dmg_cap": 30
+      }
+    ],
+    "memory_flag_on_defeat": "mf6_mirror_crack",
+    "victory_memory_choice": {
+      "touch": {
+        "flag": "mf6_mirror_crack",
+        "get_card": "mem_pressing_hand",
+        "bf_add": 3,
+        "st_add": 45,
+        "add_curse": 1
+      },
+      "seal": {
+        "st_sub": 20,
+        "upgrade_cards": 1
+      },
+      "write": {
+        "relic_id": "rel_mirror_tape",
+        "st_add": 15
+      }
+    }
+  },
+  {
+    "id": "boss7_final_hand",
+    "name": "夜の底（侵食）",
+    "max_hp": 260,
+    "tier": "final",
+    "phases": [
+      {
+        "id": "p1_blank",
+        "enter_at_hp_pct": 1.0,
+        "pattern": [
+          "f1_hit",
+          "f1_guard",
+          "f1_big"
+        ],
+        "specials": [
+          {
+            "id": "final_blank_each_turn",
+            "card_id": "curse_blank"
+          }
+        ]
+      },
+      {
+        "id": "p2_door",
+        "enter_at_hp_pct": 0.7,
+        "pattern": [
+          "f2_double",
+          "f2_lock",
+          "f2_breath"
+        ],
+        "specials": [
+          {
+            "id": "final_door_check",
+            "cycle": 3,
+            "window": 3,
+            "damage_req": 60,
+            "fail_effects": [
+              {
+                "op": "st_add",
+                "amount": 120
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p3_hand",
+        "enter_at_hp_pct": 0.35,
+        "pattern": [
+          "f3_press",
+          "f3_pull",
+          "f3_rumin",
+          "f3_collapse"
+        ],
+        "specials": []
+      }
+    ],
+    "actions": {
+      "f1_hit": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "f1_guard": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 16,
+            "target": "actor"
+          }
+        ]
+      },
+      "f1_big": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 22,
+            "target": "target"
+          }
+        ]
+      },
+      "f2_double": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 12,
+            "target": "target",
+            "times": 2
+          }
+        ]
+      },
+      "f2_lock": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "buff_add",
+            "buff_id": "next_turn_draw_add",
+            "turns": 1,
+            "meta": {
+              "amount": -2
+            }
+          }
+        ]
+      },
+      "f2_breath": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 18,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "f3_press": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 16,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "f3_pull": {
+        "intent": "special",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "curse_rumin",
+            "to": "deck",
+            "count": 1,
+            "permanent": true
+          }
+        ]
+      },
+      "f3_rumin": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target",
+            "times": 3
+          }
+        ]
+      },
+      "f3_collapse": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 30,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "memory_flag_on_defeat": "mf7_dawn",
+    "victory_memory_choice": null
+  },
+  {
+    "id": "boss7_final_dawn",
+    "name": "夜の底（夜明け）",
+    "max_hp": 260,
+    "tier": "final",
+    "phases": [
+      {
+        "id": "p1_blank",
+        "enter_at_hp_pct": 1.0,
+        "pattern": [
+          "f1_hit",
+          "f1_guard",
+          "f1_big"
+        ],
+        "specials": [
+          {
+            "id": "final_blank_each_turn",
+            "card_id": "curse_blank"
+          }
+        ]
+      },
+      {
+        "id": "p2_door",
+        "enter_at_hp_pct": 0.7,
+        "pattern": [
+          "f2_double",
+          "f2_lock",
+          "f2_breath"
+        ],
+        "specials": [
+          {
+            "id": "final_door_check",
+            "cycle": 3,
+            "window": 3,
+            "damage_req": 60,
+            "fail_effects": [
+              {
+                "op": "st_add",
+                "amount": 120
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "p3_dawn",
+        "enter_at_hp_pct": 0.35,
+        "pattern": [
+          "d3_unravel",
+          "d3_breath",
+          "d3_now",
+          "d3_morning"
+        ],
+        "specials": []
+      }
+    ],
+    "actions": {
+      "f1_hit": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "f1_guard": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 16,
+            "target": "actor"
+          }
+        ]
+      },
+      "f1_big": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 22,
+            "target": "target"
+          }
+        ]
+      },
+      "f2_double": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 12,
+            "target": "target",
+            "times": 2
+          }
+        ]
+      },
+      "f2_lock": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "buff_add",
+            "buff_id": "next_turn_draw_add",
+            "turns": 1,
+            "meta": {
+              "amount": -2
+            }
+          }
+        ]
+      },
+      "f2_breath": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 18,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "d3_unravel": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 12,
+            "target": "target"
+          },
+          {
+            "op": "st_sub",
+            "amount": 30
+          }
+        ]
+      },
+      "d3_breath": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 18,
+            "target": "actor"
+          },
+          {
+            "op": "hand_discard_random",
+            "count": 1
+          }
+        ]
+      },
+      "d3_now": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 16,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "d3_morning": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 24,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 2,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "memory_flag_on_defeat": "mf7_dawn",
+    "victory_memory_choice": null
+  }
+]

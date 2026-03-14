@@ -1,0 +1,37 @@
+{
+  "weak": {
+    "id": "weak",
+    "name": "弱体",
+    "kind": "debuff",
+    "stack_mode": "duration",
+    "desc": "与える攻撃ダメージ-25%（ターン数）"
+  },
+  "vulnerable": {
+    "id": "vulnerable",
+    "name": "脆弱",
+    "kind": "debuff",
+    "stack_mode": "duration",
+    "desc": "受ける攻撃ダメージ+50%（ターン数）"
+  },
+  "sedate": {
+    "id": "sedate",
+    "name": "鎮静",
+    "kind": "debuff",
+    "stack_mode": "duration",
+    "desc": "次ターンのエナジー-1（ターン数）"
+  },
+  "pursuit": {
+    "id": "pursuit",
+    "name": "追跡",
+    "kind": "buff",
+    "stack_mode": "stacks",
+    "desc": "ボスの攻撃+2（スタック数に応じて）"
+  },
+  "reflect": {
+    "id": "reflect",
+    "name": "反射チャージ",
+    "kind": "buff",
+    "stack_mode": "stacks",
+    "desc": "反射解放のチャージ（内部）"
+  }
+}

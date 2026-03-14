@@ -1,0 +1,1274 @@
+[
+  {
+    "id": "atk_strike",
+    "name": "ストライク",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に6ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 6,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 9,
+          "target": "target"
+        }
+      ]
+    }
+  },
+  {
+    "id": "def_defend",
+    "name": "ガード",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック5を得る。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 5,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 8,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_breath",
+    "name": "息を整える",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック4。カードを1枚引く。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 4,
+        "target": "actor"
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 6,
+          "target": "actor"
+        },
+        {
+          "op": "draw",
+          "amount": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_quick_cut",
+    "name": "小さな傷",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 0,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に4ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 4,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 0,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 6,
+          "target": "target"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_focus",
+    "name": "集中",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 0,
+    "target": "actor",
+    "tags": [],
+    "text": "次ターンのドロー+1。",
+    "effects": [
+      {
+        "op": "buff_add",
+        "buff_id": "next_turn_draw_add",
+        "turns": 1,
+        "meta": {
+          "amount": 1
+        }
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 0,
+      "effects": [
+        {
+          "op": "buff_add",
+          "buff_id": "next_turn_draw_add",
+          "turns": 1,
+          "meta": {
+            "amount": 2
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_double_tap",
+    "name": "二度見る",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に3ダメージ×2。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 3,
+        "target": "target",
+        "times": 2
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 4,
+          "target": "target",
+          "times": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_small_rest",
+    "name": "小休止",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "HPを4回復。",
+    "effects": [
+      {
+        "op": "hp_heal",
+        "amount": 4,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_heal",
+          "amount": 7,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_clear_mind",
+    "name": "意識を戻す",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "弱体を2除去。カードを1枚引く。",
+    "effects": [
+      {
+        "op": "status_remove",
+        "status": "weak",
+        "stacks": 2,
+        "target": "actor"
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "status_remove",
+          "status": "weak",
+          "stacks": 99,
+          "target": "actor"
+        },
+        {
+          "op": "draw",
+          "amount": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_nudge",
+    "name": "つつく",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に5ダメージ。弱体1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 5,
+        "target": "target"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 7,
+          "target": "target"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 1,
+          "target": "target"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_wall",
+    "name": "壁をつくる",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 2,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック14。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 14,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 18,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_heavy_blow",
+    "name": "重い一撃",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 2,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に16ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 16,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 22,
+          "target": "target"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_tidy",
+    "name": "整頓",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック10。次ターンのエナジー+1。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 10,
+        "target": "actor"
+      },
+      {
+        "op": "buff_add",
+        "buff_id": "next_turn_energy_add",
+        "turns": 1,
+        "meta": {
+          "amount": 1
+        }
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 13,
+          "target": "actor"
+        },
+        {
+          "op": "buff_add",
+          "buff_id": "next_turn_energy_add",
+          "turns": 1,
+          "meta": {
+            "amount": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_pocket_note",
+    "name": "小さなメモ",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 0,
+    "target": "actor",
+    "tags": [],
+    "text": "カードを2枚引く。次ターンのドロー-1。",
+    "effects": [
+      {
+        "op": "draw",
+        "amount": 2
+      },
+      {
+        "op": "buff_add",
+        "buff_id": "next_turn_draw_add",
+        "turns": 1,
+        "meta": {
+          "amount": -1
+        }
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 0,
+      "effects": [
+        {
+          "op": "draw",
+          "amount": 3
+        },
+        {
+          "op": "buff_add",
+          "buff_id": "next_turn_draw_add",
+          "turns": 1,
+          "meta": {
+            "amount": -1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_scratch_all",
+    "name": "掻き消す",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 2,
+    "target": "all_enemies",
+    "tags": [],
+    "text": "敵全体に9ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 9,
+        "target": "all_enemies"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 12,
+          "target": "all_enemies"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_shallow_sleep",
+    "name": "浅い眠り",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "ドロー2。ブロック4。",
+    "effects": [
+      {
+        "op": "draw",
+        "amount": 2
+      },
+      {
+        "op": "block_add",
+        "amount": 4,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "draw",
+          "amount": 2
+        },
+        {
+          "op": "block_add",
+          "amount": 7,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_expose",
+    "name": "露わ",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に7ダメージ。脆弱2。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 7,
+        "target": "target"
+      },
+      {
+        "op": "status_add",
+        "status": "vulnerable",
+        "stacks": 2,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 9,
+          "target": "target"
+        },
+        {
+          "op": "status_add",
+          "status": "vulnerable",
+          "stacks": 2,
+          "target": "target"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_steady",
+    "name": "足元を確かめる",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック7。敵に弱体1。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 7,
+        "target": "actor"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 10,
+          "target": "actor"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 1,
+          "target": "target"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_three_slices",
+    "name": "三つ裂き",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "target",
+    "tags": [],
+    "text": "敵単体に4ダメージ×3。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 4,
+        "target": "target",
+        "times": 3
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 5,
+          "target": "target",
+          "times": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "rare_stillness",
+    "name": "静止",
+    "type": "skill",
+    "rarity": "rare",
+    "cost": 2,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック18。弱体と脆弱を全て除去。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 18,
+        "target": "actor"
+      },
+      {
+        "op": "status_remove",
+        "status": "weak",
+        "stacks": 99,
+        "target": "actor"
+      },
+      {
+        "op": "status_remove",
+        "status": "vulnerable",
+        "stacks": 99,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 24,
+          "target": "actor"
+        },
+        {
+          "op": "status_remove",
+          "status": "weak",
+          "stacks": 99,
+          "target": "actor"
+        },
+        {
+          "op": "status_remove",
+          "status": "vulnerable",
+          "stacks": 99,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rare_flash",
+    "name": "閃光",
+    "type": "attack",
+    "rarity": "rare",
+    "cost": 2,
+    "target": "all_enemies",
+    "tags": [],
+    "text": "敵全体に14ダメージ。弱体1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 14,
+        "target": "all_enemies"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "all_enemies"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 18,
+          "target": "all_enemies"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 1,
+          "target": "all_enemies"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rare_anchor",
+    "name": "錨",
+    "type": "skill",
+    "rarity": "rare",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "text": "このターン、受ける攻撃ダメージ-30%。ブロック6。",
+    "effects": [
+      {
+        "op": "buff_add",
+        "buff_id": "damage_taken_mul",
+        "turns": 1,
+        "meta": {
+          "mul": 0.7
+        }
+      },
+      {
+        "op": "block_add",
+        "amount": 6,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "buff_add",
+          "buff_id": "damage_taken_mul",
+          "turns": 1,
+          "meta": {
+            "mul": 0.65
+          }
+        },
+        {
+          "op": "block_add",
+          "amount": 8,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "rare_last_stand",
+    "name": "最後の構え",
+    "type": "skill",
+    "rarity": "rare",
+    "cost": 2,
+    "target": "actor",
+    "tags": [],
+    "text": "ブロック24。次ターンのドロー-2。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 24,
+        "target": "actor"
+      },
+      {
+        "op": "buff_add",
+        "buff_id": "next_turn_draw_add",
+        "turns": 1,
+        "meta": {
+          "amount": -2
+        }
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 30,
+          "target": "actor"
+        },
+        {
+          "op": "buff_add",
+          "buff_id": "next_turn_draw_add",
+          "turns": 1,
+          "meta": {
+            "amount": -2
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_closed_door",
+    "name": "閉じた扉",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 2,
+    "target": "all_enemies",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】敵全体に15ダメージ。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 15,
+        "target": "all_enemies"
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 12
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 19,
+          "target": "all_enemies"
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 12
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_pressing_hand",
+    "name": "押さえつける手",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 2,
+    "target": "target",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】敵単体に25ダメージ。弱体2。戦闘後、MP-1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 25,
+        "target": "target"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 2,
+        "target": "target"
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "mp_add",
+        "amount": -1
+      },
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 18
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 32,
+          "target": "target"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 2,
+          "target": "target"
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "mp_add",
+          "amount": -1
+        },
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 18
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_white_light",
+    "name": "白い灯",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 2,
+    "target": "target",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】敵単体に22ダメージ。脆弱2。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 22,
+        "target": "target"
+      },
+      {
+        "op": "status_add",
+        "status": "vulnerable",
+        "stacks": 2,
+        "target": "target"
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 14
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 28,
+          "target": "target"
+        },
+        {
+          "op": "status_add",
+          "status": "vulnerable",
+          "stacks": 2,
+          "target": "target"
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 14
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_presence_behind",
+    "name": "背後の気配",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 1,
+    "target": "all_enemies",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】敵全体に12ダメージ。弱体2。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 12,
+        "target": "all_enemies"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 2,
+        "target": "all_enemies"
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 12
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 15,
+          "target": "all_enemies"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 2,
+          "target": "all_enemies"
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 12
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_attendance_number",
+    "name": "出席番号",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 1,
+    "target": "actor",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】カードを2枚引き、エナジー+1。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "draw",
+        "amount": 2
+      },
+      {
+        "op": "energy_add",
+        "amount": 1
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 16
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "draw",
+          "amount": 3
+        },
+        {
+          "op": "energy_add",
+          "amount": 1
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 16
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_keyhole",
+    "name": "鍵穴",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 1,
+    "target": "actor",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】デッキのカードをランダムに1枚強化。カードを1枚引く。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "card_upgrade",
+        "from": "deck",
+        "selection": "random",
+        "count": 1,
+        "permanent": true
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 16
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "card_upgrade",
+          "from": "deck",
+          "selection": "random",
+          "count": 2,
+          "permanent": true
+        },
+        {
+          "op": "draw",
+          "amount": 1
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 16
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_antiseptic_smell",
+    "name": "消毒の匂い",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 0,
+    "target": "actor",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】ブロック8。弱体を1除去。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 8,
+        "target": "actor"
+      },
+      {
+        "op": "status_remove",
+        "status": "weak",
+        "stacks": 1,
+        "target": "actor"
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 10
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 0,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 11,
+          "target": "actor"
+        },
+        {
+          "op": "status_remove",
+          "status": "weak",
+          "stacks": 2,
+          "target": "actor"
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 10
+        }
+      ]
+    }
+  },
+  {
+    "id": "mem_mirror_shard",
+    "name": "鏡片",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 1,
+    "target": "target",
+    "tags": [
+      "memory"
+    ],
+    "text": "【記憶】敵単体に10ダメージ。脆弱1。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 10,
+        "target": "target"
+      },
+      {
+        "op": "status_add",
+        "status": "vulnerable",
+        "stacks": 1,
+        "target": "target"
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "bf_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 12
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 13,
+          "target": "target"
+        },
+        {
+          "op": "status_add",
+          "status": "vulnerable",
+          "stacks": 1,
+          "target": "target"
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "bf_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 12
+        }
+      ]
+    }
+  }
+]

@@ -1,42 +1,34 @@
-# 旧フォルダから推測した仕様
+# 実装メモ
 
-参照元: `/Users/tozawa/Desktop/game`
+## 新しい一次資料
+- `/Users/tozawa/Downloads/memory_night_pack.zip`
 
-## 推測できた中核ループ
-- 昼パートと夜パートの二層構造
-- 昼は `walk / reading / nap / shop` の4行動
-- 夜は `? / rest / normal / elite / boss` ノードを進行
-- 敗北時は `AP+50` を与えて Day に戻す
-- Day3 と Day6 のボス報酬は `Energy +1` を必ず含む
-- Day7 は特別扱いで、ボス報酬が無い最終区切り
+この ZIP には以下が含まれていた。
+- `data/cards.json`, `data/curses.json`
+- `data/events_day.json`, `data/events_night.json`
+- `data/day_schedule.json`
+- `data/enemies.json`, `data/bosses.json`
+- `data/backflow_events.json`
+- `data/ending_rules.json`, `data/ending_texts.json`
+- `docs/ED_*.txt`
 
-## 旧コードとの対応
-- `src/services/DayActionsService.ts`
-  - 散歩のランダム効果
-  - 昼寝の MP 増加
-  - 読書 / ショップへの橋渡し
-- `src/hooks/WireDayNightBridges.ts`
-  - 散歩バフを夜開始時に消費
-  - 読書3冊で `PEACE`
-  - 睡眠は Day4 以降かつ1周回1回
-- `src/hooks/WireNightMapBranches.ts`
-  - 夜ノード種別ごとの分岐
-- `src/ui/night/RestBinder.ts`
-  - 回復30% / 削除 / カード3択 / 睡眠
-- `src/ui/night/QuestionBridge.ts`
-  - `?` イベントから MP/HP/レリック/カード/敵襲/ワープ
+## そこから確定できたこと
+- 昼は 2 行動制で、重複行動なし
+- 夜は `day_schedule.night_templates` で進行
+- `E?` は「任意のエリート戦」
+- FINAL 前に `見る / 閉じる` を選ぶ
+- BF/ST と逆流イベントが存在する
+- ボス後に `seal / touch / write` の記憶選択がある
+- ループ前提の複数エンディングがある
 
-## Godot 側への置き換え方針
-- EventBus ベースの疎結合配線は、まず `RunDirector` に集約
-- 画面は 1 シーンでまとめ、後から `DayScene` / `NightScene` / `CombatScene` に分割
-- `GameState` 相当は `RunState`
-- カードやレリックは今は辞書データ、後で `Resource` 化
-- 旧フォルダに無かったテキスト・カード詳細は仮置き
+## 今回 Godot 側へ反映したもの
+- JSON を読む `DataStore`
+- 固定昼イベント、昼行動イベント、夜イベント
+- 開始デッキとカード報酬のデータ化
+- BF/ST、簡易逆流、FINAL 分岐、エンディング判定
 
-## 旧フォルダだけでは確定できないもの
-- 主人公固有名、学校や家庭など昼パートの詳細設定
-- 本来のカード一覧と効果
-- 本番 UI デザイン
-- 戦闘の完全ルール
-
-このため、今回の Godot 版は「仕様復元用のプロトタイプ」として実装している。
+## まだ未反映の要素
+- 完全なカード効果解釈
+- 本番の敵 AI / ステータス処理
+- セーブによるループ継続
+- 画像素材や演出
