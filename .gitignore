@@ -1,0 +1,6 @@
+.import/
+.godot/
+.export/
+export_presets.cfg
+mono_crash.*
+.DS_Store
