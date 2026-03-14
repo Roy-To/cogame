@@ -46,9 +46,9 @@
   "night_templates": {
     "night1": [
       "C",
-      "C",
       "?",
       "C",
+      "REST",
       "BOSS"
     ],
     "night2": [
@@ -56,14 +56,14 @@
       "?",
       "C",
       "E?",
-      "C",
+      "REST",
       "BOSS"
     ],
     "night3": [
       "C",
-      "C",
       "?",
       "C",
+      "REST",
       "BOSS"
     ],
     "night4": [
@@ -71,15 +71,15 @@
       "?",
       "C",
       "E?",
-      "?",
+      "REST",
       "BOSS"
     ],
     "night5": [
       "C",
-      "C",
       "?",
       "E?",
       "C",
+      "REST",
       "BOSS"
     ],
     "night6": [
@@ -87,7 +87,7 @@
       "?",
       "C",
       "E?",
-      "C",
+      "REST",
       "BOSS"
     ],
     "night7": [
@@ -95,7 +95,7 @@
       "C",
       "?",
       "E?",
-      "C",
+      "REST",
       "FINAL"
     ]
   }

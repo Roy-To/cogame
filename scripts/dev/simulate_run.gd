@@ -55,7 +55,9 @@ func _match_phase() -> void:
 		"shop":
 			director.resolve_shop(_choose_shop_action())
 		"night_map":
-			director.enter_night_node(state.current_node_index)
+			director.enter_night_node(_choose_night_node())
+		"rest":
+			director.resolve_rest(_choose_rest_action())
 		"elite_offer":
 			director.resolve_elite_offer(state.hp > int(state.max_hp * 0.45))
 		"final_choice":
@@ -119,6 +121,70 @@ func _choose_shop_action() -> String:
 	if state.mp >= 2:
 		return "buy_common"
 	return "leave"
+
+func _choose_night_node() -> int:
+	var available = _available_night_nodes()
+	if available.is_empty():
+		return max(state.current_node_index, 0)
+	var best_index = int(available[0])
+	var best_score = -100000
+	for index_variant in available:
+		var index = int(index_variant)
+		var node = state.night_nodes[index]
+		var score = _score_night_node(node)
+		if score > best_score:
+			best_score = score
+			best_index = index
+	return best_index
+
+func _available_night_nodes() -> Array:
+	var result = []
+	var seen = {}
+	for index_variant in state.night_frontier:
+		var index = int(index_variant)
+		if index >= 0 and index < state.night_nodes.size() and not seen.has(index):
+			result.append(index)
+			seen[index] = true
+	if result.is_empty():
+		for i in range(state.night_nodes.size()):
+			var node = state.night_nodes[i]
+			if bool(node.get("available", false)) and not seen.has(i):
+				result.append(i)
+				seen[i] = true
+	if result.is_empty() and state.current_node_index >= 0 and state.current_node_index < state.night_nodes.size():
+		result.append(state.current_node_index)
+	return result
+
+func _score_night_node(node: Dictionary) -> int:
+	var hp_ratio = float(state.hp) / float(max(1, state.max_hp))
+	match str(node.get("kind", "event")):
+		"final":
+			return 300
+		"boss":
+			return 220
+		"elite", "elite_option":
+			return 90 if hp_ratio >= 0.68 else -20
+		"rest":
+			return 120 if hp_ratio <= 0.55 else 35
+		"event":
+			return 75 if hp_ratio < 0.7 else 65
+		"combat":
+			return 60 if hp_ratio >= 0.4 else 20
+		_:
+			return 40
+
+func _choose_rest_action() -> String:
+	var removable_curses = 0
+	for card in state.deck:
+		if str(card.get("rarity", "")) == "curse" or str(card.get("type", "")) == "curse":
+			removable_curses += 1
+	if removable_curses > 0:
+		return "delete"
+	if float(state.hp) / float(max(1, state.max_hp)) < 0.55:
+		return "heal"
+	if state.day >= 4 and not bool(state.flags.get("sleepRelicTakenThisRun", false)):
+		return "sleep"
+	return "card"
 
 func _choose_event_choice() -> int:
 	var choices = state.current_event.get("choices", [])

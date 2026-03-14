@@ -145,9 +145,16 @@ func _build_game_root() -> void:
 	game_root.visible = false
 	add_child(game_root)
 
+	var game_scroll = ScrollContainer.new()
+	game_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	game_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	game_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	game_root.add_child(game_scroll)
+
 	var shell = VBoxContainer.new()
 	shell.add_theme_constant_override("separation", 16)
-	game_root.add_child(shell)
+	shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	game_scroll.add_child(shell)
 
 	var header = PanelContainer.new()
 	_apply_panel_style(header, PANEL_BG, PANEL_EDGE, 24)
@@ -242,7 +249,7 @@ func _build_game_root() -> void:
 	energy_value = _make_value_row(player_panel["body"], "Base Energy", BLUE)
 	retire_value = _make_value_row(player_panel["body"], "Retire", TEXT_MUTE)
 
-	var route_panel = _make_panel(left_col, "Night Route", BLUE, 150)
+	var route_panel = _make_panel(left_col, "Night Route", BLUE, 220)
 	route_flow = HFlowContainer.new()
 	route_flow.add_theme_constant_override("h_separation", 8)
 	route_flow.add_theme_constant_override("v_separation", 8)
@@ -344,10 +351,17 @@ func _build_title_overlay() -> void:
 	overlay_margin.add_theme_constant_override("margin_bottom", 42)
 	title_overlay.add_child(overlay_margin)
 
+	var overlay_scroll = ScrollContainer.new()
+	overlay_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	overlay_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	overlay_margin.add_child(overlay_scroll)
+
 	var overlay_shell = VBoxContainer.new()
 	overlay_shell.alignment = BoxContainer.ALIGNMENT_CENTER
 	overlay_shell.add_theme_constant_override("separation", 20)
-	overlay_margin.add_child(overlay_shell)
+	overlay_shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overlay_scroll.add_child(overlay_shell)
 
 	var hero = PanelContainer.new()
 	_apply_panel_style(hero, Color("112033"), Color("436a82"), 30)
@@ -388,8 +402,10 @@ func _build_title_overlay() -> void:
 	title_resume_button.pressed.connect(_resume_from_title)
 	hero_box.add_child(title_resume_button)
 
-	var slots_wrap = HBoxContainer.new()
+	var slots_wrap = HFlowContainer.new()
 	slots_wrap.add_theme_constant_override("separation", 14)
+	slots_wrap.add_theme_constant_override("h_separation", 14)
+	slots_wrap.add_theme_constant_override("v_separation", 14)
 	overlay_shell.add_child(slots_wrap)
 
 	for slot_id in range(1, SaveManagerClass.SLOT_COUNT + 1):
@@ -991,36 +1007,158 @@ func _update_metric(metric: Dictionary, value: int, max_value: int, text_value: 
 
 func _refresh_route_preview() -> void:
 	_clear_children(route_flow)
-	var nodes = []
-	if not state.night_nodes.is_empty():
-		nodes = state.night_nodes
-	else:
+	if state.night_nodes.is_empty():
 		for token_variant in director.data.night_template_for_day(state.day):
-			nodes.append({"token": str(token_variant), "kind": _kind_for_token(str(token_variant)), "label": _label_for_token(str(token_variant))})
-	for i in range(nodes.size()):
-		var node = nodes[i]
-		var token = str(node.get("token", node.get("label", "?")))
-		var fill = Color("20334b")
-		var edge = PANEL_EDGE
-		if i < state.current_node_index:
-			fill = Color("1b2d2e")
-			edge = TEAL
-		elif i == state.current_node_index and not state.night_nodes.is_empty():
-			fill = Color("332918")
-			edge = GOLD
-		else:
-			match str(node.get("kind", "event")):
-				"boss", "final":
-					edge = RED
-				"elite_option":
-					edge = GOLD
-				"event":
-					edge = TEAL
-		var chip = _make_chip(route_flow, token, fill, edge)
-		chip["label"].modulate = TEXT_MAIN
-	if nodes.is_empty():
+			var template_column = VBoxContainer.new()
+			template_column.add_theme_constant_override("separation", 6)
+			route_flow.add_child(template_column)
+			var chip = _make_chip(template_column, str(token_variant), Color("20334b"), _route_kind_edge(_kind_for_token(str(token_variant))))
+			chip["label"].modulate = TEXT_MAIN
+		return
+	var available_indices = _available_route_indices()
+	var grouped = {}
+	var max_depth = -1
+	for i in range(state.night_nodes.size()):
+		var node = state.night_nodes[i]
+		var depth = int(node.get("depth", i))
+		max_depth = maxi(max_depth, depth)
+		if not grouped.has(depth):
+			grouped[depth] = []
+		grouped[depth].append(i)
+	for depth in range(max_depth + 1):
+		var column = VBoxContainer.new()
+		column.add_theme_constant_override("separation", 6)
+		route_flow.add_child(column)
+
+		var depth_label = Label.new()
+		depth_label.text = "%d" % (depth + 1)
+		depth_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		depth_label.modulate = TEXT_SOFT
+		depth_label.add_theme_font_size_override("font_size", 11)
+		column.add_child(depth_label)
+
+		for index_variant in grouped.get(depth, []):
+			var index = int(index_variant)
+			var route_node = state.night_nodes[index]
+			var visual = _route_node_visual(index, route_node)
+			var enabled = state.phase == "night_map" and available_indices.has(index)
+			_make_route_node_button(column, index, route_node, visual, enabled, depth + 1)
+	if max_depth < 0:
 		var chip = _make_chip(route_flow, "Day Hub", Color("20334b"), TEAL)
 		chip["label"].modulate = TEXT_MAIN
+
+func _route_node_visual(index: int, node: Dictionary) -> Dictionary:
+	var kind = str(node.get("kind", "event"))
+	var fill = Color("1a2738")
+	var edge = _route_kind_edge(kind)
+	if _available_route_indices().has(index):
+		fill = Color("322817")
+		edge = GOLD
+	elif state.phase != "night_map" and index == state.current_node_index:
+		fill = Color("2f2136")
+		edge = GOLD
+	elif bool(node.get("cleared", false)):
+		fill = Color("18302f")
+		edge = TEAL
+	elif bool(node.get("visited", false)):
+		fill = Color("213142")
+		edge = BLUE
+	return {"fill": fill, "edge": edge}
+
+func _route_node_short_label(node: Dictionary) -> String:
+	var token = str(node.get("token", ""))
+	if token != "":
+		return token
+	match str(node.get("kind", "event")):
+		"combat":
+			return "C"
+		"rest":
+			return "R"
+		"elite", "elite_option":
+			return "E"
+		"boss":
+			return "BOSS"
+		"final":
+			return "FINAL"
+		_:
+			return "?"
+
+func _route_kind_edge(kind: String) -> Color:
+	match kind:
+		"combat":
+			return RED
+		"rest":
+			return TEAL
+		"elite", "elite_option":
+			return GOLD
+		"boss", "final":
+			return RED.lightened(0.1)
+		_:
+			return BLUE
+
+func _available_route_indices() -> Array:
+	var result = []
+	var seen = {}
+	for index_variant in state.night_frontier:
+		var index = int(index_variant)
+		if index >= 0 and index < state.night_nodes.size() and not seen.has(index):
+			result.append(index)
+			seen[index] = true
+	if result.is_empty():
+		for i in range(state.night_nodes.size()):
+			var node = state.night_nodes[i]
+			if bool(node.get("available", false)) and not seen.has(i):
+				result.append(i)
+				seen[i] = true
+	if result.is_empty() and state.current_node_index >= 0 and state.current_node_index < state.night_nodes.size():
+		result.append(state.current_node_index)
+	return result
+
+func _make_route_node_button(parent: Node, index: int, node: Dictionary, visual: Dictionary, enabled: bool, depth: int) -> Button:
+	var button = Button.new()
+	button.text = _route_node_short_label(node)
+	button.tooltip_text = "列 %d: %s" % [depth, str(node.get("label", node.get("token", "node")))]
+	button.focus_mode = Control.FOCUS_NONE
+	button.disabled = not enabled
+	button.custom_minimum_size = Vector2(56, 52)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_color_override("font_color", TEXT_MAIN)
+	button.add_theme_color_override("font_hover_color", TEXT_MAIN)
+	button.add_theme_color_override("font_pressed_color", TEXT_MAIN)
+	button.add_theme_color_override("font_disabled_color", TEXT_SOFT)
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_apply_route_button_style(button, visual["fill"], visual["edge"])
+	if enabled:
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		button.pressed.connect(_on_route_node_pressed.bind(index))
+	parent.add_child(button)
+	return button
+
+func _apply_route_button_style(button: Button, fill: Color, edge: Color) -> void:
+	var normal = StyleBoxFlat.new()
+	normal.bg_color = fill
+	normal.border_color = edge
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(18)
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
+	normal.content_margin_top = 10
+	normal.content_margin_bottom = 10
+	button.add_theme_stylebox_override("normal", normal)
+
+	var hover = normal.duplicate()
+	hover.bg_color = fill.lightened(0.08)
+	button.add_theme_stylebox_override("hover", hover)
+
+	var pressed = normal.duplicate()
+	pressed.bg_color = fill.darkened(0.1)
+	button.add_theme_stylebox_override("pressed", pressed)
+
+	var disabled = normal.duplicate()
+	disabled.bg_color = fill.darkened(0.18)
+	disabled.border_color = edge.darkened(0.25)
+	button.add_theme_stylebox_override("disabled", disabled)
 
 func _refresh_collection_panel() -> void:
 	var relic_text = "Relics\n%s" % ("なし" if state.relics.is_empty() else ", ".join(state.relics))
@@ -1085,7 +1223,9 @@ func _scene_detail() -> String:
 		"day":
 			return "昼の行動は 2 回まで。同じ行動はその日は選べない。"
 		"night_map":
-			return "現在地点だけが選択可能。強制イベントがあればノードに割り込む。"
+			return "開いているノードから次の進路を選ぶ。金枠が現在の候補で、ルート図から直接押せる。"
+		"rest":
+			return "小休止。回復、削除、カード補充、睡眠のいずれかを行う。"
 		"battle":
 			return director.status_text()
 		"shop":
@@ -1141,12 +1281,26 @@ func _build_actions() -> Array:
 			]
 		"night_map":
 			var actions = []
-			for i in range(state.night_nodes.size()):
-				var node = state.night_nodes[i]
-				var disabled = i != state.current_node_index
-				var prefix = "[今] " if i == state.current_node_index else "[済] " if i < state.current_node_index else "[先] "
-				actions.append(_action(prefix + str(node.get("label", node.get("token", "node"))), "night_node", str(i), disabled, _tone_for_node(str(node.get("kind", "event")))))
+			for index_variant in _available_route_indices():
+				var route_index = int(index_variant)
+				var node = state.night_nodes[route_index]
+				var depth = int(node.get("depth", route_index)) + 1
+				var prefix = "列%d  " % depth
+				actions.append(_action(prefix + str(node.get("label", node.get("token", "node"))), "night_node", str(route_index), false, _tone_for_node(str(node.get("kind", "event")))))
 			return actions
+		"rest":
+			var sleep_locked = state.day < 4 or bool(state.flags.get("sleepRelicTakenThisRun", false))
+			var sleep_label = "睡眠\n深く眠ってレリックを得る"
+			if state.day < 4:
+				sleep_label += "\nDay4 以降"
+			elif bool(state.flags.get("sleepRelicTakenThisRun", false)):
+				sleep_label += "\n今周回では済"
+			return [
+				_action("回復\n最大 HP の 30% 回復", "rest", "heal", false, "rest"),
+				_action("カード削除\n不要札を 1 枚消す", "rest", "delete", false, "danger"),
+				_action("カード3択\nコモン寄り報酬を見る", "rest", "card", false, "shop"),
+				_action(sleep_label, "rest", "sleep", sleep_locked, "memory")
+			]
 		"elite_offer":
 			return [
 				_action("挑む\n高リスクの報酬を取る", "elite", "fight", false, "attack"),
@@ -1205,7 +1359,9 @@ func _action_hint() -> String:
 		"day":
 			return "残り昼行動 %d。重複した行動はその日は選べない。" % state.day_actions_left
 		"night_map":
-			return "[今] のノードだけ進行可能。強制イベントや敵歪みが残っていればここで消化される。"
+			return "金枠のノードが現在の分岐候補。左のルート図を直接押すか、下の候補ボタンから進める。"
+		"rest":
+			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強、睡眠は Day4 以降に 1 回。"
 		"battle":
 			return "手札を切るかターン終了。右上の戦闘欄で Intent と山札状況を確認できる。"
 		"shop":
@@ -1230,6 +1386,8 @@ func _on_action_pressed(index: int) -> void:
 			director.resolve_shop(str(item.get("arg", "")))
 		"night_node":
 			director.enter_night_node(int(item.get("arg", "0")))
+		"rest":
+			director.resolve_rest(str(item.get("arg", "")))
 		"elite":
 			director.resolve_elite_offer(str(item.get("arg", "")) == "fight")
 		"final":
@@ -1256,6 +1414,13 @@ func _on_action_pressed(index: int) -> void:
 	director.save_run()
 	_refresh_ui()
 
+func _on_route_node_pressed(index: int) -> void:
+	if director == null or state == null or state.phase != "night_map":
+		return
+	director.enter_night_node(index)
+	director.save_run()
+	_refresh_ui()
+
 func _phase_title(phase: String) -> String:
 	match phase:
 		"event":
@@ -1266,6 +1431,8 @@ func _phase_title(phase: String) -> String:
 			return "Dream Diary"
 		"night_map":
 			return "Night Route"
+		"rest":
+			return "Rest Site"
 		"elite_offer":
 			return "Elite Offer"
 		"final_choice":
@@ -1287,7 +1454,9 @@ func _tone_for_node(kind: String) -> String:
 	match kind:
 		"combat":
 			return "attack"
-		"elite_option":
+		"rest":
+			return "rest"
+		"elite", "elite_option":
 			return "shop"
 		"boss", "final":
 			return "danger"
@@ -1298,8 +1467,10 @@ func _kind_for_token(token: String) -> String:
 	match token:
 		"C":
 			return "combat"
+		"R", "REST":
+			return "rest"
 		"E?":
-			return "elite_option"
+			return "elite"
 		"BOSS":
 			return "boss"
 		"FINAL":
@@ -1313,8 +1484,10 @@ func _label_for_token(token: String) -> String:
 			return "戦闘"
 		"?":
 			return "夜イベント"
+		"R", "REST":
+			return "小休止"
 		"E?":
-			return "エリート?"
+			return "エリート"
 		"BOSS":
 			return "ボス"
 		"FINAL":

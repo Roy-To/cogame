@@ -150,9 +150,10 @@ func resolve_shop(option: String) -> void:
 func enter_night_node(index: int) -> void:
 	if state.phase != "night_map":
 		return
-	if index != state.current_node_index:
+	if not _available_night_node_indices().has(index):
 		state.log_event("今はそのノードへ進めない。")
 		return
+	_claim_night_node(index)
 	var forced_id = _consume_pending_forced_event()
 	if forced_id != "":
 		var forced_event = data.get_event(forced_id)
@@ -166,9 +167,11 @@ func enter_night_node(index: int) -> void:
 			_start_battle("common", _pick_enemy_for_kind("common"))
 		"event":
 			_open_random_night_event()
-		"elite_option":
-			state.phase = "elite_offer"
-			state.log_event("気配が濃い。エリートに挑むか、やり過ごすか。")
+		"rest":
+			state.phase = "rest"
+			state.log_event("小休止に辿り着いた。息を整える。")
+		"elite", "elite_option":
+			_start_battle("elite", _pick_enemy_for_kind("elite"))
 		"boss":
 			_start_battle("boss", _pick_enemy_for_kind("boss"))
 		"final":
@@ -184,6 +187,34 @@ func resolve_elite_offer(fight: bool) -> void:
 		state.log_event("危険な気配をやり過ごした。")
 		state.phase = "night_map"
 		_advance_after_node()
+
+func resolve_rest(option: String) -> void:
+	if state.phase != "rest":
+		return
+	match option:
+		"heal":
+			var heal_amount = maxi(6, int(ceil(float(state.max_hp) * 0.3)))
+			state.hp = mini(state.max_hp, state.hp + heal_amount)
+			state.log_event("小休止で HP +%d。" % heal_amount)
+			_advance_after_node()
+		"delete":
+			_open_card_delete("night_map", true)
+		"card":
+			_open_card_reward("night_map", true, 3 + _consume_reward_choice_bonus(), "commonPlus")
+		"sleep":
+			if state.day < 4:
+				state.log_event("睡眠は Day4 以降に解禁される。")
+				return
+			if bool(state.flags.get("sleepRelicTakenThisRun", false)):
+				state.log_event("今周回ではもう睡眠を選んでいる。")
+				return
+			state.flags["sleepRelicTakenThisRun"] = true
+			if not state.relics.has("SLEEP"):
+				state.relics.append("SLEEP")
+			state.log_event("深く眠り、レリック『SLEEP』を得た。")
+			_advance_after_node()
+		_:
+			state.log_event("未定義の休憩行動: %s" % option)
 
 func resolve_final_choice(see: bool) -> void:
 	if state.phase != "final_choice":
@@ -378,7 +409,9 @@ func narrative_text() -> String:
 		"shop":
 			return "夢日記の店。MP を消費してカード購入、削除、強化ができる。"
 		"night_map":
-			return "夜パート。day_schedule のテンプレートに沿って進行する。"
+			return "夜パート。分岐したルートから次のノードを選ぶ。"
+		"rest":
+			return "小休止。HP 回復、カード削除、カード3択、睡眠を選べる。"
 		"elite_offer":
 			return "E? ノード。エリートに挑むか、危険を避けるか。"
 		"final_choice":
@@ -464,7 +497,8 @@ func _after_day_resolution() -> void:
 func _start_night() -> void:
 	state.phase = "night_map"
 	state.night_nodes = _build_night_nodes()
-	state.current_node_index = 0
+	state.night_frontier = []
+	_set_night_frontier(_initial_night_frontier())
 	_apply_pending_backflow("night_start")
 	_apply_night_prep_buffs()
 	state.log_event("夜が来た。夢のダンジョンへ潜る。")
@@ -474,6 +508,7 @@ func _start_new_day() -> void:
 	state.day_actions_left = 2
 	state.day_actions_used = []
 	state.night_nodes = []
+	state.night_frontier = []
 	state.current_node_index = 0
 	state.battle = {}
 	_apply_pending_backflow("morning")
@@ -481,22 +516,185 @@ func _start_new_day() -> void:
 
 func _build_night_nodes() -> Array:
 	var nodes = []
-	for token_variant in data.night_template_for_day(state.day):
-		var token = str(token_variant)
-		match token:
-			"C":
-				nodes.append({"token": token, "kind": "combat", "label": "戦闘"})
-			"?":
-				nodes.append({"token": token, "kind": "event", "label": "夜イベント"})
-			"E?":
-				nodes.append({"token": token, "kind": "elite_option", "label": "エリート?"})
-			"BOSS":
-				nodes.append({"token": token, "kind": "boss", "label": "ボス"})
-			"FINAL":
-				nodes.append({"token": token, "kind": "final", "label": "FINAL"})
-			_:
-				nodes.append({"token": token, "kind": "event", "label": token})
+	var columns = []
+	var tokens = data.night_template_for_day(state.day)
+	for depth in range(tokens.size()):
+		var token = str(tokens[depth])
+		var column = []
+		for blueprint_variant in _night_column_blueprints(token, depth, tokens.size()):
+			var blueprint = _ensure_dict(blueprint_variant)
+			var node = {
+				"id": "d%d_n%d" % [depth, column.size()],
+				"token": str(blueprint.get("short", token)),
+				"kind": str(blueprint.get("kind", "event")),
+				"label": str(blueprint.get("label", token)),
+				"depth": depth,
+				"lane": column.size(),
+				"base_token": token,
+				"next": [],
+				"prev": [],
+				"available": false,
+				"visited": false,
+				"cleared": false
+			}
+			nodes.append(node)
+			column.append(nodes.size() - 1)
+		columns.append(column)
+	_connect_night_columns(nodes, columns)
 	return nodes
+
+func _night_column_blueprints(token: String, depth: int, total: int) -> Array:
+	match token:
+		"C":
+			var combat_column = [_night_blueprint("combat", "戦闘", "C")]
+			if depth == 0:
+				combat_column.append(_night_blueprint("event", "夜イベント", "?"))
+			elif depth >= total - 2:
+				combat_column.append(_night_blueprint("rest", "小休止", "R"))
+			elif depth % 2 == 0:
+				combat_column.append(_night_blueprint("combat", "戦闘", "C"))
+				combat_column.append(_night_blueprint("event", "夜イベント", "?"))
+			else:
+				combat_column.append(_night_blueprint("combat", "戦闘", "C"))
+			return combat_column
+		"?":
+			var question_column = [
+				_night_blueprint("event", "夜イベント", "?"),
+				_night_blueprint("rest", "小休止", "R")
+			]
+			if depth > 0 and depth < total - 2:
+				question_column.append(_night_blueprint("combat", "戦闘", "C"))
+			return question_column
+		"E?":
+			var elite_column = [
+				_night_blueprint("elite", "エリート", "E"),
+				_night_blueprint("combat", "戦闘", "C")
+			]
+			if depth >= total - 2:
+				elite_column.append(_night_blueprint("rest", "小休止", "R"))
+			else:
+				elite_column.append(_night_blueprint("event", "夜イベント", "?"))
+			return elite_column
+		"REST", "R":
+			return [
+				_night_blueprint("rest", "小休止", "R"),
+				_night_blueprint("event", "夜イベント", "?")
+			]
+		"BOSS":
+			return [_night_blueprint("boss", "ボス", "BOSS")]
+		"FINAL":
+			return [_night_blueprint("final", "最終扉", "FINAL")]
+		_:
+			return [_night_blueprint("event", "夜イベント", token)]
+
+func _night_blueprint(kind: String, label: String, short_label: String) -> Dictionary:
+	return {"kind": kind, "label": label, "short": short_label}
+
+func _connect_night_columns(nodes: Array, columns: Array) -> void:
+	for depth in range(columns.size() - 1):
+		var current_column = _ensure_array(columns[depth])
+		var next_column = _ensure_array(columns[depth + 1])
+		if current_column.is_empty() or next_column.is_empty():
+			continue
+		for lane in range(current_column.size()):
+			var node_index = int(current_column[lane])
+			var node = _ensure_dict(nodes[node_index]).duplicate(true)
+			var next_indices = []
+			for target_lane_variant in _lane_targets(lane, current_column.size(), next_column.size()):
+				var target_lane = int(target_lane_variant)
+				if target_lane < 0 or target_lane >= next_column.size():
+					continue
+				var target_index = int(next_column[target_lane])
+				if next_indices.has(target_index):
+					continue
+				next_indices.append(target_index)
+				var target_node = _ensure_dict(nodes[target_index]).duplicate(true)
+				var prev_list = _ensure_array(target_node.get("prev", []))
+				if not prev_list.has(node_index):
+					prev_list.append(node_index)
+				target_node["prev"] = prev_list
+				nodes[target_index] = target_node
+			node["next"] = next_indices
+			nodes[node_index] = node
+
+func _lane_targets(lane: int, from_count: int, to_count: int) -> Array:
+	if to_count <= 0:
+		return []
+	if from_count <= 1:
+		var all_targets = []
+		for next_lane in range(to_count):
+			all_targets.append(next_lane)
+		return all_targets
+	var targets = []
+	var lane_ratio = _lane_ratio(lane, from_count)
+	for next_lane in range(to_count):
+		var diff = abs(lane_ratio - _lane_ratio(next_lane, to_count))
+		if diff <= 0.55:
+			targets.append(next_lane)
+	if targets.is_empty():
+		targets.append(clampi(int(round(lane_ratio * float(maxi(to_count - 1, 0)))), 0, maxi(to_count - 1, 0)))
+	return targets
+
+func _lane_ratio(lane: int, count: int) -> float:
+	if count <= 1:
+		return 0.0
+	return float(lane) / float(count - 1)
+
+func _initial_night_frontier() -> Array:
+	var result = []
+	for i in range(state.night_nodes.size()):
+		var node = _ensure_dict(state.night_nodes[i])
+		if int(node.get("depth", i)) == 0:
+			result.append(i)
+	return result
+
+func _set_night_frontier(indices: Array) -> void:
+	var frontier = []
+	var seen = {}
+	for i in range(state.night_nodes.size()):
+		var node = _ensure_dict(state.night_nodes[i]).duplicate(true)
+		node["available"] = false
+		state.night_nodes[i] = node
+	for index_variant in indices:
+		var index = int(index_variant)
+		if index < 0 or index >= state.night_nodes.size() or seen.has(index):
+			continue
+		var node = _ensure_dict(state.night_nodes[index]).duplicate(true)
+		if bool(node.get("cleared", false)):
+			continue
+		node["available"] = true
+		state.night_nodes[index] = node
+		frontier.append(index)
+		seen[index] = true
+	frontier.sort()
+	state.night_frontier = frontier
+	state.current_node_index = frontier[0] if not frontier.is_empty() else -1
+
+func _available_night_node_indices() -> Array:
+	var result = []
+	var seen = {}
+	for index_variant in _ensure_array(state.night_frontier):
+		var index = int(index_variant)
+		if index >= 0 and index < state.night_nodes.size() and not seen.has(index):
+			result.append(index)
+			seen[index] = true
+	if result.is_empty():
+		for i in range(state.night_nodes.size()):
+			var node = _ensure_dict(state.night_nodes[i])
+			if bool(node.get("available", false)) and not seen.has(i):
+				result.append(i)
+				seen[i] = true
+	if result.is_empty() and state.current_node_index >= 0 and state.current_node_index < state.night_nodes.size():
+		result.append(state.current_node_index)
+	return result
+
+func _claim_night_node(index: int) -> void:
+	state.current_node_index = index
+	state.night_frontier = []
+	var node = _ensure_dict(state.night_nodes[index]).duplicate(true)
+	node["visited"] = true
+	node["available"] = false
+	state.night_nodes[index] = node
 
 func _open_random_night_event() -> void:
 	var events = []
@@ -1125,8 +1323,22 @@ func _clear_pending_phase() -> void:
 
 func _advance_after_node() -> void:
 	state.phase = "night_map"
-	state.current_node_index += 1
-	if state.current_node_index >= state.night_nodes.size():
+	if state.current_node_index < 0 or state.current_node_index >= state.night_nodes.size():
+		_finish_night()
+		return
+	var current = _ensure_dict(state.night_nodes[state.current_node_index]).duplicate(true)
+	current["cleared"] = true
+	current["available"] = false
+	state.night_nodes[state.current_node_index] = current
+	var next_indices = []
+	for next_variant in _ensure_array(current.get("next", [])):
+		var next_index = int(next_variant)
+		if next_index >= 0 and next_index < state.night_nodes.size():
+			next_indices.append(next_index)
+	if next_indices.is_empty() and not current.has("next") and state.current_node_index + 1 < state.night_nodes.size():
+		next_indices.append(state.current_node_index + 1)
+	_set_night_frontier(next_indices)
+	if state.night_frontier.is_empty():
 		_finish_night()
 
 func _finish_night() -> void:
@@ -1136,6 +1348,7 @@ func _finish_night() -> void:
 	state.day += 1
 	state.hp = mini(state.max_hp, state.hp + 4)
 	state.log_event("朝になった。Day %d へ進む。" % state.day)
+	state.night_frontier = []
 	_start_new_day()
 
 func _handle_defeat(source: String) -> void:
@@ -1148,6 +1361,7 @@ func _handle_defeat(source: String) -> void:
 	state.ap += 50
 	state.hp = state.max_hp
 	state.mp = maxi(0, state.mp - 3)
+	state.night_frontier = []
 	_clear_pending_enemy_warps()
 	_clear_pending_forced_events()
 	state.pending_memory_boss = {}
@@ -1823,6 +2037,11 @@ func _load_saved_run() -> bool:
 	persistent_memory_flags = _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true)
 	loop_index = int(payload.get("loop_index", 1))
 	state.from_dict(_ensure_dict(payload.get("state", {})))
+	if state.phase == "night_map":
+		var restored_frontier = _ensure_array(state.night_frontier).duplicate()
+		if restored_frontier.is_empty() and state.current_node_index >= 0:
+			restored_frontier.append(state.current_node_index)
+		_set_night_frontier(restored_frontier)
 	return true
 
 func _ensure_array(value) -> Array:

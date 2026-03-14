@@ -24,6 +24,7 @@ var day_actions_left = 2
 var day_actions_used = []
 
 var night_nodes = []
+var night_frontier = []
 var current_node_index = 0
 
 var current_event = {}
@@ -76,6 +77,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	day_actions_left = 2
 	day_actions_used = []
 	night_nodes = []
+	night_frontier = []
 	current_node_index = 0
 	current_event = {}
 	pending_return_phase = ""
@@ -132,6 +134,7 @@ func to_dict() -> Dictionary:
 		"day_actions_left": day_actions_left,
 		"day_actions_used": _clone(day_actions_used),
 		"night_nodes": _clone(night_nodes),
+		"night_frontier": _clone(night_frontier),
 		"current_node_index": current_node_index,
 		"current_event": _clone(current_event),
 		"pending_return_phase": pending_return_phase,
@@ -175,7 +178,15 @@ func from_dict(payload: Dictionary) -> void:
 	day_actions_left = int(payload.get("day_actions_left", 2))
 	day_actions_used = _clone(_ensure_array(payload.get("day_actions_used", [])))
 	night_nodes = _clone(_ensure_array(payload.get("night_nodes", [])))
+	night_frontier = _clone(_ensure_array(payload.get("night_frontier", [])))
 	current_node_index = int(payload.get("current_node_index", 0))
+	if night_frontier.is_empty():
+		for i in range(night_nodes.size()):
+			var node = _ensure_dict(night_nodes[i])
+			if bool(node.get("available", false)):
+				night_frontier.append(i)
+	if night_frontier.is_empty() and current_node_index >= 0 and current_node_index < night_nodes.size():
+		night_frontier.append(current_node_index)
 	current_event = _clone(_ensure_dict(payload.get("current_event", {})))
 	pending_return_phase = str(payload.get("pending_return_phase", ""))
 	pending_advance_node = bool(payload.get("pending_advance_node", false))
