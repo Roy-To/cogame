@@ -39,6 +39,8 @@ var loop_badge = {}
 var header_blurb
 var footer_label
 var title_button
+var debug_toggle_button
+var debug_mode_enabled = false
 
 var hp_metric = {}
 var bf_metric = {}
@@ -217,6 +219,12 @@ func _build_game_root() -> void:
 	_style_button(title_button, "neutral")
 	title_button.pressed.connect(_show_title_overlay.bind(true))
 	button_row.add_child(title_button)
+
+	if _debug_tools_available():
+		debug_toggle_button = Button.new()
+		debug_toggle_button.focus_mode = Control.FOCUS_NONE
+		debug_toggle_button.pressed.connect(_toggle_debug_mode)
+		button_row.add_child(debug_toggle_button)
 
 	var content = HBoxContainer.new()
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -978,6 +986,10 @@ func _refresh_ui() -> void:
 		return
 	game_root.visible = true
 	title_button.visible = true
+	if debug_toggle_button != null:
+		debug_toggle_button.visible = true
+		debug_toggle_button.text = "DEBUG: %s" % ("ON" if debug_mode_enabled else "OFF")
+		_style_button(debug_toggle_button, "danger" if debug_mode_enabled else "locked")
 	slot_badge["label"].text = "SLOT %d" % selected_slot
 	phase_badge["label"].text = _phase_title(state.phase)
 	loop_badge["label"].text = "Loop %d / Day %d" % [state.loop_index, state.day]
@@ -1329,6 +1341,8 @@ func _build_actions() -> Array:
 				var disabled = locked or cost < 0 or cost > int(state.battle.get("energy", 0))
 				var prefix = "LOCK " if locked else "X " if cost < 0 else "%dE " % cost
 				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled, _battle_card_tone(card)))
+			if _debug_tools_available() and debug_mode_enabled:
+				battle_actions.append(_action("DEBUG\n一撃で倒す", "debug_win_battle", "", false, "danger"))
 			battle_actions.append(_action("ターン終了\n敵の行動へ進む", "battle_end_turn", "", false, "neutral"))
 			return battle_actions
 		"card_reward":
@@ -1374,6 +1388,8 @@ func _action_hint() -> String:
 		"rest":
 			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強、睡眠は Day4 以降に 1 回。"
 		"battle":
+			if _debug_tools_available() and debug_mode_enabled:
+				return "手札を切るかターン終了。DEBUG ON 中は『一撃で倒す』が使える。"
 			return "手札を切るかターン終了。右上の戦闘欄で Intent と山札状況を確認できる。"
 		"shop":
 			return "MP 消費はその場で反映。削除と強化はサブフェーズに入る。"
@@ -1407,6 +1423,9 @@ func _on_action_pressed(index: int) -> void:
 			director.play_battle_card(int(item.get("arg", "0")))
 		"battle_end_turn":
 			director.end_battle_turn()
+		"debug_win_battle":
+			if _debug_tools_available() and debug_mode_enabled:
+				director.debug_win_battle()
 		"pick_card":
 			director.choose_card_reward(int(item.get("arg", "0")))
 		"skip_card":
@@ -1430,6 +1449,10 @@ func _on_route_node_pressed(index: int) -> void:
 		return
 	director.enter_night_node(index)
 	director.save_run()
+	_refresh_ui()
+
+func _toggle_debug_mode() -> void:
+	debug_mode_enabled = not debug_mode_enabled
 	_refresh_ui()
 
 func _phase_title(phase: String) -> String:
@@ -1462,6 +1485,9 @@ func _phase_title(phase: String) -> String:
 			return "Ending"
 		_:
 			return phase.capitalize()
+
+func _debug_tools_available() -> bool:
+	return OS.is_debug_build()
 
 func _is_loop2_plus() -> bool:
 	return state != null and state.loop_index >= 2

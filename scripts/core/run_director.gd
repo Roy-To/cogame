@@ -271,6 +271,12 @@ func end_battle_turn() -> void:
 	_tick_statuses("player")
 	_execute_enemy_turn()
 
+func debug_win_battle() -> void:
+	if state.phase != "battle":
+		return
+	state.log_event("DEBUG: 戦闘を即時勝利にした。")
+	_on_battle_victory()
+
 func choose_card_reward(index: int) -> void:
 	if state.phase != "card_reward":
 		return
