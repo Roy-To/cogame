@@ -108,10 +108,22 @@ func _choose_day_action() -> String:
 	var options = ["book", "chores", "walk", "nap", "shop"]
 	for action in options:
 		if not state.day_actions_used.has(action):
+			if _tutorial_day_action_locked(action):
+				continue
 			if action == "shop" and state.mp < 2:
 				continue
 			return action
 	return "walk"
+
+func _tutorial_day_action_locked(action: String) -> bool:
+	if state.loop_index != 1:
+		return false
+	match action:
+		"book":
+			return state.day < 2
+		"shop":
+			return state.day < 3
+	return false
 
 func _choose_shop_action() -> String:
 	if state.mp >= 5:

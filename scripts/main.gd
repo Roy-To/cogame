@@ -1020,7 +1020,7 @@ func _update_metric(metric: Dictionary, value: int, max_value: int, text_value: 
 func _refresh_route_preview() -> void:
 	_clear_children(route_flow)
 	if state.night_nodes.is_empty():
-		for token_variant in director.data.night_template_for_day(state.day):
+		for token_variant in director.night_template_tokens(state.day):
 			var template_column = VBoxContainer.new()
 			template_column.add_theme_constant_override("separation", 6)
 			route_flow.add_child(template_column)
@@ -1233,10 +1233,14 @@ func _scene_title() -> String:
 func _scene_detail() -> String:
 	match state.phase:
 		"day":
+			if _is_tutorial_loop():
+				return "1周目は導線を少し絞っている。本棚は Day2、記録ノートは Day3 で解放。"
 			if _is_loop2_plus():
 				return "病室と病棟で昼を過ごす。昼の行動は 2 回までで、同じ行動はその日は選べない。"
 			return "昼の行動は 2 回まで。同じ行動はその日は選べない。"
 		"night_map":
+			if _is_tutorial_loop():
+				return "1周目の夜は短めの分岐ルート。2周目以降は同系統の構成で少し長くなる。"
 			return "開いているノードから次の進路を選ぶ。金枠が現在の候補で、ルート図から直接押せる。"
 		"rest":
 			return "小休止。回復、削除、カード補充、睡眠のいずれかを行う。"
@@ -1282,12 +1286,17 @@ func _build_actions() -> Array:
 			var chores_copy = _day_action_copy("chores")
 			var shop_copy = _day_action_copy("shop")
 			var book_copy = _day_action_copy("book")
+			var walk_locked = _tutorial_day_action_locked_reason("walk")
+			var nap_locked = _tutorial_day_action_locked_reason("nap")
+			var chores_locked = _tutorial_day_action_locked_reason("chores")
+			var shop_locked = _tutorial_day_action_locked_reason("shop")
+			var book_locked = _tutorial_day_action_locked_reason("book")
 			return [
-				_action("%s\n%s" % [str(walk_copy.get("title", "散歩")), str(walk_copy.get("detail", ""))], "day_action", "walk", state.day_actions_used.has("walk"), str(walk_copy.get("tone", "day"))),
-				_action("%s\n%s" % [str(nap_copy.get("title", "昼寝")), str(nap_copy.get("detail", ""))], "day_action", "nap", state.day_actions_used.has("nap"), str(nap_copy.get("tone", "rest"))),
-				_action("%s\n%s" % [str(chores_copy.get("title", "家事")), str(chores_copy.get("detail", ""))], "day_action", "chores", state.day_actions_used.has("chores"), str(chores_copy.get("tone", "day"))),
-				_action("%s\n%s" % [str(shop_copy.get("title", "夢日記")), str(shop_copy.get("detail", ""))], "day_action", "shop", state.day_actions_used.has("shop"), str(shop_copy.get("tone", "shop"))),
-				_action("%s\n%s" % [str(book_copy.get("title", "読書")), str(book_copy.get("detail", ""))], "day_action", "book", state.day_actions_used.has("book"), str(book_copy.get("tone", "memory")))
+				_action(_day_action_button_label(walk_copy, walk_locked), "day_action", "walk", state.day_actions_used.has("walk") or walk_locked != "", str(walk_copy.get("tone", "day")) if walk_locked == "" else "locked"),
+				_action(_day_action_button_label(nap_copy, nap_locked), "day_action", "nap", state.day_actions_used.has("nap") or nap_locked != "", str(nap_copy.get("tone", "rest")) if nap_locked == "" else "locked"),
+				_action(_day_action_button_label(chores_copy, chores_locked), "day_action", "chores", state.day_actions_used.has("chores") or chores_locked != "", str(chores_copy.get("tone", "day")) if chores_locked == "" else "locked"),
+				_action(_day_action_button_label(shop_copy, shop_locked), "day_action", "shop", state.day_actions_used.has("shop") or shop_locked != "", str(shop_copy.get("tone", "shop")) if shop_locked == "" else "locked"),
+				_action(_day_action_button_label(book_copy, book_locked), "day_action", "book", state.day_actions_used.has("book") or book_locked != "", str(book_copy.get("tone", "memory")) if book_locked == "" else "locked")
 			]
 		"shop":
 			var shop = director.data.run_config.get("shop", {})
@@ -1380,10 +1389,14 @@ func _action(label: String, cmd: String, arg: String, disabled: bool = false, to
 func _action_hint() -> String:
 	match state.phase:
 		"day":
+			if _is_tutorial_loop():
+				return "残り昼行動 %d。1周目は導線を絞っている。本棚は Day2、記録ノートは Day3 で解放。" % state.day_actions_left
 			if _is_loop2_plus():
 				return "残り昼行動 %d。病棟散策、休息、病棟の手伝い、記録ノート、談話室の本棚から 2 つ選ぶ。" % state.day_actions_left
 			return "残り昼行動 %d。重複した行動はその日は選べない。" % state.day_actions_left
 		"night_map":
+			if _is_tutorial_loop():
+				return "1周目も分岐あり。2周目以降は同じ系統のマスで 1 列ぶん長くなる。"
 			return "金枠のノードが現在の分岐候補。左のルート図を直接押すか、下の候補ボタンから進める。"
 		"rest":
 			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強、睡眠は Day4 以降に 1 回。"
@@ -1489,8 +1502,30 @@ func _phase_title(phase: String) -> String:
 func _debug_tools_available() -> bool:
 	return OS.is_debug_build()
 
+func _is_tutorial_loop() -> bool:
+	return state != null and state.loop_index == 1
+
 func _is_loop2_plus() -> bool:
 	return state != null and state.loop_index >= 2
+
+func _tutorial_day_action_locked_reason(action: String) -> String:
+	if not _is_tutorial_loop():
+		return ""
+	match action:
+		"book":
+			if state.day < 2:
+				return "Day2 で解放"
+		"shop":
+			if state.day < 3:
+				return "Day3 で解放"
+	return ""
+
+func _day_action_button_label(copy: Dictionary, lock_reason: String) -> String:
+	var title = str(copy.get("title", "行動"))
+	var detail = str(copy.get("detail", ""))
+	if lock_reason != "":
+		return "%s\n%s" % [title, lock_reason]
+	return "%s\n%s" % [title, detail]
 
 func _day_action_copy(action: String) -> Dictionary:
 	if _is_loop2_plus():

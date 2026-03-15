@@ -64,6 +64,10 @@ func perform_day_action(action: String) -> void:
 	if state.day_actions_left <= 0:
 		state.log_event("昼の行動はもう残っていない。")
 		return
+	var tutorial_lock_reason = _tutorial_day_action_locked_reason(action)
+	if tutorial_lock_reason != "":
+		state.log_event(tutorial_lock_reason)
+		return
 	if state.day_actions_used.has(action):
 		state.log_event("その行動は今日はもう選べない。")
 		return
@@ -200,7 +204,7 @@ func resolve_rest(option: String) -> void:
 		"delete":
 			_open_card_delete("night_map", true)
 		"card":
-			_open_card_reward("night_map", true, 3 + _consume_reward_choice_bonus(), "commonPlus")
+			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
 		"sleep":
 			if state.day < 4:
 				state.log_event("睡眠は Day4 以降に解禁される。")
@@ -411,6 +415,8 @@ func narrative_text() -> String:
 		"event":
 			return "%s\n\n%s" % [str(state.current_event.get("title", "イベント")), str(state.current_event.get("text", ""))]
 		"day":
+			if _is_tutorial_loop():
+				return "昼パート。1周目は導線を少し絞っている。Day2 で本棚、Day3 で記録ノートが解禁される。"
 			if state.loop_index >= 2:
 				return "昼パート。病室と病棟で 2 回まで行動できる。行動の重複は不可。"
 			return "昼パート。固定イベントの後、2回まで行動できる。行動の重複は不可。"
@@ -546,7 +552,7 @@ func _start_new_day() -> void:
 func _build_night_nodes() -> Array:
 	var nodes = []
 	var columns = []
-	var tokens = data.night_template_for_day(state.day)
+	var tokens = night_template_tokens(state.day)
 	for depth in range(tokens.size()):
 		var token = str(tokens[depth])
 		var column = []
@@ -571,6 +577,13 @@ func _build_night_nodes() -> Array:
 		columns.append(column)
 	_connect_night_columns(nodes, columns)
 	return nodes
+
+func night_template_tokens(day: int = -1) -> Array:
+	var resolved_day = state.day if day <= 0 and state != null else day
+	var tokens = _ensure_array(data.night_template_for_day(resolved_day)).duplicate()
+	if state != null and state.loop_index >= 2:
+		tokens = _extended_night_tokens(tokens)
+	return tokens
 
 func _night_column_blueprints(token: String, depth: int, total: int) -> Array:
 	match token:
@@ -618,6 +631,19 @@ func _night_column_blueprints(token: String, depth: int, total: int) -> Array:
 
 func _night_blueprint(kind: String, label: String, short_label: String) -> Dictionary:
 	return {"kind": kind, "label": label, "short": short_label}
+
+func _extended_night_tokens(tokens: Array) -> Array:
+	var result = _ensure_array(tokens).duplicate()
+	if result.size() < 2:
+		return result
+	var insert_index = result.size() - 1
+	for i in range(result.size()):
+		var token = str(result[i])
+		if token == "REST" or token == "R":
+			insert_index = i
+			break
+	result.insert(insert_index, "?")
+	return result
 
 func _connect_night_columns(nodes: Array, columns: Array) -> void:
 	for depth in range(columns.size() - 1):
@@ -760,6 +786,7 @@ func _start_battle(kind: String, enemy: Dictionary) -> void:
 		enemy_hp_mul = float(pending_warp.get("hp_mul", 1.0))
 		enemy_strength_bonus = int(pending_warp.get("str", 0))
 		enemy_reflect_bonus = int(pending_warp.get("reflect", 0))
+	enemy_hp_mul *= _tutorial_enemy_hp_multiplier(kind)
 	var max_hp = int(round(int(enemy_copy.get("max_hp", 40)) * enemy_hp_mul))
 	state.battle = {
 		"kind": kind,
@@ -1267,24 +1294,24 @@ func _on_battle_victory() -> void:
 	state.log_event("%s に勝利した。" % str(enemy.get("name", kind)))
 	match kind:
 		"common":
-			state.ap += 12
-			state.mp += 1
-			_open_card_reward("night_map", true, 3 + _consume_reward_choice_bonus(), "commonPlus")
+			state.ap += 14 if _is_tutorial_loop() else 12
+			state.mp += 2 if _is_tutorial_loop() else 1
+			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
 		"elite":
-			state.ap += 20
-			state.mp += 2
+			state.ap += 22 if _is_tutorial_loop() else 20
+			state.mp += 3 if _is_tutorial_loop() else 2
 			if state.elite_reward_boost > 0:
 				state.reward_choice_bonus += state.elite_reward_boost
 				state.elite_reward_boost = 0
-			_open_card_reward("night_map", true, 3 + _consume_reward_choice_bonus(), "commonPlus")
+			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
 		"boss":
-			state.ap += 30
-			state.mp += 5
+			state.ap += 34 if _is_tutorial_loop() else 30
+			state.mp += 6 if _is_tutorial_loop() else 5
 			state.pending_memory_boss = enemy.duplicate(true)
-			_open_card_reward("__boss_memory__", false, 3 + _consume_reward_choice_bonus(), "weighted")
+			_open_card_reward("__boss_memory__", false, _reward_choice_count(3), "weighted")
 		"final":
-			state.ap += 40
-			state.mp += 5
+			state.ap += 45 if _is_tutorial_loop() else 40
+			state.mp += 6 if _is_tutorial_loop() else 5
 			_finish_run(true)
 
 func _pick_enemy_for_kind(kind: String) -> Dictionary:
@@ -1588,6 +1615,42 @@ func _consume_reward_choice_bonus() -> int:
 	var bonus = state.reward_choice_bonus
 	state.reward_choice_bonus = 0
 	return bonus
+
+func _reward_choice_count(base: int) -> int:
+	var count = base + _consume_reward_choice_bonus()
+	if _is_tutorial_loop():
+		count += 1
+	return count
+
+func _is_tutorial_loop() -> bool:
+	return state != null and state.loop_index == 1
+
+func _tutorial_day_action_locked_reason(action: String) -> String:
+	if not _is_tutorial_loop():
+		return ""
+	match action:
+		"book":
+			if state.day < 2:
+				return "1周目は Day2 から本棚が使える。"
+		"shop":
+			if state.day < 3:
+				return "1周目は Day3 から記録ノートが使える。"
+	return ""
+
+func _tutorial_enemy_hp_multiplier(kind: String) -> float:
+	if not _is_tutorial_loop():
+		return 1.0
+	match kind:
+		"common":
+			return 0.72
+		"elite":
+			return 0.78
+		"boss":
+			return 0.82
+		"final":
+			return 0.9
+		_:
+			return 1.0
 
 func _upgrade_random_cards(count: int) -> int:
 	var upgradable_indices = []
