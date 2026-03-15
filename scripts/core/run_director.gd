@@ -5,6 +5,7 @@ const DataStoreClass = preload("res://scripts/core/data_store.gd")
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const RunStateClass = preload("res://scripts/core/run_state.gd")
 const RETURN_AFTER_ELITE_RELIC_CARD = "__elite_card_reward__"
+const RETURN_AFTER_BOSS_RELIC = "__boss_relic_reward__"
 
 var state
 var data = DataStoreClass.new()
@@ -110,7 +111,7 @@ func resolve_event_choice(index: int) -> void:
 	var goto_target = str(choice.get("goto", ""))
 	state.current_event = {}
 	if goto_target == "__open_shop__":
-		state.phase = "shop"
+		_enter_shop(true)
 		return
 	if state.pending_advance_node:
 		var return_phase = state.pending_return_phase
@@ -128,20 +129,19 @@ func resolve_shop(option: String) -> void:
 	if state.phase != "shop":
 		return
 	var shop = _ensure_dict(data.run_config.get("shop", {}))
+	if option.begins_with("buy_card_"):
+		_buy_shop_card(int(option.trim_prefix("buy_card_")))
+		return
+	if option.begins_with("buy_relic_"):
+		_buy_shop_relic(int(option.trim_prefix("buy_relic_")))
+		return
 	match option:
-		"buy_common":
-			_buy_shop_pack("common", int(shop.get("buy_common_cost_mp", 2)))
-		"buy_uncommon":
-			_buy_shop_pack("uncommon", int(shop.get("buy_uncommon_cost_mp", 3)))
-		"buy_rare":
-			_buy_shop_pack("rare", int(shop.get("buy_rare_cost_mp", 5)))
-		"buy_memory":
-			_buy_shop_pack("memory", int(shop.get("buy_memory_cost_mp", 7)))
 		"remove":
-			var remove_cost = int(shop.get("remove_cost_mp", 2))
-			if not _spend_mp(remove_cost, "カード削除"):
+			if not can_use_shop_remove():
+				state.log_event("この周回ではもうカード削除できない。")
 				return
-			_open_card_delete("day", false)
+			state.pending_shop_remove_cost = shop_remove_cost()
+			_open_card_delete("shop", false)
 		"upgrade":
 			var upgrade_cost = int(shop.get("upgrade_cost_mp", 2))
 			if not _spend_mp(upgrade_cost, "カード強化"):
@@ -149,12 +149,156 @@ func resolve_shop(option: String) -> void:
 			if _upgrade_random_cards(1) == 0:
 				state.mp += upgrade_cost
 				state.log_event("強化できるカードが無かったので MP を戻した。")
-			state.phase = "day"
-			_after_day_resolution()
+			else:
+				state.log_event("店でカードを整えた。")
+			state.phase = "shop"
 		"leave":
+			state.shop_card_offers = []
+			state.shop_relic_offers = []
 			state.phase = "day"
 			state.log_event("夢日記を閉じた。")
 			_after_day_resolution()
+
+func shop_card_cost(card: Dictionary) -> int:
+	var shop = _ensure_dict(data.run_config.get("shop", {}))
+	match str(card.get("rarity", "common")):
+		"rare":
+			return int(shop.get("buy_rare_cost_mp", 5))
+		"uncommon":
+			return int(shop.get("buy_uncommon_cost_mp", 3))
+		"memory":
+			return int(shop.get("buy_memory_cost_mp", 7))
+		_:
+			return int(shop.get("buy_common_cost_mp", 2))
+
+func shop_relic_cost(relic: Dictionary) -> int:
+	var shop = _ensure_dict(data.run_config.get("shop", {}))
+	match str(relic.get("rarity", "common")):
+		"rare":
+			return int(shop.get("buy_relic_rare_cost_mp", 8))
+		"uncommon":
+			return int(shop.get("buy_relic_uncommon_cost_mp", 6))
+		_:
+			return int(shop.get("buy_relic_common_cost_mp", 4))
+
+func shop_remove_limit() -> int:
+	return 2 + _relic_bonus_total("shop_remove_extra")
+
+func shop_remove_cost() -> int:
+	if _shop_has_free_remove():
+		return 0
+	var shop = _ensure_dict(data.run_config.get("shop", {}))
+	return int(shop.get("remove_cost_mp", 2))
+
+func shop_remove_remaining() -> int:
+	return maxi(0, shop_remove_limit() - state.shop_remove_used)
+
+func can_use_shop_remove() -> bool:
+	return state.shop_remove_used < shop_remove_limit()
+
+func _enter_shop(force_roll: bool = false) -> void:
+	state.phase = "shop"
+	_ensure_shop_card_offers(force_roll)
+	_ensure_shop_relic_offers(force_roll)
+
+func _ensure_shop_card_offers(force_roll: bool = false) -> void:
+	if not force_roll and state.shop_card_offers.size() >= 6:
+		return
+	var offers = []
+	var used_ids = {}
+	while offers.size() < 6:
+		var offer = _roll_shop_card_offer(used_ids)
+		if offer.is_empty():
+			break
+		offers.append(offer)
+		used_ids[str(offer.get("id", ""))] = true
+	while offers.size() < 6:
+		offers.append({})
+	state.shop_card_offers = offers
+
+func _ensure_shop_relic_offers(force_roll: bool = false) -> void:
+	if not force_roll and not state.shop_relic_offers.is_empty():
+		return
+	state.shop_relic_offers = data.random_relic_choices(rng, 3, ["common", "uncommon", "rare"], "shop", state.relics)
+
+func _shop_card_rarity_weights() -> Dictionary:
+	if state.day <= 2:
+		return {"common": 70, "uncommon": 30, "rare": 0}
+	if state.day <= 5:
+		return {"common": 50, "uncommon": 40, "rare": 10}
+	return {"common": 30, "uncommon": 50, "rare": 20}
+
+func _roll_shop_card_offer(exclude_ids: Dictionary) -> Dictionary:
+	var weights = _shop_card_rarity_weights()
+	var rarity_order = ["common", "uncommon", "rare"]
+	var weighted_rarities = []
+	var total_weight = 0
+	for rarity_variant in rarity_order:
+		var rarity = str(rarity_variant)
+		var weight = int(weights.get(rarity, 0))
+		if weight <= 0:
+			continue
+		if _pick_shop_card_from_rarity(rarity, exclude_ids).is_empty():
+			continue
+		total_weight += weight
+		weighted_rarities.append({"rarity": rarity, "weight": weight})
+	if total_weight > 0:
+		var roll = rng.randi_range(1, total_weight)
+		var running = 0
+		for entry_variant in weighted_rarities:
+			var entry = _ensure_dict(entry_variant)
+			running += int(entry.get("weight", 0))
+			if roll <= running:
+				return _pick_shop_card_from_rarity(str(entry.get("rarity", "common")), exclude_ids)
+	for rarity_variant in rarity_order:
+		var fallback_card = _pick_shop_card_from_rarity(str(rarity_variant), exclude_ids)
+		if not fallback_card.is_empty():
+			return fallback_card
+	return {}
+
+func _pick_shop_card_from_rarity(rarity: String, exclude_ids: Dictionary) -> Dictionary:
+	var pool = []
+	for card_variant in _ensure_array(data.rarity_pools.get(rarity, [])):
+		var card = _ensure_dict(card_variant)
+		var card_id = str(card.get("id", ""))
+		if card_id == "" or exclude_ids.has(card_id):
+			continue
+		pool.append(card.duplicate(true))
+	if pool.is_empty():
+		return {}
+	return _ensure_dict(pool[rng.randi_range(0, pool.size() - 1)]).duplicate(true)
+
+func _buy_shop_card(index: int) -> void:
+	if index < 0 or index >= state.shop_card_offers.size():
+		state.log_event("そのカードは並んでいない。")
+		return
+	var card = _ensure_dict(state.shop_card_offers[index])
+	if card.is_empty():
+		state.log_event("その枠は売り切れだ。")
+		return
+	var cost = shop_card_cost(card)
+	if not _spend_mp(cost, "カード購入"):
+		return
+	state.deck.append(card.duplicate(true))
+	state.shop_card_offers[index] = {}
+	state.log_event("店でカード『%s』を買った。" % str(card.get("name", "Unknown")))
+
+func _buy_shop_relic(index: int) -> void:
+	if index < 0 or index >= state.shop_relic_offers.size():
+		state.log_event("そのレリックは並んでいない。")
+		return
+	var relic = _ensure_dict(state.shop_relic_offers[index])
+	if relic.is_empty():
+		state.log_event("その枠は売り切れだ。")
+		return
+	var cost = shop_relic_cost(relic)
+	if not _spend_mp(cost, "レリック購入"):
+		return
+	if _grant_relic(str(relic.get("id", ""))):
+		state.shop_relic_offers[index] = {}
+
+func _shop_has_free_remove() -> bool:
+	return _relic_bonus_total("shop_remove_free") > 0 and not bool(state.flags.get("shop_free_remove_used", false))
 
 func enter_night_node(index: int) -> void:
 	if state.phase != "night_map":
@@ -319,6 +463,9 @@ func choose_relic_reward(index: int) -> void:
 	if return_phase == RETURN_AFTER_ELITE_RELIC_CARD:
 		_open_card_reward("night_map", advance_node, _reward_choice_count(3), "commonPlus")
 		return
+	if return_phase == "__boss_memory__":
+		state.phase = "memory_choice"
+		return
 	state.phase = return_phase if return_phase != "" else "day"
 	if advance_node:
 		_advance_after_node()
@@ -343,6 +490,15 @@ func choose_card_delete(index: int) -> void:
 		_close_generic_subphase()
 		return
 	var removed = _ensure_dict(state.deck[deck_index])
+	if state.pending_return_phase == "shop" and state.pending_shop_remove_cost >= 0:
+		if state.pending_shop_remove_cost > 0:
+			if not _spend_mp(state.pending_shop_remove_cost, "カード削除"):
+				return
+		else:
+			state.flags["shop_free_remove_used"] = true
+			state.log_event("レリック効果でカード削除が無料になった。")
+		state.shop_remove_used += 1
+		state.pending_shop_remove_cost = -1
 	state.deck.remove_at(deck_index)
 	state.log_event("カード『%s』を削除した。" % str(removed.get("name", "Unknown")))
 	_close_generic_subphase()
@@ -350,6 +506,7 @@ func choose_card_delete(index: int) -> void:
 func cancel_card_delete() -> void:
 	if state.phase != "card_delete":
 		return
+	state.pending_shop_remove_cost = -1
 	state.log_event("カード削除をやめた。")
 	_close_generic_subphase()
 
@@ -376,7 +533,8 @@ func resolve_memory_choice(choice_id: String) -> void:
 			state.log_event("記憶に触れた。手触りが残ったまま離れない。")
 		"write":
 			var relic_id = str(data_choice.get("relic_id", ""))
-			_grant_relic(relic_id)
+			if _boss_relic_source_for_day(state.day) == "":
+				_grant_relic(relic_id)
 			state.log_event("記憶を書き留めた。")
 			_change_st(int(data_choice.get("st_add", 0)))
 	state.pending_memory_boss = {}
@@ -458,8 +616,8 @@ func narrative_text() -> String:
 			return "昼パート。固定イベントの後、2回まで行動できる。行動の重複は不可。"
 		"shop":
 			if state.loop_index >= 2:
-				return "記録ノート。MP を消費してカード購入、削除、強化ができる。"
-			return "夢日記の店。MP を消費してカード購入、削除、強化ができる。"
+				return "記録ノート。MP を消費してカード6枠、レリック3枠、削除、強化を扱える。"
+			return "夢日記の店。MP を消費してカード6枠、レリック3枠、削除、強化を扱える。"
 		"night_map":
 			return "夜パート。分岐したルートから次のノードを選ぶ。"
 		"rest":
@@ -473,6 +631,8 @@ func narrative_text() -> String:
 		"card_reward":
 			return "カード報酬。cards.json から提示している。"
 		"relic_reward":
+			if state.pending_return_phase == "__boss_memory__":
+				return "ボスレリック報酬。Day3 / Day6 の 6択から 1 つ選ぶ。"
 			return "レリック報酬。エリート勝利後に 1 つ選んで持ち帰る。"
 		"card_delete":
 			return "不要なカードを1枚削除する。"
@@ -580,6 +740,8 @@ func _start_new_day() -> void:
 	state.phase = "day"
 	state.day_actions_left = 2
 	state.day_actions_used = []
+	state.shop_card_offers = []
+	state.shop_relic_offers = []
 	state.night_nodes = []
 	state.night_frontier = []
 	state.current_node_index = 0
@@ -1367,7 +1529,10 @@ func _on_battle_victory() -> void:
 			state.ap += 34 if _is_tutorial_loop() else 30
 			state.mp += 6 if _is_tutorial_loop() else 5
 			state.pending_memory_boss = enemy.duplicate(true)
-			_open_card_reward("__boss_memory__", false, _reward_choice_count(3), "weighted")
+			var boss_return_phase = "__boss_memory__"
+			if _boss_relic_source_for_day(state.day) != "":
+				boss_return_phase = RETURN_AFTER_BOSS_RELIC
+			_open_card_reward(boss_return_phase, false, _reward_choice_count(3), "weighted")
 		"final":
 			state.ap += 45 if _is_tutorial_loop() else 40
 			state.mp += 6 if _is_tutorial_loop() else 5
@@ -1388,6 +1553,15 @@ func _pick_enemy_for_kind(kind: String) -> Dictionary:
 		_:
 			return {"name": "影", "max_hp": 40, "pattern": []}
 
+func _boss_relic_source_for_day(day: int) -> String:
+	match day:
+		3:
+			return "boss_day3"
+		6:
+			return "boss_day6"
+		_:
+			return ""
+
 func _open_card_reward(return_phase: String, advance_node: bool, count: int, mode: String) -> void:
 	state.phase = "card_reward"
 	state.pending_card_choices = data.random_reward_cards(rng, count, mode)
@@ -1407,6 +1581,11 @@ func _open_relic_reward(return_phase: String, advance_node: bool, count: int, so
 		if return_phase == RETURN_AFTER_ELITE_RELIC_CARD:
 			_open_card_reward("night_map", advance_node, _reward_choice_count(3), "commonPlus")
 			return
+		if return_phase == "__boss_memory__":
+			state.pending_return_phase = ""
+			state.pending_advance_node = false
+			state.phase = "memory_choice"
+			return
 		state.log_event("獲得できるレリックが見つからなかった。")
 		_close_generic_subphase()
 
@@ -1416,6 +1595,8 @@ func _open_card_delete(return_phase: String, advance_node: bool) -> void:
 	state.pending_relic_choices = []
 	state.pending_return_phase = return_phase
 	state.pending_advance_node = advance_node
+	if return_phase != "shop":
+		state.pending_shop_remove_cost = -1
 	state.pending_delete_choices = []
 	for entry_variant in data.removable_cards(state.deck):
 		var entry = _ensure_dict(entry_variant)
@@ -1427,6 +1608,12 @@ func _open_card_delete(return_phase: String, advance_node: bool) -> void:
 		_close_generic_subphase()
 
 func _close_card_subphase() -> void:
+	if state.pending_return_phase == RETURN_AFTER_BOSS_RELIC:
+		var boss_source = _boss_relic_source_for_day(state.day)
+		if boss_source != "":
+			_open_relic_reward("__boss_memory__", false, 6, boss_source, ["boss"])
+			return
+		state.pending_return_phase = "__boss_memory__"
 	if state.pending_return_phase == "__boss_memory__":
 		state.pending_card_choices = []
 		state.pending_relic_choices = []
@@ -1443,6 +1630,7 @@ func _close_generic_subphase() -> void:
 	state.pending_card_choices = []
 	state.pending_relic_choices = []
 	state.pending_delete_choices = []
+	state.pending_shop_remove_cost = -1
 	_clear_pending_phase()
 	state.phase = return_phase
 	if advance_node:
@@ -1699,7 +1887,7 @@ func _apply_night_prep_buffs() -> void:
 func _buy_shop_pack(mode: String, cost: int) -> void:
 	if not _spend_mp(cost, "%s 購入" % mode):
 		return
-	_open_card_reward("day", false, 3, mode)
+	_open_card_reward("shop", false, 3, mode)
 
 func _spend_mp(cost: int, label: String) -> bool:
 	if state.mp < cost:
@@ -2327,6 +2515,9 @@ func _load_saved_run() -> bool:
 	persistent_memory_flags = _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true)
 	loop_index = int(payload.get("loop_index", 1))
 	state.from_dict(_ensure_dict(payload.get("state", {})))
+	if state.phase == "shop":
+		_ensure_shop_card_offers(true if state.shop_card_offers.size() < 6 else false)
+		_ensure_shop_relic_offers(true if state.shop_relic_offers.size() < 3 else false)
 	if state.phase == "night_map":
 		var restored_frontier = _ensure_array(state.night_frontier).duplicate()
 		if restored_frontier.is_empty() and state.current_node_index >= 0:

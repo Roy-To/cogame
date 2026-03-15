@@ -1250,8 +1250,8 @@ func _scene_detail() -> String:
 			return director.status_text()
 		"shop":
 			if _is_loop2_plus():
-				return "記録ノートを開いてデッキを整理する。MP を使って購入、削除、強化ができる。"
-			return "MP を使ってカード購入、削除、強化ができる。"
+				return "記録ノートを開いてデッキを整理する。MP を使ってカード、削除、強化、レリックを扱える。"
+			return "MP を使ってカード購入、削除、強化、レリック購入ができる。"
 		"relic_reward":
 			return "エリート報酬。候補からレリックを 1 つ選ぶ。"
 		"ended":
@@ -1303,16 +1303,24 @@ func _build_actions() -> Array:
 				_action(_day_action_button_label(book_copy, book_locked), "day_action", "book", state.day_actions_used.has("book") or book_locked != "", str(book_copy.get("tone", "memory")) if book_locked == "" else "locked")
 			]
 		"shop":
-			var shop = director.data.run_config.get("shop", {})
-			return [
-				_action("コモン購入\nMP %d" % int(shop.get("buy_common_cost_mp", 2)), "shop", "buy_common", false, "shop"),
-				_action("アンコモン購入\nMP %d" % int(shop.get("buy_uncommon_cost_mp", 3)), "shop", "buy_uncommon", false, "shop"),
-				_action("レア購入\nMP %d" % int(shop.get("buy_rare_cost_mp", 5)), "shop", "buy_rare", false, "shop"),
-				_action("メモリー購入\nMP %d" % int(shop.get("buy_memory_cost_mp", 7)), "shop", "buy_memory", false, "memory"),
-				_action("カード削除\nMP %d" % int(shop.get("remove_cost_mp", 2)), "shop", "remove", false, "danger"),
-				_action("ランダム強化\nMP %d" % int(shop.get("upgrade_cost_mp", 2)), "shop", "upgrade", false, "shop"),
-				_action("閉じる", "shop", "leave", false, "neutral")
+			var shop_actions = [
+				_action(_shop_remove_label(), "shop", "remove", not director.can_use_shop_remove(), "danger"),
+				_action(_shop_upgrade_label(), "shop", "upgrade", false, "shop")
 			]
+			for i in range(6):
+				var card = _shop_card_offer(i)
+				var card_disabled = card.is_empty()
+				var card_label = "売り切れ" if card_disabled else _shop_card_label(card)
+				var card_tone = "neutral" if card_disabled else _tone_for_rarity(str(card.get("rarity", "common")))
+				shop_actions.append(_action(card_label, "shop", "buy_card_%d" % i, card_disabled, card_tone))
+			for i in range(3):
+				var relic = _shop_relic_offer(i)
+				var disabled = relic.is_empty()
+				var label = "売り切れ" if disabled else _shop_relic_label(relic)
+				var tone = "neutral" if disabled else _tone_for_rarity(str(relic.get("rarity", "common")))
+				shop_actions.append(_action(label, "shop", "buy_relic_%d" % i, disabled, tone))
+			shop_actions.append(_action("閉じる", "shop", "leave", false, "neutral"))
+			return shop_actions
 		"night_map":
 			var actions = []
 			for index_variant in _available_route_indices():
@@ -1381,10 +1389,13 @@ func _build_actions() -> Array:
 			delete_actions.append(_action("やめる", "cancel_delete", "", false, "neutral"))
 			return delete_actions
 		"memory_choice":
+			var write_label = "write\nレリックとして記録する"
+			if state.day == 3 or state.day == 6:
+				write_label = "write\n記録だけ残して先へ進む"
 			return [
 				_action("seal\nざわめきを下げて封じる", "memory", "seal", false, "rest"),
 				_action("touch\n記憶カードと危険を取る", "memory", "touch", false, "memory"),
-				_action("write\nレリックとして記録する", "memory", "write", false, "shop")
+				_action(write_label, "memory", "write", false, "shop")
 			]
 		"ended":
 			return [
@@ -1416,10 +1427,12 @@ func _action_hint() -> String:
 				return "手札を切るかターン終了。DEBUG ON 中は『一撃で倒す』が使える。"
 			return "手札を切るかターン終了。右上の戦闘欄で Intent と山札状況を確認できる。"
 		"shop":
-			return "MP 消費はその場で反映。削除と強化はサブフェーズに入る。"
+			return "店ではカード6枠、レリック3枠、削除、強化をまとめて扱える。閉じるまで店内に残る。"
 		"card_reward":
 			return "候補から 1 枚取るか見送る。"
 		"relic_reward":
+			if state.pending_return_phase == "__boss_memory__":
+				return "Day3 / Day6 ボス報酬。6択から 1 つ選ぶ。"
 			return "エリート報酬。レリックを 1 つ選ぶ。"
 		"memory_choice":
 			return "ボス勝利後の分岐。封じると安定、触れると伸びるが逆流しやすい。"
@@ -1538,6 +1551,43 @@ func _reward_card_label(card: Dictionary) -> String:
 		str(card.get("name", "Unknown")),
 		str(card.get("text", ""))
 	]
+
+func _shop_relic_offer(index: int) -> Dictionary:
+	if state == null or index < 0 or index >= state.shop_relic_offers.size():
+		return {}
+	return state.shop_relic_offers[index]
+
+func _shop_card_offer(index: int) -> Dictionary:
+	if state == null or index < 0 or index >= state.shop_card_offers.size():
+		return {}
+	return state.shop_card_offers[index]
+
+func _shop_card_label(card: Dictionary) -> String:
+	return "[%s / %s / MP %d] %s\n%s" % [
+		str(card.get("rarity", "common")),
+		_card_cost_label(card),
+		director.shop_card_cost(card),
+		str(card.get("name", "Unknown")),
+		str(card.get("text", ""))
+	]
+
+func _shop_relic_label(relic: Dictionary) -> String:
+	return "[%s / MP %d] %s\n%s" % [
+		str(relic.get("rarity", "common")),
+		director.shop_relic_cost(relic),
+		str(relic.get("name", "Unknown")),
+		str(relic.get("desc", ""))
+	]
+
+func _shop_remove_label() -> String:
+	var remaining = director.shop_remove_remaining()
+	var cost = director.shop_remove_cost()
+	var cost_text = "無料" if cost == 0 else "MP %d" % cost
+	return "カード削除\n%s / 残り %d" % [cost_text, remaining]
+
+func _shop_upgrade_label() -> String:
+	var shop = director.data.run_config.get("shop", {})
+	return "ランダム強化\nMP %d" % int(shop.get("upgrade_cost_mp", 2))
 
 func _tutorial_day_action_locked_reason(action: String) -> String:
 	if not _is_tutorial_loop():

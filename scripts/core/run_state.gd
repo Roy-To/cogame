@@ -34,6 +34,10 @@ var pending_advance_node = false
 var pending_card_choices = []
 var pending_relic_choices = []
 var pending_delete_choices = []
+var shop_card_offers = []
+var shop_relic_offers = []
+var shop_remove_used = 0
+var pending_shop_remove_cost = -1
 var pending_memory_boss = {}
 
 var pending_backflow = []
@@ -86,6 +90,10 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	pending_card_choices = []
 	pending_relic_choices = []
 	pending_delete_choices = []
+	shop_card_offers = []
+	shop_relic_offers = []
+	shop_remove_used = 0
+	pending_shop_remove_cost = -1
 	pending_memory_boss = {}
 	pending_backflow = []
 	pending_forced_event_id = ""
@@ -144,6 +152,10 @@ func to_dict() -> Dictionary:
 		"pending_card_choices": _clone(pending_card_choices),
 		"pending_relic_choices": _clone(pending_relic_choices),
 		"pending_delete_choices": _clone(pending_delete_choices),
+		"shop_card_offers": _clone(shop_card_offers),
+		"shop_relic_offers": _clone(shop_relic_offers),
+		"shop_remove_used": shop_remove_used,
+		"pending_shop_remove_cost": pending_shop_remove_cost,
 		"pending_memory_boss": _clone(pending_memory_boss),
 		"pending_backflow": _clone(pending_backflow),
 		"pending_forced_event_id": next_forced_event_id,
@@ -196,6 +208,10 @@ func from_dict(payload: Dictionary) -> void:
 	pending_card_choices = _clone(_ensure_array(payload.get("pending_card_choices", [])))
 	pending_relic_choices = _clone(_ensure_array(payload.get("pending_relic_choices", [])))
 	pending_delete_choices = _clone(_ensure_array(payload.get("pending_delete_choices", [])))
+	shop_card_offers = _clone(_ensure_array(payload.get("shop_card_offers", [])))
+	shop_relic_offers = _clone(_ensure_array(payload.get("shop_relic_offers", [])))
+	shop_remove_used = int(payload.get("shop_remove_used", 0))
+	pending_shop_remove_cost = int(payload.get("pending_shop_remove_cost", -1))
 	pending_memory_boss = _clone(_ensure_dict(payload.get("pending_memory_boss", {})))
 	pending_backflow = _clone(_ensure_array(payload.get("pending_backflow", [])))
 	pending_forced_event_id = str(payload.get("pending_forced_event_id", ""))

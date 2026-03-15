@@ -128,12 +128,43 @@ func _tutorial_day_action_locked(action: String) -> bool:
 	return false
 
 func _choose_shop_action() -> String:
-	if state.mp >= 5:
-		return "buy_rare"
-	if state.mp >= 3:
-		return "buy_uncommon"
-	if state.mp >= 2:
-		return "buy_common"
+	var best_relic_index = -1
+	var best_relic_score = -100000
+	for i in range(state.shop_relic_offers.size()):
+		var relic = state.shop_relic_offers[i]
+		if relic.is_empty():
+			continue
+		var cost = director.shop_relic_cost(relic)
+		if cost > state.mp:
+			continue
+		var score = _score_relic(relic)
+		if score > best_relic_score:
+			best_relic_score = score
+			best_relic_index = i
+	if best_relic_index >= 0 and best_relic_score >= 8:
+		return "buy_relic_%d" % best_relic_index
+	if director.can_use_shop_remove():
+		var curses = 0
+		for card in state.deck:
+			if str(card.get("rarity", "")) == "curse" or str(card.get("type", "")) == "curse":
+				curses += 1
+		if curses > 0 and director.shop_remove_cost() <= state.mp:
+			return "remove"
+	var best_card_index = -1
+	var best_card_score = -100000
+	for i in range(state.shop_card_offers.size()):
+		var card = state.shop_card_offers[i]
+		if card.is_empty():
+			continue
+		var cost = director.shop_card_cost(card)
+		if cost > state.mp:
+			continue
+		var score = _score_card(card) - (cost * 2)
+		if score > best_card_score:
+			best_card_score = score
+			best_card_index = i
+	if best_card_index >= 0 and best_card_score >= 1:
+		return "buy_card_%d" % best_card_index
 	return "leave"
 
 func _choose_night_node() -> int:
