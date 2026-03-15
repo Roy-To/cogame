@@ -70,6 +70,8 @@ func _match_phase() -> void:
 				director.end_battle_turn()
 		"card_reward":
 			director.choose_card_reward(_choose_card_reward())
+		"relic_reward":
+			director.choose_relic_reward(_choose_relic_reward())
 		"card_delete":
 			director.choose_card_delete(_choose_delete_choice()) if state.pending_delete_choices.size() > 0 else director.cancel_card_delete()
 		"memory_choice":
@@ -263,6 +265,17 @@ func _choose_delete_choice() -> int:
 			best_index = i
 	return best_index
 
+func _choose_relic_reward() -> int:
+	var best_index = 0
+	var best_score = -100000
+	for i in range(state.pending_relic_choices.size()):
+		var relic = state.pending_relic_choices[i]
+		var score = _score_relic(relic)
+		if score > best_score:
+			best_score = score
+			best_index = i
+	return best_index
+
 func _choose_memory_choice() -> String:
 	if state.st >= 70:
 		return "seal"
@@ -334,6 +347,49 @@ func _score_card(card: Dictionary) -> int:
 			"buff_add":
 				score += 5
 	score -= max(int(card.get("cost", 0)), 0)
+	return score
+
+func _score_relic(relic: Dictionary) -> int:
+	var score = {"common": 0, "uncommon": 4, "rare": 8, "boss": 10, "special": 6}.get(str(relic.get("rarity", "common")), 0)
+	var passive = relic.get("passive", {})
+	score += int(passive.get("battle_start_block_add", 0)) * 3
+	score += int(passive.get("night_start_heal_add", 0)) * 3
+	score += int(passive.get("card_reward_choice_add", 0)) * 12
+	score += int(passive.get("common_win_mp_add", 0)) * 10
+	score += int(passive.get("battle_win_mp_add", 0)) * 12
+	score += int(passive.get("battle_end_heal_add", 0)) * 4
+	score += int(passive.get("battle_end_mp_add", 0)) * 5
+	score += int(passive.get("day_action_mp_add", 0)) * 5
+	score += int(passive.get("day_mp_gain_flat", 0)) * 4
+	score += int(round(float(passive.get("day_mp_gain_mul", 0.0)) * 20.0))
+	score += int(passive.get("battle_start_draw_add", 0)) * 10
+	score += int(passive.get("turn_start_draw_add", 0)) * 14
+	score += int(passive.get("attack_damage_add", 0)) * 9
+	score += int(passive.get("block_card_block_add", 0)) * 7
+	score += int(passive.get("skill_play_heal_add", 0)) * 8
+	score += int(passive.get("turn_start_random_enemy_damage", 0)) * 8
+	score += int(passive.get("turn_start_random_hand_cost_down", 0)) * 12
+	score += int(passive.get("first_hit_damage_reduction", 0)) * 8
+	score += int(passive.get("question_no_enemy", 0)) * 6
+	score += int(passive.get("question_bonus_positive_choices", 0)) * 8
+	score += int(round(float(passive.get("rest_heal_ratio_add", 0.0)) * 60.0))
+	score += int(passive.get("shop_remove_free", 0)) * 5
+	score += int(passive.get("shop_remove_extra", 0)) * 5
+	score += int(passive.get("turn_start_block_roll_amount", 0) * float(passive.get("turn_start_block_roll_chance", 0.0)) * 3.0)
+	score += _status_bundle_score(passive.get("battle_start_enemy_statuses", []))
+	score += int(passive.get("battle_end_ap_add", 0)) * 3
+	for effect in relic.get("on_gain_effects", []):
+		match str(effect.get("op", "")):
+			"max_hp_add":
+				score += int(effect.get("amount", 0)) * 5
+			"base_energy_add":
+				score += int(effect.get("amount", 0)) * 20
+	return score
+
+func _status_bundle_score(items: Array) -> int:
+	var score = 0
+	for item in items:
+		score += int(item.get("stacks", 1)) * 6
 	return score
 
 func _intent_damage(intent: String) -> int:

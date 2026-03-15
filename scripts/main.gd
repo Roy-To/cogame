@@ -1173,7 +1173,7 @@ func _apply_route_button_style(button: Button, fill: Color, edge: Color) -> void
 	button.add_theme_stylebox_override("disabled", disabled)
 
 func _refresh_collection_panel() -> void:
-	var relic_text = "Relics\n%s" % ("なし" if state.relics.is_empty() else ", ".join(state.relics))
+	var relic_text = "Relics\n%s" % director.data.relic_summary(state.relics)
 	relics_text.text = relic_text
 
 	var memory_flags = []
@@ -1223,6 +1223,8 @@ func _scene_title() -> String:
 			return "Battle"
 		"card_reward":
 			return "Card Reward"
+		"relic_reward":
+			return "Relic Reward"
 		"memory_choice":
 			return "Boss Memory"
 		"ended":
@@ -1250,6 +1252,8 @@ func _scene_detail() -> String:
 			if _is_loop2_plus():
 				return "記録ノートを開いてデッキを整理する。MP を使って購入、削除、強化ができる。"
 			return "MP を使ってカード購入、削除、強化ができる。"
+		"relic_reward":
+			return "エリート報酬。候補からレリックを 1 つ選ぶ。"
 		"ended":
 			return "次のループを始めるか、タイトルへ戻って別スロットを選ぶ。"
 		_:
@@ -1358,9 +1362,16 @@ func _build_actions() -> Array:
 			var reward_actions = []
 			for i in range(state.pending_card_choices.size()):
 				var card = state.pending_card_choices[i]
-				reward_actions.append(_action("[%s] %s\n%s" % [str(card.get("rarity", "common")), str(card.get("name", "Unknown")), str(card.get("text", ""))], "pick_card", str(i), false, _tone_for_rarity(str(card.get("rarity", "common")))))
+				reward_actions.append(_action(_reward_card_label(card), "pick_card", str(i), false, _tone_for_rarity(str(card.get("rarity", "common")))))
 			reward_actions.append(_action("見送る", "skip_card", "", false, "neutral"))
 			return reward_actions
+		"relic_reward":
+			var relic_actions = []
+			for i in range(state.pending_relic_choices.size()):
+				var relic = state.pending_relic_choices[i]
+				var rarity = str(relic.get("rarity", "common"))
+				relic_actions.append(_action("[%s] %s\n%s" % [rarity, str(relic.get("name", "Unknown")), str(relic.get("desc", ""))], "pick_relic", str(i), false, _tone_for_rarity(rarity)))
+			return relic_actions
 		"card_delete":
 			var delete_actions = []
 			for i in range(state.pending_delete_choices.size()):
@@ -1408,6 +1419,8 @@ func _action_hint() -> String:
 			return "MP 消費はその場で反映。削除と強化はサブフェーズに入る。"
 		"card_reward":
 			return "候補から 1 枚取るか見送る。"
+		"relic_reward":
+			return "エリート報酬。レリックを 1 つ選ぶ。"
 		"memory_choice":
 			return "ボス勝利後の分岐。封じると安定、触れると伸びるが逆流しやすい。"
 		_:
@@ -1441,6 +1454,8 @@ func _on_action_pressed(index: int) -> void:
 				director.debug_win_battle()
 		"pick_card":
 			director.choose_card_reward(int(item.get("arg", "0")))
+		"pick_relic":
+			director.choose_relic_reward(int(item.get("arg", "0")))
 		"skip_card":
 			director.skip_card_reward()
 		"delete_card":
@@ -1490,6 +1505,8 @@ func _phase_title(phase: String) -> String:
 			return "Battle"
 		"card_reward":
 			return "Card Reward"
+		"relic_reward":
+			return "Relic Reward"
 		"card_delete":
 			return "Card Delete"
 		"memory_choice":
@@ -1507,6 +1524,20 @@ func _is_tutorial_loop() -> bool:
 
 func _is_loop2_plus() -> bool:
 	return state != null and state.loop_index >= 2
+
+func _card_cost_label(card: Dictionary) -> String:
+	var cost = int(card.get("cost", -1))
+	if cost < 0:
+		return "X"
+	return "%dE" % cost
+
+func _reward_card_label(card: Dictionary) -> String:
+	return "[%s / %s] %s\n%s" % [
+		str(card.get("rarity", "common")),
+		_card_cost_label(card),
+		str(card.get("name", "Unknown")),
+		str(card.get("text", ""))
+	]
 
 func _tutorial_day_action_locked_reason(action: String) -> String:
 	if not _is_tutorial_loop():

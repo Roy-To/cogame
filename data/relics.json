@@ -1,0 +1,414 @@
+[
+  {
+    "id": "elite_blood_ring",
+    "name": "血の指輪",
+    "pool": "elite",
+    "rarity": "common",
+    "desc": "戦闘終了時、HP+4回復。",
+    "passive": {"battle_end_heal_add": 4}
+  },
+  {
+    "id": "elite_iron_shoes",
+    "name": "鉄の靴",
+    "pool": "elite",
+    "rarity": "common",
+    "desc": "戦闘開始時、Block+3。",
+    "passive": {"battle_start_block_add": 3}
+  },
+  {
+    "id": "elite_old_key",
+    "name": "古びた鍵",
+    "pool": "elite",
+    "rarity": "common",
+    "desc": "カード報酬選択が4枚提示になる。",
+    "passive": {"card_reward_choice_add": 1}
+  },
+  {
+    "id": "elite_whisper_bell",
+    "name": "囁く鈴",
+    "pool": "elite",
+    "rarity": "common",
+    "desc": "敵を倒すたび、MP+2。",
+    "passive": {"battle_win_mp_add": 2}
+  },
+  {
+    "id": "elite_wraith_pendant",
+    "name": "亡者のペンダント",
+    "pool": "elite",
+    "rarity": "uncommon",
+    "desc": "戦闘開始時、敵1体に弱体+1。",
+    "passive": {
+      "battle_start_enemy_statuses": [
+        {"status": "weak", "stacks": 1}
+      ]
+    }
+  },
+  {
+    "id": "elite_unbroken_chain",
+    "name": "断ち切れぬ鎖",
+    "pool": "elite",
+    "rarity": "uncommon",
+    "desc": "毎ターン最初に受けるダメージ-2。",
+    "passive": {"first_hit_damage_reduction": 2}
+  },
+  {
+    "id": "elite_shadow_cup",
+    "name": "影の杯",
+    "pool": "elite",
+    "rarity": "uncommon",
+    "desc": "戦闘開始時、カード+1ドロー。",
+    "passive": {"battle_start_draw_add": 1}
+  },
+  {
+    "id": "elite_hollow_eye_mask",
+    "name": "虚ろな瞳の仮面",
+    "pool": "elite",
+    "rarity": "uncommon",
+    "desc": "戦闘開始時、敵全体に虚弱1T。",
+    "passive": {
+      "battle_start_enemy_statuses": [
+        {"status": "vulnerable", "stacks": 1}
+      ]
+    }
+  },
+  {
+    "id": "elite_obsidian_feather",
+    "name": "黒曜の羽根",
+    "pool": "elite",
+    "rarity": "rare",
+    "desc": "毎ターン開始時、25%でBlock+6。",
+    "passive": {
+      "turn_start_block_roll_amount": 6,
+      "turn_start_block_roll_chance": 0.25
+    }
+  },
+  {
+    "id": "elite_bloodcrystal_necklace",
+    "name": "血晶の首飾り",
+    "pool": "elite",
+    "rarity": "rare",
+    "desc": "攻撃カードの与ダメ+2。",
+    "passive": {"attack_damage_add": 2}
+  },
+  {
+    "id": "elite_eternal_hourglass",
+    "name": "永劫の砂時計",
+    "pool": "elite",
+    "rarity": "rare",
+    "desc": "ターン開始時、ランダムな敵に3ダメージ。",
+    "passive": {"turn_start_random_enemy_damage": 3}
+  },
+  {
+    "id": "elite_soul_devouring_mask",
+    "name": "魂を喰らう仮面",
+    "pool": "elite",
+    "rarity": "rare",
+    "desc": "戦闘終了時、AP-2。",
+    "passive": {"battle_end_ap_add": -2}
+  },
+  {
+    "id": "shop_black_diary",
+    "name": "黒革の日記帳",
+    "pool": "shop",
+    "rarity": "common",
+    "desc": "昼の行動ごとにMP+2。",
+    "passive": {"day_action_mp_add": 2}
+  },
+  {
+    "id": "shop_old_photo",
+    "name": "古びた写真",
+    "pool": "shop",
+    "rarity": "common",
+    "desc": "戦闘開始時、Block+6。",
+    "passive": {"battle_start_block_add": 6}
+  },
+  {
+    "id": "shop_small_compass",
+    "name": "小さな羅針盤",
+    "pool": "shop",
+    "rarity": "common",
+    "desc": "？マスイベントで敵が出現しなくなる。",
+    "passive": {"question_no_enemy": 1}
+  },
+  {
+    "id": "shop_rotten_ring",
+    "name": "朽ちた指輪",
+    "pool": "shop",
+    "rarity": "common",
+    "desc": "昼パートMP獲得量+5。",
+    "passive": {"day_mp_gain_flat": 5}
+  },
+  {
+    "id": "shop_silver_bell",
+    "name": "銀の鈴",
+    "pool": "shop",
+    "rarity": "uncommon",
+    "desc": "ショップでカード削除が1回無料。",
+    "passive": {"shop_remove_free": 1}
+  },
+  {
+    "id": "shop_mist_lantern",
+    "name": "霧のランタン",
+    "pool": "shop",
+    "rarity": "uncommon",
+    "desc": "休憩マスHP回復量+10%。",
+    "passive": {"rest_heal_ratio_add": 0.1}
+  },
+  {
+    "id": "shop_green_phial",
+    "name": "深緑の薬瓶",
+    "pool": "shop",
+    "rarity": "uncommon",
+    "desc": "戦闘終了時、MP+5。",
+    "passive": {"battle_end_mp_add": 5}
+  },
+  {
+    "id": "shop_rusted_amulet",
+    "name": "血錆の護符",
+    "pool": "shop",
+    "rarity": "uncommon",
+    "desc": "戦闘開始時、敵全体に弱体+1。",
+    "passive": {
+      "battle_start_enemy_statuses": [
+        {"status": "weak", "stacks": 1}
+      ]
+    }
+  },
+  {
+    "id": "shop_golden_watch",
+    "name": "黄金の懐中時計",
+    "pool": "shop",
+    "rarity": "rare",
+    "desc": "昼パートMP獲得量+50%。",
+    "passive": {"day_mp_gain_mul": 0.5}
+  },
+  {
+    "id": "shop_silver_crow",
+    "name": "白銀の鴉羽",
+    "pool": "shop",
+    "rarity": "rare",
+    "desc": "ショップでカード削除が+1回可能。",
+    "passive": {"shop_remove_extra": 1}
+  },
+  {
+    "id": "shop_blue_crystal",
+    "name": "蒼の結晶石",
+    "pool": "shop",
+    "rarity": "rare",
+    "desc": "戦闘開始時、Block+12。",
+    "passive": {"battle_start_block_add": 12}
+  },
+  {
+    "id": "shop_void_pendant",
+    "name": "虚夢のペンダント",
+    "pool": "shop",
+    "rarity": "rare",
+    "desc": "？マス報酬を2回選べる（良い効果のみ）。",
+    "passive": {"question_bonus_positive_choices": 1}
+  },
+  {
+    "id": "boss3_blackflame_mask",
+    "name": "黒炎の仮面",
+    "pool": "boss_day3",
+    "rarity": "boss",
+    "desc": "エナジー+1、戦闘開始時カード+1ドロー。",
+    "passive": {"battle_start_draw_add": 1},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss3_old_lantern",
+    "name": "古びた提灯",
+    "pool": "boss_day3",
+    "rarity": "boss",
+    "desc": "エナジー+1、戦闘開始時Block+10。",
+    "passive": {"battle_start_block_add": 10},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss3_blue_silver_bracelet",
+    "name": "蒼銀の腕輪",
+    "pool": "boss_day3",
+    "rarity": "boss",
+    "desc": "エナジー+1、最大HP+10。",
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1},
+      {"op": "max_hp_add", "amount": 10}
+    ]
+  },
+  {
+    "id": "boss3_scarlet_ring",
+    "name": "緋色の指輪",
+    "pool": "boss_day3",
+    "rarity": "boss",
+    "desc": "エナジー+1、攻撃カード与ダメ+1。",
+    "passive": {"attack_damage_add": 1},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss3_moon_amulet",
+    "name": "月影の護符",
+    "pool": "boss_day3",
+    "rarity": "boss",
+    "desc": "エナジー+1、防御カードブロック+2。",
+    "passive": {"block_card_block_add": 2},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss3_gray_tablet",
+    "name": "灰色の書板",
+    "pool": "boss_day3",
+    "rarity": "boss",
+    "desc": "エナジー+1、毎ターン開始時+1ドロー。",
+    "passive": {"turn_start_draw_add": 1},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_mad_ring",
+    "name": "狂気の指輪",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、攻撃カード与ダメ+2。",
+    "passive": {"attack_damage_add": 2},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_shadow_tablet",
+    "name": "影の書板",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、防御カードブロック+4。",
+    "passive": {"block_card_block_add": 4},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_blood_contract",
+    "name": "血の契約書",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、ターン開始時+1ドロー。",
+    "passive": {"turn_start_draw_add": 1},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_blackiron_shield",
+    "name": "黒鉄の盾",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、戦闘開始時Block+15。",
+    "passive": {"battle_start_block_add": 15},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_magic_quill",
+    "name": "魔導の羽根ペン",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、スキルカード使用時HP+2回復。",
+    "passive": {"skill_play_heal_add": 2},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_void_watch",
+    "name": "虚無の懐中時計",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、ターン開始時ランダムな手札1枚のコスト-1。",
+    "passive": {"turn_start_random_hand_cost_down": 1},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "BYOSHIKI",
+    "name": "病識",
+    "pool": "special",
+    "rarity": "special",
+    "desc": "真相に近づいた印。True条件用。効果なし。"
+  },
+  {
+    "id": "SLEEP",
+    "name": "睡眠",
+    "pool": "special",
+    "rarity": "special",
+    "desc": "深く眠れた証。True条件用。効果なし。"
+  },
+  {
+    "id": "PEACE",
+    "name": "平穏",
+    "pool": "special",
+    "rarity": "special",
+    "desc": "読了の先にある静けさ。True条件用。効果なし。"
+  },
+  {
+    "id": "rel_soft_shoes",
+    "name": "柔らかな上履き",
+    "pool": "legacy_boss",
+    "rarity": "boss",
+    "desc": "現行プロトタイプ互換。通常戦闘勝利時 MP+1。",
+    "passive": {"common_win_mp_add": 1}
+  },
+  {
+    "id": "rel_bandage",
+    "name": "包帯",
+    "pool": "legacy_boss",
+    "rarity": "boss",
+    "desc": "現行プロトタイプ互換。夜開始時にHP+4。",
+    "passive": {"night_start_heal_add": 4}
+  },
+  {
+    "id": "rel_student_badge",
+    "name": "生徒手帳",
+    "pool": "legacy_boss",
+    "rarity": "boss",
+    "desc": "現行プロトタイプ互換。カード報酬候補+1。",
+    "passive": {"card_reward_choice_add": 1}
+  },
+  {
+    "id": "rel_door_chain",
+    "name": "ドアチェーン",
+    "pool": "legacy_boss",
+    "rarity": "boss",
+    "desc": "現行プロトタイプ互換。戦闘開始時Block+6。",
+    "passive": {"battle_start_block_add": 6}
+  },
+  {
+    "id": "rel_keyring",
+    "name": "鍵束",
+    "pool": "legacy_boss",
+    "rarity": "boss",
+    "desc": "現行プロトタイプ互換。取得時にBase Energy+1。",
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "rel_mirror_tape",
+    "name": "鏡用テープ",
+    "pool": "legacy_boss",
+    "rarity": "boss",
+    "desc": "現行プロトタイプ互換。取得時に最大HP+8。",
+    "on_gain_effects": [
+      {"op": "max_hp_add", "amount": 8}
+    ]
+  }
+]

@@ -4,6 +4,7 @@ class_name RunDirector
 const DataStoreClass = preload("res://scripts/core/data_store.gd")
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const RunStateClass = preload("res://scripts/core/run_state.gd")
+const RETURN_AFTER_ELITE_RELIC_CARD = "__elite_card_reward__"
 
 var state
 var data = DataStoreClass.new()
@@ -73,6 +74,10 @@ func perform_day_action(action: String) -> void:
 		return
 	state.day_actions_used.append(action)
 	state.day_actions_left -= 1
+	var day_action_mp_bonus = _relic_bonus_total("day_action_mp_add")
+	if day_action_mp_bonus > 0:
+		state.mp += day_action_mp_bonus
+		state.log_event("レリック効果で MP +%d。" % day_action_mp_bonus)
 	match action:
 		"walk":
 			_open_random_day_event("walk")
@@ -197,7 +202,8 @@ func resolve_rest(option: String) -> void:
 		return
 	match option:
 		"heal":
-			var heal_amount = maxi(6, int(ceil(float(state.max_hp) * 0.3)))
+			var heal_ratio = 0.3 + _relic_bonus_float_total("rest_heal_ratio_add")
+			var heal_amount = maxi(6, int(ceil(float(state.max_hp) * heal_ratio)))
 			state.hp = mini(state.max_hp, state.hp + heal_amount)
 			state.log_event("小休止で HP +%d。" % heal_amount)
 			_advance_after_node()
@@ -213,9 +219,7 @@ func resolve_rest(option: String) -> void:
 				state.log_event("今周回ではもう睡眠を選んでいる。")
 				return
 			state.flags["sleepRelicTakenThisRun"] = true
-			if not state.relics.has("SLEEP"):
-				state.relics.append("SLEEP")
-			state.log_event("深く眠り、レリック『SLEEP』を得た。")
+			_grant_relic("SLEEP")
 			_advance_after_node()
 		_:
 			state.log_event("未定義の休憩行動: %s" % option)
@@ -257,6 +261,11 @@ func play_battle_card(index: int) -> void:
 	state.log_event("『%s』を使用。" % str(card.get("name", "カード")))
 	_queue_card_after_combat_effects(card)
 	_apply_battle_effects(_ensure_array(card.get("effects", [])), "player", "enemy", card)
+	if state.phase == "battle" and str(card.get("type", "")) == "skill":
+		var skill_heal = _relic_bonus_total("skill_play_heal_add")
+		if skill_heal > 0:
+			_heal_side("player", skill_heal)
+			state.log_event("レリック効果で HP +%d。" % skill_heal)
 	_handle_player_card_specials(card)
 	if state.phase != "battle":
 		return
@@ -291,6 +300,30 @@ func choose_card_reward(index: int) -> void:
 	state.deck.append(card.duplicate(true))
 	state.log_event("カード『%s』をデッキに加えた。" % str(card.get("name", "Unknown")))
 	_close_card_subphase()
+
+func choose_relic_reward(index: int) -> void:
+	if state.phase != "relic_reward":
+		return
+	if index < 0 or index >= state.pending_relic_choices.size():
+		state.log_event("そのレリックは選べない。")
+		return
+	var relic = _ensure_dict(state.pending_relic_choices[index])
+	var relic_id = str(relic.get("id", ""))
+	_grant_relic(relic_id)
+	var return_phase = state.pending_return_phase
+	var advance_node = state.pending_advance_node
+	state.pending_relic_choices = []
+	state.pending_card_choices = []
+	state.pending_delete_choices = []
+	_clear_pending_phase()
+	if return_phase == RETURN_AFTER_ELITE_RELIC_CARD:
+		_open_card_reward("night_map", advance_node, _reward_choice_count(3), "commonPlus")
+		return
+	state.phase = return_phase if return_phase != "" else "day"
+	if advance_node:
+		_advance_after_node()
+	elif state.phase == "day":
+		_after_day_resolution()
 
 func skip_card_reward() -> void:
 	if state.phase != "card_reward":
@@ -343,9 +376,8 @@ func resolve_memory_choice(choice_id: String) -> void:
 			state.log_event("記憶に触れた。手触りが残ったまま離れない。")
 		"write":
 			var relic_id = str(data_choice.get("relic_id", ""))
-			if relic_id != "" and not state.relics.has(relic_id):
-				state.relics.append(relic_id)
-			state.log_event("記憶を書き留めた。レリック『%s』を得た。" % relic_id)
+			_grant_relic(relic_id)
+			state.log_event("記憶を書き留めた。")
 			_change_st(int(data_choice.get("st_add", 0)))
 	state.pending_memory_boss = {}
 	state.phase = "night_map"
@@ -353,7 +385,10 @@ func resolve_memory_choice(choice_id: String) -> void:
 
 func status_text() -> String:
 	var used = "-" if state.day_actions_used.is_empty() else ", ".join(state.day_actions_used)
-	var relic_text = "なし" if state.relics.is_empty() else ", ".join(state.relics)
+	var relic_names = []
+	for relic_id_variant in state.relics:
+		relic_names.append(data.relic_name(str(relic_id_variant)))
+	var relic_text = "なし" if relic_names.is_empty() else ", ".join(relic_names)
 	var memory_flags = []
 	for key in state.flags.keys():
 		var name = str(key)
@@ -405,7 +440,8 @@ func deck_text() -> String:
 			_ensure_array(battle.get("exhaust_pile", [])).size(),
 			hand_text
 		]
-	return "枚数 %d\n%s" % [state.deck.size(), data.deck_summary(state.deck)]
+	var relic_block = data.relic_summary(state.relics)
+	return "枚数 %d\n%s\n\nRelics\n%s" % [state.deck.size(), data.deck_summary(state.deck), relic_block]
 
 func log_text() -> String:
 	return "\n".join(state.log)
@@ -436,6 +472,8 @@ func narrative_text() -> String:
 			return _battle_narrative_text()
 		"card_reward":
 			return "カード報酬。cards.json から提示している。"
+		"relic_reward":
+			return "レリック報酬。エリート勝利後に 1 つ選んで持ち帰る。"
 		"card_delete":
 			return "不要なカードを1枚削除する。"
 		"memory_choice":
@@ -820,7 +858,8 @@ func _start_battle(kind: String, enemy: Dictionary) -> void:
 		"damage_in_window": 0,
 		"window_turns": 0,
 		"next_intent": "",
-		"phase_name": ""
+		"phase_name": "",
+		"first_hit_reduction_used": false
 	}
 	state.phase = "battle"
 	_apply_battle_start_effects()
@@ -835,6 +874,7 @@ func _apply_battle_start_effects() -> void:
 		var card = _ensure_dict(card_variant)
 		for effect in _ensure_array(card.get("battle_start_effects", [])):
 			_apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
+	_apply_relic_battle_start_effects()
 	if int(_battle().get("enemy_reflect_bonus", 0)) > 0:
 		_add_status("enemy", "reflect", int(_battle().get("enemy_reflect_bonus", 0)))
 
@@ -844,18 +884,27 @@ func _begin_player_turn(is_first_turn: bool = false) -> void:
 	battle["played_this_turn"] = 0
 	battle["turn_player_damage"] = 0
 	battle["lock_unlock_tiers_used"] = 0
+	battle["first_hit_reduction_used"] = false
 	_expire_start_of_player_turn_buffs()
-	if is_first_turn and state.first_battle_block_bonus > 0:
-		battle["player_block"] = state.first_battle_block_bonus
-		state.log_event("戦闘開始時の備えで Block +%d。" % state.first_battle_block_bonus)
-		state.first_battle_block_bonus = 0
+	if is_first_turn:
+		var start_block = _relic_bonus_total("battle_start_block_add")
+		if state.first_battle_block_bonus > 0:
+			start_block += state.first_battle_block_bonus
+			state.first_battle_block_bonus = 0
+		if start_block > 0:
+			battle["player_block"] = start_block
+			state.log_event("戦闘開始時の備えで Block +%d。" % start_block)
 	_handle_player_turn_start_specials()
 	var energy_penalty = _status_value("player", "sedate")
 	var energy_bonus = _consume_player_buff_amount("next_turn_energy_add")
 	battle["energy"] = maxi(0, state.energy + energy_bonus - energy_penalty)
-	var draw_bonus = _consume_player_buff_amount("next_turn_draw_add")
+	var draw_bonus = _consume_player_buff_amount("next_turn_draw_add") + _relic_bonus_total("turn_start_draw_add")
+	if is_first_turn:
+		draw_bonus += _relic_bonus_total("battle_start_draw_add")
+	_apply_relic_turn_start_effects()
 	var draw_count = maxi(0, 5 + draw_bonus)
 	_draw_cards(draw_count)
+	_apply_relic_hand_cost_adjustments()
 	_apply_card_locking_turn_start()
 	_update_enemy_intent()
 
@@ -900,13 +949,19 @@ func _apply_battle_effect(effect: Dictionary, actor_side: String, default_target
 	match op:
 		"hp_damage":
 			var target_side = _resolve_target_side(effect, actor_side, default_target_side)
-			_deal_damage(actor_side, target_side, int(effect.get("amount", 0)), int(effect.get("times", 1)))
+			var damage_amount = int(effect.get("amount", 0))
+			if actor_side == "player" and not card.is_empty() and str(card.get("type", "")) == "attack":
+				damage_amount += _relic_bonus_total("attack_damage_add")
+			_deal_damage(actor_side, target_side, damage_amount, int(effect.get("times", 1)))
 		"hp_heal":
 			var heal_target = _resolve_target_side(effect, actor_side, default_target_side)
 			_heal_side(heal_target, int(effect.get("amount", 0)))
 		"block_add":
 			var block_target = _resolve_target_side(effect, actor_side, default_target_side)
-			_change_block(block_target, int(effect.get("amount", 0)))
+			var block_amount = int(effect.get("amount", 0))
+			if actor_side == "player" and not card.is_empty() and str(card.get("type", "")) == "skill":
+				block_amount += _relic_bonus_total("block_card_block_add")
+			_change_block(block_target, block_amount)
 		"draw":
 			if actor_side == "player":
 				_draw_cards(int(effect.get("amount", 0)))
@@ -1292,18 +1347,22 @@ func _on_battle_victory() -> void:
 	state.battle = {}
 	state.phase = "night_map"
 	state.log_event("%s に勝利した。" % str(enemy.get("name", kind)))
+	_apply_relic_battle_end_effects()
 	match kind:
 		"common":
 			state.ap += 14 if _is_tutorial_loop() else 12
-			state.mp += 2 if _is_tutorial_loop() else 1
+			var common_mp_reward = 2 if _is_tutorial_loop() else 1
+			var relic_mp_bonus = _relic_bonus_total("common_win_mp_add")
+			state.mp += common_mp_reward + relic_mp_bonus
+			if relic_mp_bonus > 0:
+				state.log_event("レリック効果で MP +%d。" % relic_mp_bonus)
 			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
 		"elite":
 			state.ap += 22 if _is_tutorial_loop() else 20
 			state.mp += 3 if _is_tutorial_loop() else 2
-			if state.elite_reward_boost > 0:
-				state.reward_choice_bonus += state.elite_reward_boost
-				state.elite_reward_boost = 0
-			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
+			var relic_choice_count = 3 + state.elite_reward_boost
+			state.elite_reward_boost = 0
+			_open_relic_reward(RETURN_AFTER_ELITE_RELIC_CARD, true, relic_choice_count, "elite", ["common", "uncommon", "rare"])
 		"boss":
 			state.ap += 34 if _is_tutorial_loop() else 30
 			state.mp += 6 if _is_tutorial_loop() else 5
@@ -1332,13 +1391,29 @@ func _pick_enemy_for_kind(kind: String) -> Dictionary:
 func _open_card_reward(return_phase: String, advance_node: bool, count: int, mode: String) -> void:
 	state.phase = "card_reward"
 	state.pending_card_choices = data.random_reward_cards(rng, count, mode)
+	state.pending_relic_choices = []
 	state.pending_delete_choices = []
 	state.pending_return_phase = return_phase
 	state.pending_advance_node = advance_node
 
+func _open_relic_reward(return_phase: String, advance_node: bool, count: int, source: String, rarity_ids: Array) -> void:
+	state.phase = "relic_reward"
+	state.pending_card_choices = []
+	state.pending_delete_choices = []
+	state.pending_relic_choices = data.random_relic_choices(rng, count, rarity_ids, source, state.relics)
+	state.pending_return_phase = return_phase
+	state.pending_advance_node = advance_node
+	if state.pending_relic_choices.is_empty():
+		if return_phase == RETURN_AFTER_ELITE_RELIC_CARD:
+			_open_card_reward("night_map", advance_node, _reward_choice_count(3), "commonPlus")
+			return
+		state.log_event("獲得できるレリックが見つからなかった。")
+		_close_generic_subphase()
+
 func _open_card_delete(return_phase: String, advance_node: bool) -> void:
 	state.phase = "card_delete"
 	state.pending_card_choices = []
+	state.pending_relic_choices = []
 	state.pending_return_phase = return_phase
 	state.pending_advance_node = advance_node
 	state.pending_delete_choices = []
@@ -1354,6 +1429,7 @@ func _open_card_delete(return_phase: String, advance_node: bool) -> void:
 func _close_card_subphase() -> void:
 	if state.pending_return_phase == "__boss_memory__":
 		state.pending_card_choices = []
+		state.pending_relic_choices = []
 		state.pending_delete_choices = []
 		state.pending_return_phase = ""
 		state.pending_advance_node = false
@@ -1365,6 +1441,7 @@ func _close_generic_subphase() -> void:
 	var return_phase = state.pending_return_phase if state.pending_return_phase != "" else "day"
 	var advance_node = state.pending_advance_node
 	state.pending_card_choices = []
+	state.pending_relic_choices = []
 	state.pending_delete_choices = []
 	_clear_pending_phase()
 	state.phase = return_phase
@@ -1549,8 +1626,12 @@ func _apply_effects(effects: Array) -> void:
 				state.hp = mini(state.max_hp, state.hp + int(effect.get("amount", 0)))
 				state.log_event("HP +%d。" % int(effect.get("amount", 0)))
 			"mp_add":
-				state.mp += int(effect.get("amount", 0))
-				state.log_event("MP +%d。" % int(effect.get("amount", 0)))
+				var mp_amount = int(effect.get("amount", 0))
+				if _is_day_context():
+					mp_amount += _relic_bonus_total("day_mp_gain_flat")
+					mp_amount = int(round(float(mp_amount) * (1.0 + _relic_bonus_float_total("day_mp_gain_mul"))))
+				state.mp += mp_amount
+				state.log_event("MP +%d。" % mp_amount)
 			"bf_add":
 				_change_bf(int(effect.get("amount", 0)))
 			"st_add":
@@ -1567,6 +1648,22 @@ func _apply_effects(effects: Array) -> void:
 				_add_card_to_deck(str(effect.get("card_id", "")), int(effect.get("count", 1)))
 			"card_upgrade":
 				_upgrade_random_cards(int(effect.get("count", 1)))
+			"max_hp_add":
+				var max_hp_amount = int(effect.get("amount", 0))
+				state.max_hp += max_hp_amount
+				state.hp = mini(state.max_hp, state.hp + max_hp_amount)
+				state.log_event("最大 HP +%d。" % max_hp_amount)
+			"base_energy_add":
+				var energy_amount = int(effect.get("amount", 0))
+				state.energy += energy_amount
+				state.log_event("Base Energy +%d。" % energy_amount)
+			"relic_add":
+				_grant_relic(str(effect.get("relic_id", "")))
+			"relic_random":
+				var rarity_ids = _ensure_array(effect.get("rarities", ["common", "uncommon"]))
+				var relic_choices = data.random_relic_choices(rng, int(effect.get("count", 1)), rarity_ids, str(effect.get("source", "")), state.relics)
+				for relic_variant in relic_choices:
+					_grant_relic(str(_ensure_dict(relic_variant).get("id", "")))
 
 func _apply_buff(effect: Dictionary) -> void:
 	var buff_id = str(effect.get("buff_id", ""))
@@ -1593,10 +1690,11 @@ func _apply_buff(effect: Dictionary) -> void:
 			state.log_event("バフ %s を受けた。" % buff_id)
 
 func _apply_night_prep_buffs() -> void:
-	if state.night_start_heal_bonus > 0:
-		state.hp = mini(state.max_hp, state.hp + state.night_start_heal_bonus)
-		state.log_event("夜の開始時回復で HP +%d。" % state.night_start_heal_bonus)
-		state.night_start_heal_bonus = 0
+	var heal_amount = state.night_start_heal_bonus + _relic_bonus_total("night_start_heal_add")
+	if heal_amount > 0:
+		state.hp = mini(state.max_hp, state.hp + heal_amount)
+		state.log_event("夜の開始時回復で HP +%d。" % heal_amount)
+	state.night_start_heal_bonus = 0
 
 func _buy_shop_pack(mode: String, cost: int) -> void:
 	if not _spend_mp(cost, "%s 購入" % mode):
@@ -1617,10 +1715,103 @@ func _consume_reward_choice_bonus() -> int:
 	return bonus
 
 func _reward_choice_count(base: int) -> int:
-	var count = base + _consume_reward_choice_bonus()
+	var count = base + _consume_reward_choice_bonus() + _relic_bonus_total("card_reward_choice_add")
 	if _is_tutorial_loop():
 		count += 1
 	return count
+
+func _apply_relic_battle_start_effects() -> void:
+	for relic_id_variant in state.relics:
+		var relic = data.get_relic(str(relic_id_variant))
+		for status_variant in _ensure_array(_ensure_dict(relic.get("passive", {})).get("battle_start_enemy_statuses", [])):
+			var status = _ensure_dict(status_variant)
+			_add_status("enemy", str(status.get("status", "")), int(status.get("stacks", 1)))
+			state.log_event("レリック効果で敵に %s +%d。" % [str(status.get("status", "status")), int(status.get("stacks", 1))])
+
+func _apply_relic_turn_start_effects() -> void:
+	var roll_block = 0
+	for relic_id_variant in state.relics:
+		var passive = _ensure_dict(data.get_relic(str(relic_id_variant)).get("passive", {}))
+		var roll_amount = int(passive.get("turn_start_block_roll_amount", 0))
+		var roll_chance = float(passive.get("turn_start_block_roll_chance", 0.0))
+		if roll_amount > 0 and roll_chance > 0.0 and rng.randf() <= roll_chance:
+			roll_block += roll_amount
+	var poke_damage = _relic_bonus_total("turn_start_random_enemy_damage")
+	if poke_damage > 0 and state.phase == "battle":
+		state.log_event("レリック効果が先に走る。")
+		_deal_damage("player", "enemy", poke_damage, 1)
+		if state.phase != "battle":
+			return
+	if roll_block > 0:
+		_change_block("player", roll_block)
+		state.log_event("レリック効果で Block +%d。" % roll_block)
+
+func _apply_relic_hand_cost_adjustments() -> void:
+	var reduce_count = _relic_bonus_total("turn_start_random_hand_cost_down")
+	if reduce_count <= 0 or state.phase != "battle":
+		return
+	var hand = _ensure_array(_battle().get("hand", []))
+	var candidates = []
+	for i in range(hand.size()):
+		if int(_ensure_dict(hand[i]).get("cost", -1)) > 0:
+			candidates.append(i)
+	while reduce_count > 0 and not candidates.is_empty():
+		var pick = rng.randi_range(0, candidates.size() - 1)
+		var index = int(candidates[pick])
+		candidates.remove_at(pick)
+		var card = _ensure_dict(hand[index]).duplicate(true)
+		card["cost"] = maxi(0, int(card.get("cost", 0)) - 1)
+		hand[index] = card
+		reduce_count -= 1
+		state.log_event("レリック効果で『%s』のコストが 1 下がった。" % str(card.get("name", "カード")))
+	_battle()["hand"] = hand
+
+func _apply_relic_battle_end_effects() -> void:
+	var heal_amount = _relic_bonus_total("battle_end_heal_add")
+	var mp_amount = _relic_bonus_total("battle_end_mp_add") + _relic_bonus_total("battle_win_mp_add")
+	var ap_amount = _relic_bonus_total("battle_end_ap_add")
+	if heal_amount > 0:
+		state.hp = mini(state.max_hp, state.hp + heal_amount)
+		state.log_event("レリック効果で HP +%d。" % heal_amount)
+	if mp_amount != 0:
+		state.mp += mp_amount
+		state.log_event("レリック効果で MP %s%d。" % ["+" if mp_amount >= 0 else "", mp_amount])
+	if ap_amount != 0:
+		state.ap += ap_amount
+		state.log_event("レリック効果で AP %s%d。" % ["+" if ap_amount >= 0 else "", ap_amount])
+
+func _grant_relic(relic_id: String) -> bool:
+	if relic_id == "":
+		return false
+	if state.relics.has(relic_id):
+		state.log_event("レリック『%s』は既に持っている。" % data.relic_name(relic_id))
+		return false
+	var relic = data.get_relic(relic_id)
+	state.relics.append(relic_id)
+	state.log_event("レリック『%s』を得た。" % str(relic.get("name", relic_id)))
+	_apply_effects(_ensure_array(relic.get("on_gain_effects", [])))
+	return true
+
+func _relic_bonus_total(key: String) -> int:
+	var total = 0
+	for relic_id_variant in state.relics:
+		var relic = data.get_relic(str(relic_id_variant))
+		var passive = _ensure_dict(relic.get("passive", {}))
+		total += int(passive.get(key, 0))
+	return total
+
+func _relic_bonus_float_total(key: String) -> float:
+	var total = 0.0
+	for relic_id_variant in state.relics:
+		var relic = data.get_relic(str(relic_id_variant))
+		var passive = _ensure_dict(relic.get("passive", {}))
+		total += float(passive.get(key, 0.0))
+	return total
+
+func _is_day_context() -> bool:
+	if state.phase == "day" or state.phase == "shop":
+		return true
+	return state.phase == "event" and state.pending_return_phase == "day"
 
 func _is_tutorial_loop() -> bool:
 	return state != null and state.loop_index == 1
@@ -1806,7 +1997,14 @@ func _apply_player_damage_modifiers(amount: int) -> int:
 	var buffs = _buff_map("player")
 	if buffs.has("damage_taken_mul"):
 		multiplier *= float(_ensure_dict(buffs["damage_taken_mul"]).get("mul", 1.0))
-	return maxi(0, int(round(float(amount) * multiplier)))
+	var adjusted = maxi(0, int(round(float(amount) * multiplier)))
+	var first_hit_reduction = _relic_bonus_total("first_hit_damage_reduction")
+	if first_hit_reduction > 0 and not bool(_battle().get("first_hit_reduction_used", false)):
+		adjusted = maxi(0, adjusted - first_hit_reduction)
+		_battle()["first_hit_reduction_used"] = true
+		if adjusted < amount:
+			state.log_event("レリック効果で被ダメージ -%d。" % first_hit_reduction)
+	return adjusted
 
 func _expire_start_of_player_turn_buffs() -> void:
 	var buffs = _buff_map("player")

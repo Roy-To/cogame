@@ -32,6 +32,7 @@ var pending_return_phase = ""
 var pending_advance_node = false
 
 var pending_card_choices = []
+var pending_relic_choices = []
 var pending_delete_choices = []
 var pending_memory_boss = {}
 
@@ -83,6 +84,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	pending_return_phase = ""
 	pending_advance_node = false
 	pending_card_choices = []
+	pending_relic_choices = []
 	pending_delete_choices = []
 	pending_memory_boss = {}
 	pending_backflow = []
@@ -140,6 +142,7 @@ func to_dict() -> Dictionary:
 		"pending_return_phase": pending_return_phase,
 		"pending_advance_node": pending_advance_node,
 		"pending_card_choices": _clone(pending_card_choices),
+		"pending_relic_choices": _clone(pending_relic_choices),
 		"pending_delete_choices": _clone(pending_delete_choices),
 		"pending_memory_boss": _clone(pending_memory_boss),
 		"pending_backflow": _clone(pending_backflow),
@@ -191,6 +194,7 @@ func from_dict(payload: Dictionary) -> void:
 	pending_return_phase = str(payload.get("pending_return_phase", ""))
 	pending_advance_node = bool(payload.get("pending_advance_node", false))
 	pending_card_choices = _clone(_ensure_array(payload.get("pending_card_choices", [])))
+	pending_relic_choices = _clone(_ensure_array(payload.get("pending_relic_choices", [])))
 	pending_delete_choices = _clone(_ensure_array(payload.get("pending_delete_choices", [])))
 	pending_memory_boss = _clone(_ensure_dict(payload.get("pending_memory_boss", {})))
 	pending_backflow = _clone(_ensure_array(payload.get("pending_backflow", [])))

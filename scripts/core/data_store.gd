@@ -9,9 +9,12 @@ var backflow_events = {}
 
 var cards = []
 var curses = []
+var relics = []
 var all_cards = []
 var cards_by_id = {}
 var rarity_pools = {}
+var relics_by_id = {}
+var relic_rarity_pools = {}
 
 var day_events = []
 var night_events = []
@@ -38,6 +41,7 @@ func load_all() -> void:
 	backflow_events = _load_json("res://data/backflow_events.json")
 	cards = _ensure_array(_load_json("res://data/cards.json"))
 	curses = _ensure_array(_load_json("res://data/curses.json"))
+	relics = _ensure_array(_load_json("res://data/relics.json"))
 	day_events = _ensure_array(_load_json("res://data/events_day.json"))
 	night_events = _ensure_array(_load_json("res://data/events_night.json"))
 	enemies = _ensure_array(_load_json("res://data/enemies.json"))
@@ -61,6 +65,27 @@ func get_event(event_id: String) -> Dictionary:
 	if events_by_id.has(event_id):
 		return events_by_id[event_id].duplicate(true)
 	return {}
+
+func get_relic(relic_id: String) -> Dictionary:
+	if relics_by_id.has(relic_id):
+		return relics_by_id[relic_id].duplicate(true)
+	return {}
+
+func relic_name(relic_id: String) -> String:
+	var relic = get_relic(relic_id)
+	return str(relic.get("name", relic_id))
+
+func relic_summary(ids: Array) -> String:
+	if ids.is_empty():
+		return "なし"
+	var lines = []
+	for relic_id_variant in ids:
+		var relic_id = str(relic_id_variant)
+		var relic = get_relic(relic_id)
+		var name = str(relic.get("name", relic_id))
+		var desc = str(relic.get("desc", ""))
+		lines.append("%s%s" % [name, ": %s" % desc if desc != "" else ""])
+	return "\n".join(lines)
 
 func fixed_events_for_day(day: int) -> Array:
 	var days = _ensure_dict(day_schedule.get("days", {}))
@@ -112,6 +137,63 @@ func random_reward_cards(rng: RandomNumberGenerator, count: int, mode: String = 
 		while choices.size() < count:
 			choices.append(pool[rng.randi_range(0, pool.size() - 1)].duplicate(true))
 	return choices
+
+func random_relic_choices(rng: RandomNumberGenerator, count: int, rarity_ids: Array, source: String = "", exclude_ids: Array = []) -> Array:
+	var pool = []
+	var excluded = {}
+	for relic_id_variant in exclude_ids:
+		excluded[str(relic_id_variant)] = true
+	for relic_variant in relics:
+		var relic = _ensure_dict(relic_variant)
+		var relic_id = str(relic.get("id", ""))
+		if relic_id == "" or excluded.has(relic_id):
+			continue
+		if not rarity_ids.is_empty() and not rarity_ids.has(str(relic.get("rarity", "common"))):
+			continue
+		if not _relic_matches_source(relic, source):
+			continue
+		pool.append(relic.duplicate(true))
+	if pool.is_empty():
+		return []
+	var working = []
+	for relic in pool:
+		working.append(relic.duplicate(true))
+	var choices = []
+	while choices.size() < count and not working.is_empty():
+		var index = rng.randi_range(0, working.size() - 1)
+		choices.append(working[index].duplicate(true))
+		working.remove_at(index)
+	if source == "elite":
+		var byoshiki = get_relic("BYOSHIKI")
+		if not byoshiki.is_empty() and not excluded.has("BYOSHIKI"):
+			var has_byoshiki = false
+			for choice_variant in choices:
+				var choice = _ensure_dict(choice_variant)
+				if str(choice.get("id", "")) == "BYOSHIKI":
+					has_byoshiki = true
+					break
+			if not has_byoshiki:
+				if choices.size() >= count and not choices.is_empty():
+					choices[choices.size() - 1] = byoshiki
+				else:
+					choices.append(byoshiki)
+	return choices
+
+func _relic_matches_source(relic: Dictionary, source: String) -> bool:
+	var pool = str(relic.get("pool", ""))
+	match source:
+		"elite":
+			return pool == "elite"
+		"question":
+			return pool == "elite"
+		"shop":
+			return pool == "shop"
+		"boss_day3":
+			return pool == "boss_day3"
+		"boss_day6":
+			return pool == "boss_day6"
+		_:
+			return true
 
 func removable_cards(deck: Array) -> Array:
 	var result = []
@@ -173,6 +255,13 @@ func _build_indices() -> void:
 		"memory": [],
 		"curse": []
 	}
+	relics_by_id = {}
+	relic_rarity_pools = {
+		"common": [],
+		"uncommon": [],
+		"boss": [],
+		"special": []
+	}
 	for card in cards:
 		all_cards.append(card)
 	for curse in curses:
@@ -186,6 +275,15 @@ func _build_indices() -> void:
 		if not rarity_pools.has(rarity):
 			rarity_pools[rarity] = []
 		rarity_pools[rarity].append(card.duplicate(true))
+	for relic in relics:
+		var relic_id = str(relic.get("id", ""))
+		if relic_id == "":
+			continue
+		relics_by_id[relic_id] = relic.duplicate(true)
+		var relic_rarity = str(relic.get("rarity", "common"))
+		if not relic_rarity_pools.has(relic_rarity):
+			relic_rarity_pools[relic_rarity] = []
+		relic_rarity_pools[relic_rarity].append(relic.duplicate(true))
 	events_by_id = {}
 	for event in day_events:
 		events_by_id[str(event.get("id", ""))] = event.duplicate(true)
