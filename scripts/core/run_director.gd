@@ -77,9 +77,9 @@ func perform_day_action(action: String) -> void:
 		"chores":
 			_open_random_day_event("chores")
 		"shop":
-			_open_tagged_event_by_id("ev_shop_entry")
+			_open_tagged_event_by_id(_day_entry_event_id("shop"))
 		"book":
-			_open_tagged_event_by_id("ev_book_select")
+			_open_tagged_event_by_id(_day_entry_event_id("book"))
 		_:
 			state.log_event("未定義の昼行動: %s" % action)
 			_after_day_resolution()
@@ -405,8 +405,12 @@ func narrative_text() -> String:
 		"event":
 			return "%s\n\n%s" % [str(state.current_event.get("title", "イベント")), str(state.current_event.get("text", ""))]
 		"day":
+			if state.loop_index >= 2:
+				return "昼パート。病室と病棟で 2 回まで行動できる。行動の重複は不可。"
 			return "昼パート。固定イベントの後、2回まで行動できる。行動の重複は不可。"
 		"shop":
+			if state.loop_index >= 2:
+				return "記録ノート。MP を消費してカード購入、削除、強化ができる。"
 			return "夢日記の店。MP を消費してカード購入、削除、強化ができる。"
 		"night_map":
 			return "夜パート。分岐したルートから次のノードを選ぶ。"
@@ -459,15 +463,34 @@ func _open_fixed_day_event_if_any() -> void:
 
 func _open_random_day_event(tag: String) -> void:
 	var candidates = []
+	var preferred = []
 	for event in data.events_for_tag(tag):
 		if _event_is_available(event):
 			candidates.append(event)
+			if state.loop_index >= 2 and bool(event.get("loop_variant", false)):
+				preferred.append(event)
+	if state.loop_index >= 2 and not preferred.is_empty():
+		candidates = preferred
 	if candidates.is_empty():
 		state.log_event("%s に対応する昼イベントが見つからなかった。" % tag)
 		_after_day_resolution()
 		return
 	var event = _ensure_dict(candidates[rng.randi_range(0, candidates.size() - 1)])
 	_open_event(event, "day", false)
+
+func _day_entry_event_id(action: String) -> String:
+	if state.loop_index >= 2:
+		match action:
+			"shop":
+				return "ev_loop2_shop_record"
+			"book":
+				return "ev_loop2_book_dayroom"
+	match action:
+		"shop":
+			return "ev_shop_entry"
+		"book":
+			return "ev_book_select"
+	return ""
 
 func _open_tagged_event_by_id(event_id: String) -> void:
 	var event = data.get_event(event_id)

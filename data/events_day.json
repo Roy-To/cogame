@@ -295,6 +295,195 @@
     ]
   },
   {
+    "id": "ev_loop2_day1_room",
+    "title": "また、ここ",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 1
+      },
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "text": "ナオ「......また、ここ。」\nナオ「病院なんかじゃない。」\nナオ「わたしは、閉じ込められてるだけ......」",
+    "choices": [
+      {
+        "id": "c_continue",
+        "label": "昼へ",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_day2_shadow",
+    "title": "昨日の夢の影",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 2
+      },
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "text": "ナオ「昨日の夢の......影が、まだ残ってる。」\nナオ「頭が痛い......うまく、考えられない......」\n看護師「眠れなかった？ 記録しておくね」",
+    "choices": [
+      {
+        "id": "c_continue",
+        "label": "昼へ",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_day3_medicine",
+    "title": "診察室",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 3
+      },
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "text": "医師「薬を続ければ、症状は少しずつ落ち着いていきます」\nナオ「......」\nナオ（心の声）「落ち着くんじゃない。力を奪うつもりなんだ」",
+    "choices": [
+      {
+        "id": "c_continue",
+        "label": "昼へ",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_day4_collect_all",
+    "title": "全部揃えれば",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 4
+      },
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "text": "保護者「何でも\"全部揃えれば解決する\"なんて、思い込みすぎないで」\nナオ「......」\nナオ（心の声）「やっぱり、全部集めればいいんだ」",
+    "choices": [
+      {
+        "id": "c_continue",
+        "label": "昼へ",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_day5_discharge",
+    "title": "退院",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 5
+      },
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "text": "医師「今の状態で無理に退院すれば、症状はもっと悪くなります」\nナオ「退院させたくないだけでしょ」\nナオ「そうやって、ずっと閉じ込めるつもりなんだ」",
+    "choices": [
+      {
+        "id": "c_continue",
+        "label": "昼へ",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_day6_take_time",
+    "title": "少しずつ",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 6
+      },
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "text": "看護師「焦らなくていいのよ。少しずつでいいから」\n看護師「今すぐ全部わからなくても、大丈夫」\nナオ「......少しだけ、そうかもしれないって思った」",
+    "choices": [
+      {
+        "id": "c_continue",
+        "label": "昼へ",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_day7_accept",
+    "title": "受け止める",
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "day",
+        "cmp": "==",
+        "value": 7
+      },
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "once_per_run": true,
+    "text": "医師「退院を考えられるかどうかは、君自身の状態次第です」\n医師「大事なのは、今の自分をどう受け止めるかです」\nナオ「......わたしは......」",
+    "choices": [
+      {
+        "id": "c_continue",
+        "label": "昼へ",
+        "effects": []
+      }
+    ]
+  },
+  {
     "id": "ev_crossing_sound",
     "title": "踏切の音",
     "tags": [
@@ -795,6 +984,327 @@
           {
             "op": "st_sub",
             "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_shop_record",
+    "title": "記録ノート",
+    "tags": [
+      "shop"
+    ],
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "看護師に渡された小さな記録ノート。夢のことも、昼のことも、ここにまとめられる気がする。",
+    "choices": [
+      {
+        "id": "c_open",
+        "label": "記録を開く",
+        "effects": [],
+        "goto": "__open_shop__"
+      },
+      {
+        "id": "c_close",
+        "label": "閉じる",
+        "effects": []
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_book_dayroom",
+    "title": "談話室の本棚",
+    "tags": [
+      "book"
+    ],
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "談話室の本棚には、睡眠、鍵、鏡、回復に関する本が並んでいる。どれか一冊を選ぶと、しばらく戻れない。",
+    "choices": [
+      {
+        "id": "c_book1",
+        "label": "『睡眠と夢』",
+        "effects": [
+          {
+            "op": "flag_add",
+            "flag_id": "book_sleep"
+          }
+        ]
+      },
+      {
+        "id": "c_book2",
+        "label": "『鍵と境界』",
+        "effects": [
+          {
+            "op": "flag_add",
+            "flag_id": "book_key"
+          }
+        ]
+      },
+      {
+        "id": "c_book3",
+        "label": "『鏡像の心理』",
+        "effects": [
+          {
+            "op": "flag_add",
+            "flag_id": "book_mirror"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_walk_courtyard",
+    "title": "中庭の柵",
+    "tags": [
+      "walk"
+    ],
+    "loop_variant": true,
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "閉鎖病棟の中庭に出る。高い柵の向こうに、街の音だけが薄く届く。",
+    "choices": [
+      {
+        "id": "c_sky",
+        "label": "空を見上げる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      },
+      {
+        "id": "c_touch",
+        "label": "柵に触れる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 14
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_walk_station",
+    "title": "ナースステーション前",
+    "tags": [
+      "walk"
+    ],
+    "loop_variant": true,
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "廊下の先で、看護師たちが記録を確認している。自分の名前が混ざった気がして、足が止まる。",
+    "choices": [
+      {
+        "id": "c_listen",
+        "label": "耳を澄ます",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_add",
+            "amount": 16
+          }
+        ]
+      },
+      {
+        "id": "c_pass",
+        "label": "通り過ぎる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 12
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_chores_linen",
+    "title": "リネン室",
+    "tags": [
+      "chores"
+    ],
+    "loop_variant": true,
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "積み上がったシーツとタオルを仕分ける。手を動かしている間だけ、頭の中が少し静かになる。",
+    "choices": [
+      {
+        "id": "c_sort",
+        "label": "枚数を揃える",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 18
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_block_start",
+            "turns": 1,
+            "meta": {
+              "amount": 6
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_fold",
+        "label": "ゆっくり畳む",
+        "effects": [
+          {
+            "op": "hp_heal",
+            "amount": 4
+          },
+          {
+            "op": "mp_add",
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_chores_tray",
+    "title": "配膳ワゴン",
+    "tags": [
+      "chores"
+    ],
+    "loop_variant": true,
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "昼食後のトレイを重ねていく。金属のぶつかる音が、昨日の夢を少しだけ遠ざける。",
+    "choices": [
+      {
+        "id": "c_stack",
+        "label": "最後まで片づける",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 15
+          },
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_heal_start",
+            "turns": 1,
+            "meta": {
+              "amount": 6
+            }
+          }
+        ]
+      },
+      {
+        "id": "c_return",
+        "label": "コップだけ戻す",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          },
+          {
+            "op": "st_sub",
+            "amount": 8
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_loop2_nap_drip",
+    "title": "昼寝：点滴の音",
+    "tags": [
+      "nap_dream"
+    ],
+    "loop_variant": true,
+    "conditions": [
+      {
+        "type": "stat_cmp",
+        "stat": "loop_index",
+        "cmp": ">=",
+        "value": 2
+      }
+    ],
+    "text": "まどろみの底で、点滴の滴る音が一定の間隔で落ちる。数えるたびに、自分の輪郭が戻ってくる気がした。",
+    "choices": [
+      {
+        "id": "c_count",
+        "label": "数え続ける",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 2
+          },
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      },
+      {
+        "id": "c_cover",
+        "label": "耳を塞ぐ",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "mem_alarm_echo",
+            "count": 1
+          },
+          {
+            "op": "st_add",
+            "amount": 12
           }
         ]
       }

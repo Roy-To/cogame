@@ -1221,6 +1221,8 @@ func _scene_title() -> String:
 func _scene_detail() -> String:
 	match state.phase:
 		"day":
+			if _is_loop2_plus():
+				return "病室と病棟で昼を過ごす。昼の行動は 2 回までで、同じ行動はその日は選べない。"
 			return "昼の行動は 2 回まで。同じ行動はその日は選べない。"
 		"night_map":
 			return "開いているノードから次の進路を選ぶ。金枠が現在の候補で、ルート図から直接押せる。"
@@ -1229,6 +1231,8 @@ func _scene_detail() -> String:
 		"battle":
 			return director.status_text()
 		"shop":
+			if _is_loop2_plus():
+				return "記録ノートを開いてデッキを整理する。MP を使って購入、削除、強化ができる。"
 			return "MP を使ってカード購入、削除、強化ができる。"
 		"ended":
 			return "次のループを始めるか、タイトルへ戻って別スロットを選ぶ。"
@@ -1261,12 +1265,17 @@ func _build_actions() -> Array:
 				event_actions.append(_action(str(choice.get("label", "選択")), "event_choice", str(i), false, "event"))
 			return event_actions
 		"day":
+			var walk_copy = _day_action_copy("walk")
+			var nap_copy = _day_action_copy("nap")
+			var chores_copy = _day_action_copy("chores")
+			var shop_copy = _day_action_copy("shop")
+			var book_copy = _day_action_copy("book")
 			return [
-				_action("散歩\n駅前や通学路を歩く", "day_action", "walk", state.day_actions_used.has("walk"), "day"),
-				_action("昼寝\nMP を整えて夢を見る", "day_action", "nap", state.day_actions_used.has("nap"), "rest"),
-				_action("家事\n部屋や流しに向き合う", "day_action", "chores", state.day_actions_used.has("chores"), "day"),
-				_action("夢日記\n店でデッキを整える", "day_action", "shop", state.day_actions_used.has("shop"), "shop"),
-				_action("読書\n静かなページを開く", "day_action", "book", state.day_actions_used.has("book"), "memory")
+				_action("%s\n%s" % [str(walk_copy.get("title", "散歩")), str(walk_copy.get("detail", ""))], "day_action", "walk", state.day_actions_used.has("walk"), str(walk_copy.get("tone", "day"))),
+				_action("%s\n%s" % [str(nap_copy.get("title", "昼寝")), str(nap_copy.get("detail", ""))], "day_action", "nap", state.day_actions_used.has("nap"), str(nap_copy.get("tone", "rest"))),
+				_action("%s\n%s" % [str(chores_copy.get("title", "家事")), str(chores_copy.get("detail", ""))], "day_action", "chores", state.day_actions_used.has("chores"), str(chores_copy.get("tone", "day"))),
+				_action("%s\n%s" % [str(shop_copy.get("title", "夢日記")), str(shop_copy.get("detail", ""))], "day_action", "shop", state.day_actions_used.has("shop"), str(shop_copy.get("tone", "shop"))),
+				_action("%s\n%s" % [str(book_copy.get("title", "読書")), str(book_copy.get("detail", ""))], "day_action", "book", state.day_actions_used.has("book"), str(book_copy.get("tone", "memory")))
 			]
 		"shop":
 			var shop = director.data.run_config.get("shop", {})
@@ -1357,6 +1366,8 @@ func _action(label: String, cmd: String, arg: String, disabled: bool = false, to
 func _action_hint() -> String:
 	match state.phase:
 		"day":
+			if _is_loop2_plus():
+				return "残り昼行動 %d。病棟散策、休息、病棟の手伝い、記録ノート、談話室の本棚から 2 つ選ぶ。" % state.day_actions_left
 			return "残り昼行動 %d。重複した行動はその日は選べない。" % state.day_actions_left
 		"night_map":
 			return "金枠のノードが現在の分岐候補。左のルート図を直接押すか、下の候補ボタンから進める。"
@@ -1428,6 +1439,8 @@ func _phase_title(phase: String) -> String:
 		"day":
 			return "Day Hub"
 		"shop":
+			if _is_loop2_plus():
+				return "Record Notes"
 			return "Dream Diary"
 		"night_map":
 			return "Night Route"
@@ -1449,6 +1462,35 @@ func _phase_title(phase: String) -> String:
 			return "Ending"
 		_:
 			return phase.capitalize()
+
+func _is_loop2_plus() -> bool:
+	return state != null and state.loop_index >= 2
+
+func _day_action_copy(action: String) -> Dictionary:
+	if _is_loop2_plus():
+		match action:
+			"walk":
+				return {"title": "病棟散策", "detail": "廊下や中庭を歩いて気配を探る", "tone": "day"}
+			"nap":
+				return {"title": "休息", "detail": "病室のベッドで目を閉じる", "tone": "rest"}
+			"chores":
+				return {"title": "病棟の手伝い", "detail": "リネンや配膳に触れて手を動かす", "tone": "day"}
+			"shop":
+				return {"title": "記録ノート", "detail": "メモ帳を開いて記憶とデッキを整理する", "tone": "shop"}
+			"book":
+				return {"title": "談話室の本棚", "detail": "眠りや鍵に関する本を読む", "tone": "memory"}
+	match action:
+		"walk":
+			return {"title": "散歩", "detail": "駅前や通学路を歩く", "tone": "day"}
+		"nap":
+			return {"title": "昼寝", "detail": "MP を整えて夢を見る", "tone": "rest"}
+		"chores":
+			return {"title": "家事", "detail": "部屋や流しに向き合う", "tone": "day"}
+		"shop":
+			return {"title": "夢日記", "detail": "店でデッキを整える", "tone": "shop"}
+		"book":
+			return {"title": "読書", "detail": "静かなページを開く", "tone": "memory"}
+	return {"title": action, "detail": "", "tone": "neutral"}
 
 func _tone_for_node(kind: String) -> String:
 	match kind:
