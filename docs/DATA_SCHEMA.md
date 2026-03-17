@@ -13,6 +13,8 @@ card_add, card_upgrade, hand_discard_random,
 mp_add, bf_add, st_add, st_sub, flag_add,
 buff_add, queue_backflow_roll.
 
+- `bf_add` is kept as a legacy data op. Runtime converts it into backflow pressure, then into `ST`.
+
 ## Conditions (MVP)
 stat_cmp, flag_has, flag_not, chance, any, all.
 

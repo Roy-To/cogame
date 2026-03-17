@@ -5,7 +5,7 @@ Godot 4 用のプロトタイプです。
 ## 今回の更新
 - `/Users/tozawa/Downloads/memory_night_pack.zip` の `data/` と `docs/` を取り込み
 - JSON 駆動の進行に変更
-- 昼 2 行動、夜テンプレート、BF/ST、逆流、ボスメモリ選択、エンディング判定を追加
+- 昼 2 行動、夜テンプレート、ST 発火型の逆流、ボスメモリ選択、エンディング判定を追加
 - 実カード戦闘と自動保存を追加
 
 ## 含まれるもの
@@ -34,7 +34,7 @@ Godot 4 用のプロトタイプです。
 - `cards.json` / `curses.json` の `effects`, `on_draw_effects`, `battle_start_effects`, `end_turn_effects` の一部反映
 - `cards.json` / `curses.json` ベースの開始デッキと報酬
 - 追加カード、追加敵、追加昼イベント、追加夜イベント
-- `backflow_events.json` ベースの BF/ST と逆流予兆
+- `backflow_events.json` ベースの ST 発火型逆流と Day 別の逆流テーブル
 - 逆流の強制イベント / 敵歪みキューの保存と復帰
 - `bosses.json` ベースのボスメモリ選択
 - `bosses.json` ベースのボス特殊処理

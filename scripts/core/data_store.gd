@@ -27,6 +27,7 @@ var elite_enemies = []
 var bosses = []
 var bosses_by_id = {}
 var boss_days = {}
+var boss_day_pools = {}
 var final_boss_hand = {}
 var final_boss_dawn = {}
 
@@ -118,6 +119,12 @@ func boss_for_day(day: int) -> Dictionary:
 		return boss_days[day].duplicate(true)
 	return {}
 
+func boss_pool_for_day(day: int) -> Array:
+	var result = []
+	for boss_variant in _ensure_array(boss_day_pools.get(day, [])):
+		result.append(_ensure_dict(boss_variant).duplicate(true))
+	return result
+
 func final_boss(use_dawn: bool) -> Dictionary:
 	return final_boss_dawn.duplicate(true) if use_dawn else final_boss_hand.duplicate(true)
 
@@ -188,8 +195,10 @@ func _relic_matches_source(relic: Dictionary, source: String) -> bool:
 			return pool == "elite"
 		"shop":
 			return pool == "shop"
-		"boss_day3":
-			return pool == "boss_day3"
+		"boss_day2":
+			return pool == "boss_day2"
+		"boss_day4":
+			return pool == "boss_day4"
 		"boss_day6":
 			return pool == "boss_day6"
 		_:
@@ -299,12 +308,21 @@ func _build_indices() -> void:
 				common_enemies.append(enemy.duplicate(true))
 	bosses_by_id = {}
 	boss_days = {}
+	boss_day_pools = {}
 	for boss in bosses:
 		var boss_id = str(boss.get("id", ""))
-		bosses_by_id[boss_id] = boss.duplicate(true)
-	if bosses.size() >= 6:
-		for i in range(6):
-			boss_days[i + 1] = bosses[i].duplicate(true)
+		var boss_copy = boss.duplicate(true)
+		bosses_by_id[boss_id] = boss_copy
+		var day_pool = int(boss_copy.get("boss_day_pool", 0))
+		if day_pool > 0:
+			if not boss_day_pools.has(day_pool):
+				boss_day_pools[day_pool] = []
+			boss_day_pools[day_pool].append(boss_copy.duplicate(true))
+	for day_pool_variant in boss_day_pools.keys():
+		var day_pool = int(day_pool_variant)
+		var pool = _ensure_array(boss_day_pools[day_pool])
+		if not pool.is_empty():
+			boss_days[day_pool] = _ensure_dict(pool[0]).duplicate(true)
 	if bosses_by_id.has("boss7_final_hand"):
 		final_boss_hand = bosses_by_id["boss7_final_hand"].duplicate(true)
 	if bosses_by_id.has("boss7_final_dawn"):

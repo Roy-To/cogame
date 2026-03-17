@@ -43,7 +43,6 @@ var debug_toggle_button
 var debug_mode_enabled = false
 
 var hp_metric = {}
-var bf_metric = {}
 var st_metric = {}
 var mp_value
 var ap_value
@@ -250,7 +249,6 @@ func _build_game_root() -> void:
 
 	var player_panel = _make_panel(left_col, "Run Status", TEAL, 250)
 	hp_metric = _make_metric_row(player_panel["body"], "HP", RED, true, 70)
-	bf_metric = _make_metric_row(player_panel["body"], "BF", GOLD, true, 30)
 	st_metric = _make_metric_row(player_panel["body"], "ST", Color("d98cc6"), true, 100)
 	mp_value = _make_value_row(player_panel["body"], "MP", TEAL)
 	ap_value = _make_value_row(player_panel["body"], "AP", GOLD)
@@ -928,11 +926,11 @@ func _slot_meta_text(summary: Dictionary) -> String:
 		return "このスロットは未使用。"
 	var updated = int(summary.get("updated_at_unix", 0))
 	var updated_text = _format_timestamp(updated)
-	return "HP %d/%d  MP %d  BF %d  ST %d\n更新: %s" % [
+	return "HP %d/%d  MP %d  AP %d  ST %d\n更新: %s" % [
 		int(summary.get("hp", 0)),
 		int(summary.get("max_hp", 0)),
 		int(summary.get("mp", 0)),
-		int(summary.get("bf", 0)),
+		int(summary.get("ap", 0)),
 		int(summary.get("st", 0)),
 		updated_text
 	]
@@ -996,7 +994,6 @@ func _refresh_ui() -> void:
 	header_blurb.text = state.last_message
 
 	_update_metric(hp_metric, state.hp, state.max_hp, "%d / %d" % [state.hp, state.max_hp])
-	_update_metric(bf_metric, state.bf, 30, "%d / 30" % state.bf)
 	_update_metric(st_metric, state.st, 100, "%d / 100" % state.st)
 	mp_value.text = str(state.mp)
 	ap_value.text = str(state.ap)
@@ -1395,7 +1392,7 @@ func _build_actions() -> Array:
 			return delete_actions
 		"memory_choice":
 			var write_label = "write\nレリックとして記録する"
-			if state.day == 3 or state.day == 6:
+			if state.day == 2 or state.day == 4 or state.day == 6:
 				write_label = "write\n記録だけ残して先へ進む"
 			return [
 				_action("seal\nざわめきを下げて封じる", "memory", "seal", false, "rest"),
@@ -1437,7 +1434,7 @@ func _action_hint() -> String:
 			return "候補から 1 枚取るか見送る。"
 		"relic_reward":
 			if state.pending_return_phase == "__boss_memory__":
-				return "Day3 / Day6 ボス報酬。6択から 1 つ選ぶ。"
+				return "Day2 / Day4 / Day6 ボス報酬。各プールから抽選された 3択から 1 つ選ぶ。"
 			return "エリート報酬。レリックを 1 つ選ぶ。"
 		"memory_choice":
 			return "ボス勝利後の分岐。封じると安定、触れると伸びるが逆流しやすい。"

@@ -209,7 +209,7 @@
   {
     "id": "boss3_blackflame_mask",
     "name": "黒炎の仮面",
-    "pool": "boss_day3",
+    "pool": "boss_day2",
     "rarity": "boss",
     "desc": "エナジー+1、戦闘開始時カード+1ドロー。",
     "passive": {"battle_start_draw_add": 1},
@@ -220,7 +220,7 @@
   {
     "id": "boss3_old_lantern",
     "name": "古びた提灯",
-    "pool": "boss_day3",
+    "pool": "boss_day2",
     "rarity": "boss",
     "desc": "エナジー+1、戦闘開始時Block+10。",
     "passive": {"battle_start_block_add": 10},
@@ -231,7 +231,7 @@
   {
     "id": "boss3_blue_silver_bracelet",
     "name": "蒼銀の腕輪",
-    "pool": "boss_day3",
+    "pool": "boss_day2",
     "rarity": "boss",
     "desc": "エナジー+1、最大HP+10。",
     "on_gain_effects": [
@@ -242,7 +242,7 @@
   {
     "id": "boss3_scarlet_ring",
     "name": "緋色の指輪",
-    "pool": "boss_day3",
+    "pool": "boss_day2",
     "rarity": "boss",
     "desc": "エナジー+1、攻撃カード与ダメ+1。",
     "passive": {"attack_damage_add": 1},
@@ -251,9 +251,31 @@
     ]
   },
   {
+    "id": "boss2_white_sheet",
+    "name": "白布の切れ端",
+    "pool": "boss_day2",
+    "rarity": "boss",
+    "desc": "エナジー+1、戦闘終了時HP+3。",
+    "passive": {"battle_end_heal_add": 3},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss2_ward_clock",
+    "name": "病棟の時計盤",
+    "pool": "boss_day2",
+    "rarity": "boss",
+    "desc": "エナジー+1、毎ターン最初に受けるダメージ-3。",
+    "passive": {"first_hit_damage_reduction": 3},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
     "id": "boss3_moon_amulet",
     "name": "月影の護符",
-    "pool": "boss_day3",
+    "pool": "boss_day4",
     "rarity": "boss",
     "desc": "エナジー+1、防御カードブロック+2。",
     "passive": {"block_card_block_add": 2},
@@ -264,7 +286,7 @@
   {
     "id": "boss3_gray_tablet",
     "name": "灰色の書板",
-    "pool": "boss_day3",
+    "pool": "boss_day4",
     "rarity": "boss",
     "desc": "エナジー+1、毎ターン開始時+1ドロー。",
     "passive": {"turn_start_draw_add": 1},
@@ -275,7 +297,7 @@
   {
     "id": "boss6_mad_ring",
     "name": "狂気の指輪",
-    "pool": "boss_day6",
+    "pool": "boss_day4",
     "rarity": "boss",
     "desc": "エナジー+1、攻撃カード与ダメ+2。",
     "passive": {"attack_damage_add": 2},
@@ -286,10 +308,32 @@
   {
     "id": "boss6_shadow_tablet",
     "name": "影の書板",
-    "pool": "boss_day6",
+    "pool": "boss_day4",
     "rarity": "boss",
     "desc": "エナジー+1、防御カードブロック+4。",
     "passive": {"block_card_block_add": 4},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss4_corridor_lantern",
+    "name": "廊下灯の欠片",
+    "pool": "boss_day4",
+    "rarity": "boss",
+    "desc": "エナジー+1、ターン開始時ランダムな敵に2ダメージ。",
+    "passive": {"turn_start_random_enemy_damage": 2},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss4_attendance_pin",
+    "name": "出席番号のピン",
+    "pool": "boss_day4",
+    "rarity": "boss",
+    "desc": "エナジー+1、戦闘終了時MP+3。",
+    "passive": {"battle_end_mp_add": 3},
     "on_gain_effects": [
       {"op": "base_energy_add", "amount": 1}
     ]
@@ -301,6 +345,32 @@
     "rarity": "boss",
     "desc": "エナジー+1、ターン開始時+1ドロー。",
     "passive": {"turn_start_draw_add": 1},
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_cracked_handmirror",
+    "name": "欠けた手鏡",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、戦闘開始時、敵全体に脆弱+1。",
+    "passive": {
+      "battle_start_enemy_statuses": [
+        {"status": "vulnerable", "stacks": 1}
+      ]
+    },
+    "on_gain_effects": [
+      {"op": "base_energy_add", "amount": 1}
+    ]
+  },
+  {
+    "id": "boss6_silent_band",
+    "name": "静かな結束帯",
+    "pool": "boss_day6",
+    "rarity": "boss",
+    "desc": "エナジー+1、戦闘終了時AP-3。",
+    "passive": {"battle_end_ap_add": -3},
     "on_gain_effects": [
       {"op": "base_energy_add", "amount": 1}
     ]

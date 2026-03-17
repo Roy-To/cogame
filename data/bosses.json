@@ -4,6 +4,7 @@
     "name": "路地の影",
     "max_hp": 140,
     "tier": "boss",
+    "boss_day_pool": 2,
     "actions": {
       "b1_small_hit": {
         "intent": "attack",
@@ -97,6 +98,7 @@
     "name": "夜の看護師",
     "max_hp": 160,
     "tier": "boss",
+    "boss_day_pool": 2,
     "actions": {
       "b2_inject": {
         "intent": "attack",
@@ -207,6 +209,7 @@
     "name": "砂の教室",
     "max_hp": 175,
     "tier": "boss",
+    "boss_day_pool": 4,
     "actions": {
       "b3_attack": {
         "intent": "attack",
@@ -314,6 +317,7 @@
     "name": "終わらない廊下",
     "max_hp": 195,
     "tier": "boss",
+    "boss_day_pool": 4,
     "actions": {
       "b4_hit": {
         "intent": "attack",
@@ -393,6 +397,7 @@
     "name": "鍵束の影",
     "max_hp": 210,
     "tier": "boss",
+    "boss_day_pool": 6,
     "actions": {
       "b5_probe": {
         "intent": "debuff",
@@ -482,6 +487,7 @@
     "name": "鏡の部屋",
     "max_hp": 230,
     "tier": "boss",
+    "boss_day_pool": 6,
     "actions": {
       "b6_peek": {
         "intent": "debuff",

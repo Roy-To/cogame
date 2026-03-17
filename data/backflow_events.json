@@ -1,96 +1,177 @@
 {
-  "stage_weights": {
-    "0": {
-      "mp_leak": 40,
-      "curse": 30,
+  "pressure_to_st_multiplier": 6,
+  "ap_gain_by_day": {
+    "1": 3,
+    "2": 4,
+    "3": 5,
+    "4": 6,
+    "5": 7,
+    "6": 9,
+    "7": 11
+  },
+  "day_weights": {
+    "1": {
+      "mp_leak": 55,
+      "curse": 15,
       "enemy_warp": 30,
       "forced_event": 0
     },
-    "1": {
-      "mp_leak": 35,
-      "curse": 30,
-      "enemy_warp": 25,
-      "forced_event": 10
-    },
     "2": {
-      "mp_leak": 45,
-      "curse": 25,
-      "enemy_warp": 20,
-      "forced_event": 10
+      "mp_leak": 50,
+      "curse": 20,
+      "enemy_warp": 25,
+      "forced_event": 5
     },
     "3": {
-      "mp_leak": 35,
-      "curse": 35,
-      "enemy_warp": 15,
-      "forced_event": 15
+      "mp_leak": 42,
+      "curse": 22,
+      "enemy_warp": 26,
+      "forced_event": 10
     },
     "4": {
-      "mp_leak": 25,
-      "curse": 45,
-      "enemy_warp": 10,
-      "forced_event": 20
+      "mp_leak": 36,
+      "curse": 28,
+      "enemy_warp": 22,
+      "forced_event": 14
+    },
+    "5": {
+      "mp_leak": 32,
+      "curse": 30,
+      "enemy_warp": 20,
+      "forced_event": 18
+    },
+    "6": {
+      "mp_leak": 26,
+      "curse": 34,
+      "enemy_warp": 18,
+      "forced_event": 22
+    },
+    "7": {
+      "mp_leak": 20,
+      "curse": 38,
+      "enemy_warp": 12,
+      "forced_event": 30
     }
   },
-  "mp_leak_amount": {
-    "0": [
-      1
-    ],
+  "mp_leak_amount_by_day": {
     "1": [
       1
     ],
     "2": [
+      1
+    ],
+    "3": [
+      1
+    ],
+    "4": [
       1,
       2
     ],
-    "3": [
+    "5": [
+      1,
       2
     ],
-    "4": [
+    "6": [
+      1,
+      2
+    ],
+    "7": [
       2,
       3
     ]
   },
-  "curse_counts": {
-    "0": [
-      1
-    ],
+  "curse_counts_by_day": {
     "1": [
       1
     ],
     "2": [
+      1
+    ],
+    "3": [
+      1
+    ],
+    "4": [
+      1
+    ],
+    "5": [
       1,
       2
     ],
-    "3": [
+    "6": [
+      1,
       2
     ],
-    "4": [
-      2,
-      3
+    "7": [
+      2
     ]
   },
-  "enemy_warp": {
-    "0": {
-      "hp_mul": 1.1,
-      "str": 0
-    },
+  "enemy_warp_by_day": {
     "1": {
-      "hp_mul": 1.1,
+      "hp_mul": 1.05,
       "str": 0
     },
     "2": {
+      "hp_mul": 1.08,
+      "str": 0
+    },
+    "3": {
+      "hp_mul": 1.1,
+      "str": 0
+    },
+    "4": {
+      "hp_mul": 1.12,
+      "str": 1
+    },
+    "5": {
       "hp_mul": 1.15,
       "str": 1
     },
-    "3": {
-      "hp_mul": 1.2,
-      "str": 2
+    "6": {
+      "hp_mul": 1.18,
+      "str": 1
     },
-    "4": {
-      "hp_mul": 1.25,
+    "7": {
+      "hp_mul": 1.22,
       "str": 2,
       "reflect": 1
     }
+  },
+  "forced_events_by_day": {
+    "1": [
+      "ev_breath_returns"
+    ],
+    "2": [
+      "ev_mirror_front",
+      "ev_breath_returns"
+    ],
+    "3": [
+      "ev_mirror_front",
+      "ev_breath_returns",
+      "ev_white_corridor"
+    ],
+    "4": [
+      "ev_mirror_front",
+      "ev_breath_returns",
+      "ev_white_corridor"
+    ],
+    "5": [
+      "ev_mirror_front",
+      "ev_breath_returns",
+      "ev_white_corridor",
+      "ev_key_dream"
+    ],
+    "6": [
+      "ev_mirror_front",
+      "ev_breath_returns",
+      "ev_white_corridor",
+      "ev_key_dream"
+    ],
+    "7": [
+      "ev_mirror_front",
+      "ev_breath_returns",
+      "ev_white_corridor",
+      "ev_key_dream"
+    ]
   },
   "forced_events": [
     "ev_mirror_front",

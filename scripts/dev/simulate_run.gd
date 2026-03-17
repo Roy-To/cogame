@@ -257,7 +257,7 @@ func _score_effects(effects: Array) -> int:
 			"st_add":
 				score -= int(effect.get("amount", 0)) * 2
 			"bf_add":
-				score -= int(effect.get("amount", 0)) * 6
+				score -= _backflow_pressure_st(int(effect.get("amount", 0))) * 2
 			"flag_add":
 				score += 10
 			"buff_add":
@@ -312,7 +312,7 @@ func _choose_relic_reward() -> int:
 func _choose_memory_choice() -> String:
 	if state.st >= 70:
 		return "seal"
-	if state.bf <= 12:
+	if state.ap <= 90 and state.st <= 45:
 		return "touch"
 	return "write"
 
@@ -467,4 +467,7 @@ func _print_summary() -> void:
 	print("max_battle_turns", battle_turn_max)
 	print("battle_kinds", JSON.stringify(battle_kinds))
 	print("bosses", JSON.stringify(boss_names))
-	print("day", state.day, "loop", state.loop_index, "hp", state.hp, "mp", state.mp, "bf", state.bf, "st", state.st)
+	print("day", state.day, "loop", state.loop_index, "hp", state.hp, "mp", state.mp, "ap", state.ap, "st", state.st, "escape", state.escape_score)
+
+func _backflow_pressure_st(amount: int) -> int:
+	return amount * max(1, int(director.data.backflow_events.get("pressure_to_st_multiplier", 6)))

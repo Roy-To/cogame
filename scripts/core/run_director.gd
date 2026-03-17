@@ -576,7 +576,7 @@ func resolve_memory_choice(choice_id: String) -> void:
 		"touch":
 			_add_flag(str(data_choice.get("flag", "")))
 			_add_card_to_deck(str(data_choice.get("get_card", "")), 1)
-			_change_bf(int(data_choice.get("bf_add", 0)))
+			_apply_backflow_pressure(int(data_choice.get("bf_add", 0)))
 			_change_st(int(data_choice.get("st_add", 0)))
 			_add_random_curses(int(data_choice.get("add_curse", 0)))
 			state.log_event("記憶に触れた。手触りが残ったまま離れない。")
@@ -603,7 +603,7 @@ func status_text() -> String:
 			memory_flags.append(name)
 	memory_flags.sort()
 	var memory_text = "なし" if memory_flags.is_empty() else ", ".join(memory_flags)
-	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nAP %d\nBase Energy %d\nBF %d\nST %d\nRetire %d\nEscape %d\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
+	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nAP %d\nBase Energy %d\nST %d\nRetire %d\nEscape %d\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
 		state.loop_index,
 		state.day,
 		state.hp,
@@ -611,7 +611,6 @@ func status_text() -> String:
 		state.mp,
 		state.ap,
 		state.energy,
-		state.bf,
 		state.st,
 		state.retire_count,
 		state.escape_score,
@@ -682,7 +681,7 @@ func narrative_text() -> String:
 			return "カード報酬。cards.json から提示している。"
 		"relic_reward":
 			if state.pending_return_phase == "__boss_memory__":
-				return "ボスレリック報酬。Day3 / Day6 の 6択から 1 つ選ぶ。"
+				return "ボスレリック報酬。Day2 / Day4 / Day6 の各プールから抽選された 3択から 1 つ選ぶ。"
 			return "レリック報酬。エリート勝利後に 1 つ選んで持ち帰る。"
 		"card_delete":
 			return "不要なカードを1枚削除する。"
@@ -1197,7 +1196,7 @@ func _apply_battle_effect(effect: Dictionary, actor_side: String, default_target
 		"mp_add":
 			state.mp += int(effect.get("amount", 0))
 		"bf_add":
-			_change_bf(int(effect.get("amount", 0)))
+			_apply_backflow_pressure(int(effect.get("amount", 0)))
 		"st_add":
 			_change_st(int(effect.get("amount", 0)))
 		"st_sub":
@@ -1599,14 +1598,19 @@ func _pick_enemy_for_kind(kind: String) -> Dictionary:
 				return {"name": "濃い気配", "max_hp": 60, "pattern": []}
 			return _ensure_dict(data.elite_enemies[rng.randi_range(0, data.elite_enemies.size() - 1)]).duplicate(true)
 		"boss":
+			var pool = data.boss_pool_for_day(state.day)
+			if not pool.is_empty():
+				return _ensure_dict(pool[rng.randi_range(0, pool.size() - 1)]).duplicate(true)
 			return data.boss_for_day(state.day)
 		_:
 			return {"name": "影", "max_hp": 40, "pattern": []}
 
 func _boss_relic_source_for_day(day: int) -> String:
 	match day:
-		3:
-			return "boss_day3"
+		2:
+			return "boss_day2"
+		4:
+			return "boss_day4"
 		6:
 			return "boss_day6"
 		_:
@@ -1661,7 +1665,7 @@ func _close_card_subphase() -> void:
 	if state.pending_return_phase == RETURN_AFTER_BOSS_RELIC:
 		var boss_source = _boss_relic_source_for_day(state.day)
 		if boss_source != "":
-			_open_relic_reward("__boss_memory__", false, 6, boss_source, ["boss"])
+			_open_relic_reward("__boss_memory__", false, 3, boss_source, ["boss"])
 			return
 		state.pending_return_phase = "__boss_memory__"
 	if state.pending_return_phase == "__boss_memory__":
@@ -1877,7 +1881,7 @@ func _apply_effects(effects: Array) -> void:
 				state.mp += mp_amount
 				state.log_event("MP +%d。" % mp_amount)
 			"bf_add":
-				_change_bf(int(effect.get("amount", 0)))
+				_apply_backflow_pressure(int(effect.get("amount", 0)))
 			"st_add":
 				_change_st(int(effect.get("amount", 0)))
 			"st_sub":
@@ -2158,9 +2162,17 @@ func _add_escape_score(amount: int, message: String = "") -> void:
 	else:
 		state.log_event("Escape +%d。" % amount)
 
-func _change_bf(amount: int) -> void:
-	state.bf = clampi(state.bf + amount, 0, 30)
-	state.log_event("BF %s%d。" % ["+" if amount >= 0 else "", amount])
+func _apply_backflow_pressure(amount: int) -> void:
+	if amount == 0:
+		return
+	var st_amount = amount * max(1, int(data.backflow_events.get("pressure_to_st_multiplier", 6)))
+	_change_st(st_amount)
+	state.log_event("逆流圧 %s%d。ST %s%d。" % [
+		"+" if amount >= 0 else "",
+		amount,
+		"+" if st_amount >= 0 else "",
+		st_amount
+	])
 
 func _change_st(amount: int) -> void:
 	state.st = maxi(0, state.st + amount)
@@ -2170,25 +2182,29 @@ func _change_st(amount: int) -> void:
 		enqueue_backflow_roll()
 
 func enqueue_backflow_roll() -> void:
-	var stage = _bf_stage()
-	var weights = _ensure_dict(_ensure_dict(data.backflow_events.get("stage_weights", {})).get(str(stage), {}))
+	var day_key = _backflow_day_key()
+	var ap_gain = _backflow_ap_gain_for_day(day_key)
+	if ap_gain > 0:
+		state.ap += ap_gain
+		state.log_event("逆流が発火し AP +%d。" % ap_gain)
+	var weights = _ensure_dict(_ensure_dict(data.backflow_events.get("day_weights", {})).get(day_key, {}))
 	if weights.is_empty():
 		return
 	var roll = _weighted_key(weights)
 	match roll:
 		"mp_leak":
-			var mp_amounts = _ensure_array(_ensure_dict(data.backflow_events.get("mp_leak_amount", {})).get(str(stage), [1]))
+			var mp_amounts = _ensure_array(_ensure_dict(data.backflow_events.get("mp_leak_amount_by_day", {})).get(day_key, [1]))
 			var amount = int(mp_amounts[rng.randi_range(0, mp_amounts.size() - 1)])
 			state.pending_backflow.append({"kind": "mp_leak", "amount": amount})
 		"curse":
-			var curse_counts = _ensure_array(_ensure_dict(data.backflow_events.get("curse_counts", {})).get(str(stage), [1]))
+			var curse_counts = _ensure_array(_ensure_dict(data.backflow_events.get("curse_counts_by_day", {})).get(day_key, [1]))
 			var count = int(curse_counts[rng.randi_range(0, curse_counts.size() - 1)])
 			state.pending_backflow.append({"kind": "curse_add", "count": count})
 		"enemy_warp":
-			var warp = _ensure_dict(_ensure_dict(data.backflow_events.get("enemy_warp", {})).get(str(stage), {}))
+			var warp = _ensure_dict(_ensure_dict(data.backflow_events.get("enemy_warp_by_day", {})).get(day_key, {}))
 			state.pending_backflow.append({"kind": "enemy_warp", "data": warp})
 		"forced_event":
-			var ids = _ensure_array(data.backflow_events.get("forced_events", []))
+			var ids = _backflow_forced_events_for_day(day_key)
 			if not ids.is_empty():
 				state.pending_backflow.append({"kind": "forced_event", "event_id": str(ids[rng.randi_range(0, ids.size() - 1)])})
 	state.log_event("逆流の予兆が積み上がった。")
@@ -2525,16 +2541,18 @@ func _clear_pending_forced_events() -> void:
 	state.pending_forced_event_id = ""
 	state.pending_forced_events = []
 
-func _bf_stage() -> int:
-	if state.bf <= 5:
-		return 0
-	if state.bf <= 11:
-		return 1
-	if state.bf <= 17:
-		return 2
-	if state.bf <= 23:
-		return 3
-	return 4
+func _backflow_day_key() -> String:
+	return str(clampi(state.day, 1, 7))
+
+func _backflow_ap_gain_for_day(day_key: String) -> int:
+	return int(_ensure_dict(data.backflow_events.get("ap_gain_by_day", {})).get(day_key, 8))
+
+func _backflow_forced_events_for_day(day_key: String) -> Array:
+	var by_day = _ensure_dict(data.backflow_events.get("forced_events_by_day", {}))
+	var ids = _ensure_array(by_day.get(day_key, []))
+	if ids.is_empty():
+		return _ensure_array(data.backflow_events.get("forced_events", []))
+	return ids
 
 func _weighted_key(weights: Dictionary) -> String:
 	var total = 0.0

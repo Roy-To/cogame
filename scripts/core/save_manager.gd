@@ -24,14 +24,26 @@ func has_save(slot_id: int = -1) -> bool:
 func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 	_ensure_save_dir()
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
+	var path = _slot_path(resolved_slot)
+	var temp_path = "%s.tmp" % path
 	var wrapped = payload.duplicate(true)
 	wrapped["slot_id"] = resolved_slot
 	wrapped["updated_at_unix"] = int(Time.get_unix_time_from_system())
-	var file = FileAccess.open(_slot_path(resolved_slot), FileAccess.WRITE)
+	if FileAccess.file_exists(temp_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	var file = FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
-		push_warning("Failed to open save file for write: %s" % _slot_path(resolved_slot))
+		push_warning("Failed to open save file for write: %s" % temp_path)
 		return false
 	file.store_string(JSON.stringify(wrapped))
+	file.flush()
+	file = null
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var rename_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(path))
+	if rename_error != OK:
+		push_warning("Failed to move temp save file into place: %s" % path)
+		return false
 	return true
 
 func load_game(slot_id: int = -1) -> Dictionary:
@@ -50,6 +62,9 @@ func delete_save(slot_id: int = -1) -> void:
 	var path = _slot_path(resolved_slot)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var temp_path = "%s.tmp" % path
+	if FileAccess.file_exists(temp_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
 
 func list_slots() -> Array:
 	var results = []
@@ -83,6 +98,7 @@ func slot_summary(slot_id: int) -> Dictionary:
 		"hp": int(state.get("hp", 0)),
 		"max_hp": int(state.get("max_hp", 0)),
 		"mp": int(state.get("mp", 0)),
+		"ap": int(state.get("ap", 0)),
 		"bf": int(state.get("bf", 0)),
 		"st": int(state.get("st", 0)),
 		"ending_title": str(state.get("ending_title", "")),
