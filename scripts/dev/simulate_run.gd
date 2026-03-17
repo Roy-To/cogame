@@ -66,6 +66,8 @@ func _match_phase() -> void:
 			var choice = _choose_battle_action()
 			if choice["cmd"] == "card":
 				director.play_battle_card(choice["index"])
+			elif choice["cmd"] == "escape":
+				director.escape_battle()
 			else:
 				director.end_battle_turn()
 		"card_reward":
@@ -319,6 +321,7 @@ func _choose_battle_action() -> Dictionary:
 	var energy = int(state.battle.get("energy", 0))
 	var intent = str(state.battle.get("next_intent", ""))
 	var need_block = _intent_damage(intent) > int(state.battle.get("player_block", 0))
+	var hp_ratio = float(state.hp) / float(max(1, state.max_hp))
 	var best_index = -1
 	var best_score = -100000
 	for i in range(hand.size()):
@@ -332,6 +335,8 @@ func _choose_battle_action() -> Dictionary:
 		if score > best_score:
 			best_score = score
 			best_index = i
+	if director.can_escape_battle() and hp_ratio <= 0.3:
+		return {"cmd": "escape"}
 	if best_index >= 0:
 		return {"cmd": "card", "index": best_index}
 	return {"cmd": "end"}

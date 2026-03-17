@@ -14,6 +14,7 @@ var bf = 0
 var st = 0
 var loop_index = 1
 var retire_count = 0
+var escape_score = 0
 
 var deck = []
 var relics = []
@@ -73,6 +74,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	st = 0
 	loop_index = new_loop_index
 	retire_count = 0
+	escape_score = 0
 	deck = []
 	for card in starting_deck:
 		deck.append(_clone(card))
@@ -137,6 +139,7 @@ func to_dict() -> Dictionary:
 		"st": st,
 		"loop_index": loop_index,
 		"retire_count": retire_count,
+		"escape_score": escape_score,
 		"deck": _clone(deck),
 		"relics": _clone(relics),
 		"flags": _clone(flags),
@@ -186,6 +189,7 @@ func from_dict(payload: Dictionary) -> void:
 	st = int(payload.get("st", 0))
 	loop_index = int(payload.get("loop_index", 1))
 	retire_count = int(payload.get("retire_count", 0))
+	escape_score = int(payload.get("escape_score", 0))
 	deck = _clone(_ensure_array(payload.get("deck", [])))
 	relics = _clone(_ensure_array(payload.get("relics", [])))
 	flags = _clone(_ensure_dict(payload.get("flags", {})))

@@ -337,6 +337,7 @@ func resolve_elite_offer(fight: bool) -> void:
 	if fight:
 		_start_battle("elite", _pick_enemy_for_kind("elite"))
 	else:
+		_add_escape_score(2, "危険を避けて引き返した。")
 		state.log_event("危険な気配をやり過ごした。")
 		state.phase = "night_map"
 		_advance_after_node()
@@ -377,6 +378,7 @@ func resolve_final_choice(see: bool) -> void:
 	else:
 		_add_flag("final_choice_close")
 		state.flags.erase("final_choice_see")
+		_add_escape_score(3, "最後の扉を閉じて、夜から目を逸らした。")
 	_start_battle("final", data.final_boss(_is_true_ready()))
 
 func play_battle_card(index: int) -> void:
@@ -420,6 +422,7 @@ func play_battle_card(index: int) -> void:
 func end_battle_turn() -> void:
 	if state.phase != "battle":
 		return
+	_apply_ap_from_leftover_energy()
 	_apply_hand_end_turn_effects()
 	if state.phase != "battle":
 		return
@@ -427,6 +430,52 @@ func end_battle_turn() -> void:
 	_handle_player_end_turn_specials()
 	_tick_statuses("player")
 	_execute_enemy_turn()
+
+func can_escape_battle() -> bool:
+	return battle_escape_unavailable_reason() == ""
+
+func battle_escape_unavailable_reason() -> String:
+	if state.phase != "battle":
+		return "戦闘中ではない。"
+	var battle = _battle()
+	var kind = str(battle.get("kind", "common"))
+	if kind == "boss" or kind == "final":
+		return "ボス戦では逃げられない。"
+	if int(battle.get("turn", 1)) < 4:
+		return "3ターン経過後に逃げられる。"
+	return ""
+
+func battle_escape_gain() -> int:
+	if state.phase != "battle":
+		return 0
+	return _battle_escape_gain_for_kind(str(_battle().get("kind", "common")))
+
+func _battle_escape_gain_for_kind(kind: String) -> int:
+	match kind:
+		"elite":
+			return 4
+		"common":
+			return 2
+		_:
+			return 0
+
+func escape_battle() -> void:
+	if state.phase != "battle":
+		return
+	var blocked_reason = battle_escape_unavailable_reason()
+	if blocked_reason != "":
+		state.log_event(blocked_reason)
+		return
+	var battle = _battle().duplicate(true)
+	var kind = str(battle.get("kind", "common"))
+	var enemy_name = str(_ensure_dict(battle.get("enemy", {})).get("name", "敵"))
+	var gain = _battle_escape_gain_for_kind(kind)
+	_apply_after_combat_effects(battle)
+	state.battle = {}
+	state.phase = "night_map"
+	_add_escape_score(gain, "%s から逃げ出した。" % enemy_name)
+	state.log_event("%s から逃走した。" % enemy_name)
+	_advance_after_node()
 
 func debug_win_battle() -> void:
 	if state.phase != "battle":
@@ -554,7 +603,7 @@ func status_text() -> String:
 			memory_flags.append(name)
 	memory_flags.sort()
 	var memory_text = "なし" if memory_flags.is_empty() else ", ".join(memory_flags)
-	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nAP %d\nBase Energy %d\nBF %d\nST %d\nRetire %d\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
+	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nAP %d\nBase Energy %d\nBF %d\nST %d\nRetire %d\nEscape %d\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
 		state.loop_index,
 		state.day,
 		state.hp,
@@ -565,6 +614,7 @@ func status_text() -> String:
 		state.bf,
 		state.st,
 		state.retire_count,
+		state.escape_score,
 		state.day_actions_left,
 		used,
 		relic_text,
@@ -599,7 +649,7 @@ func deck_text() -> String:
 			hand_text
 		]
 	var relic_block = data.relic_summary(state.relics)
-	return "枚数 %d\n%s\n\nRelics\n%s" % [state.deck.size(), data.deck_summary(state.deck), relic_block]
+	return "枚数 %d\n%s\n\nRelics\n%s\n\nEscape %d" % [state.deck.size(), data.deck_summary(state.deck), relic_block, state.escape_score]
 
 func log_text() -> String:
 	return "\n".join(state.log)
@@ -1512,7 +1562,7 @@ func _on_battle_victory() -> void:
 	_apply_relic_battle_end_effects()
 	match kind:
 		"common":
-			state.ap += 14 if _is_tutorial_loop() else 12
+			state.ap += _ap_reward_for_battle("common")
 			var common_mp_reward = 2 if _is_tutorial_loop() else 1
 			var relic_mp_bonus = _relic_bonus_total("common_win_mp_add")
 			state.mp += common_mp_reward + relic_mp_bonus
@@ -1520,13 +1570,13 @@ func _on_battle_victory() -> void:
 				state.log_event("レリック効果で MP +%d。" % relic_mp_bonus)
 			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
 		"elite":
-			state.ap += 22 if _is_tutorial_loop() else 20
+			state.ap += _ap_reward_for_battle("elite")
 			state.mp += 3 if _is_tutorial_loop() else 2
 			var relic_choice_count = 3 + state.elite_reward_boost
 			state.elite_reward_boost = 0
 			_open_relic_reward(RETURN_AFTER_ELITE_RELIC_CARD, true, relic_choice_count, "elite", ["common", "uncommon", "rare"])
 		"boss":
-			state.ap += 34 if _is_tutorial_loop() else 30
+			state.ap += _ap_reward_for_battle("boss")
 			state.mp += 6 if _is_tutorial_loop() else 5
 			state.pending_memory_boss = enemy.duplicate(true)
 			var boss_return_phase = "__boss_memory__"
@@ -1534,7 +1584,7 @@ func _on_battle_victory() -> void:
 				boss_return_phase = RETURN_AFTER_BOSS_RELIC
 			_open_card_reward(boss_return_phase, false, _reward_choice_count(3), "weighted")
 		"final":
-			state.ap += 45 if _is_tutorial_loop() else 40
+			state.ap += _ap_reward_for_battle("final")
 			state.mp += 6 if _is_tutorial_loop() else 5
 			_finish_run(true)
 
@@ -1773,6 +1823,10 @@ func _condition_true(condition: Dictionary) -> bool:
 			return state.flags.has(str(condition.get("flag_id", "")))
 		"flag_not":
 			return not state.flags.has(str(condition.get("flag_id", "")))
+		"relic_has":
+			return _has_relic(str(condition.get("relic_id", "")))
+		"relic_not":
+			return not _has_relic(str(condition.get("relic_id", "")))
 		"chance":
 			return rng.randf() <= float(condition.get("value", 0.0))
 		"any":
@@ -1793,6 +1847,8 @@ func _stat_value(stat: String) -> int:
 			return state.st
 		"retire_count":
 			return state.retire_count
+		"escape_score":
+			return state.escape_score
 		"loop_index":
 			return state.loop_index
 		"hp":
@@ -1968,6 +2024,28 @@ func _apply_relic_battle_end_effects() -> void:
 		state.ap += ap_amount
 		state.log_event("レリック効果で AP %s%d。" % ["+" if ap_amount >= 0 else "", ap_amount])
 
+func _apply_ap_from_leftover_energy() -> void:
+	var battle = _battle()
+	var overflow = maxi(0, int(battle.get("energy", 0)))
+	if overflow <= 0:
+		return
+	state.ap += overflow
+	battle["energy"] = 0
+	state.log_event("余剰エナジーが逆流し AP +%d。" % overflow)
+
+func _ap_reward_for_battle(kind: String) -> int:
+	match kind:
+		"common":
+			return 2 if not _is_tutorial_loop() else 1
+		"elite":
+			return 5 if not _is_tutorial_loop() else 4
+		"boss":
+			return 8 if not _is_tutorial_loop() else 7
+		"final":
+			return 10 if not _is_tutorial_loop() else 9
+		_:
+			return 0
+
 func _grant_relic(relic_id: String) -> bool:
 	if relic_id == "":
 		return false
@@ -2067,6 +2145,18 @@ func _add_flag(flag_id: String) -> void:
 	if flag_id.begins_with("mf"):
 		persistent_memory_flags[flag_id] = true
 	state.log_event("フラグ『%s』を得た。" % flag_id)
+
+func _has_relic(relic_id: String) -> bool:
+	return relic_id != "" and state.relics.has(relic_id)
+
+func _add_escape_score(amount: int, message: String = "") -> void:
+	if amount <= 0:
+		return
+	state.escape_score += amount
+	if message != "":
+		state.log_event("%s Escape +%d。" % [message, amount])
+	else:
+		state.log_event("Escape +%d。" % amount)
 
 func _change_bf(amount: int) -> void:
 	state.bf = clampi(state.bf + amount, 0, 30)

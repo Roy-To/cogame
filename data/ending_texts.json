@@ -11,6 +11,14 @@
     "title": "戻る場所",
     "text_file": "res://docs/ED_BAD.txt"
   },
+  "ed_escape": {
+    "title": "Escape - Withdrawal",
+    "text_file": "res://docs/ED_ESCAPE.txt"
+  },
+  "ed_delusion": {
+    "title": "Delusion - Perfect World",
+    "text_file": "res://docs/ED_DELUSION.txt"
+  },
   "ed_true": {
     "title": "夜明けの底",
     "text_file": "res://docs/ED_TRUE.txt"

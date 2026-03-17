@@ -1364,6 +1364,11 @@ func _build_actions() -> Array:
 				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled, _battle_card_tone(card)))
 			if _debug_tools_available() and debug_mode_enabled:
 				battle_actions.append(_action("DEBUG\n一撃で倒す", "debug_win_battle", "", false, "danger"))
+			var escape_reason = director.battle_escape_unavailable_reason()
+			var escape_disabled = escape_reason != ""
+			var escape_gain = director.battle_escape_gain()
+			var escape_label = "逃げる\nEscape +%d" % escape_gain if not escape_disabled else "逃げる\n%s" % escape_reason
+			battle_actions.append(_action(escape_label, "battle_escape", "", escape_disabled, "danger" if not escape_disabled else "locked"))
 			battle_actions.append(_action("ターン終了\n敵の行動へ進む", "battle_end_turn", "", false, "neutral"))
 			return battle_actions
 		"card_reward":
@@ -1424,8 +1429,8 @@ func _action_hint() -> String:
 			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強、睡眠は Day4 以降に 1 回。"
 		"battle":
 			if _debug_tools_available() and debug_mode_enabled:
-				return "手札を切るかターン終了。DEBUG ON 中は『一撃で倒す』が使える。"
-			return "手札を切るかターン終了。右上の戦闘欄で Intent と山札状況を確認できる。"
+				return "手札を切るかターン終了。DEBUG ON 中は『一撃で倒す』が使える。逃走は Turn4 以降、ボス戦不可。"
+			return "手札を切るかターン終了。逃走は Turn4 以降、ボス戦不可。右上の戦闘欄で Intent と山札状況を確認できる。"
 		"shop":
 			return "店ではカード6枠、レリック3枠、削除、強化をまとめて扱える。閉じるまで店内に残る。"
 		"card_reward":
@@ -1462,6 +1467,8 @@ func _on_action_pressed(index: int) -> void:
 			director.play_battle_card(int(item.get("arg", "0")))
 		"battle_end_turn":
 			director.end_battle_turn()
+		"battle_escape":
+			director.escape_battle()
 		"debug_win_battle":
 			if _debug_tools_available() and debug_mode_enabled:
 				director.debug_win_battle()
