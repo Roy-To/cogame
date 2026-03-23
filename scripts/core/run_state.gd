@@ -226,6 +226,7 @@ func from_dict(payload: Dictionary) -> void:
 		pending_forced_events.append(pending_forced_event_id)
 	if pending_enemy_warps.is_empty() and not pending_enemy_warp.is_empty():
 		pending_enemy_warps.append(_clone(pending_enemy_warp))
+	pending_backflow = []
 	night_start_heal_bonus = int(payload.get("night_start_heal_bonus", 0))
 	first_battle_block_bonus = int(payload.get("first_battle_block_bonus", 0))
 	reward_choice_bonus = int(payload.get("reward_choice_bonus", 0))

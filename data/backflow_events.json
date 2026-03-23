@@ -107,32 +107,30 @@
   },
   "enemy_warp_by_day": {
     "1": {
-      "hp_mul": 1.05,
-      "str": 0
+      "block": 5
     },
     "2": {
-      "hp_mul": 1.08,
-      "str": 0
+      "block": 8
     },
     "3": {
-      "hp_mul": 1.1,
-      "str": 0
+      "block": 8,
+      "fury": 1
     },
     "4": {
-      "hp_mul": 1.12,
-      "str": 1
+      "block": 10,
+      "fury": 1
     },
     "5": {
-      "hp_mul": 1.15,
-      "str": 1
+      "block": 12,
+      "fury": 1
     },
     "6": {
-      "hp_mul": 1.18,
-      "str": 1
+      "block": 12,
+      "fury": 2
     },
     "7": {
-      "hp_mul": 1.22,
-      "str": 2,
+      "block": 14,
+      "fury": 2,
       "reflect": 1
     }
   },
@@ -179,6 +177,71 @@
     "ev_key_dream",
     "ev_breath_returns"
   ],
+  "forced_event_resolutions": {
+    "ev_mirror_front": {
+      "title": "鏡の前",
+      "text": "鏡像がひび割れて降りかかり、視線だけが胸の奥に刺さる。",
+      "effects": [
+        {
+          "op": "card_add",
+          "card_id": "curse_gaze",
+          "count": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 10
+        }
+      ]
+    },
+    "ev_white_corridor": {
+      "title": "白い廊下（逆流）",
+      "text": "出口のない白さに飲まれ、足取りが乱れたまま次の悪意だけが濃くなる。",
+      "effects": [
+        {
+          "op": "mp_add",
+          "amount": -2
+        },
+        {
+          "op": "buff_add",
+          "buff_id": "next_battles_enemy_warp",
+          "turns": 1,
+          "meta": {
+            "block": 10,
+            "fury": 1
+          }
+        }
+      ]
+    },
+    "ev_key_dream": {
+      "title": "鍵の夢",
+      "text": "鳴った鍵束の音だけが残り、静けさの代わりにざらついた不安が混ざる。",
+      "effects": [
+        {
+          "op": "mp_add",
+          "amount": -1
+        },
+        {
+          "op": "card_add",
+          "card_id": "curse_noise",
+          "count": 1
+        }
+      ]
+    },
+    "ev_breath_returns": {
+      "title": "呼吸が戻る",
+      "text": "ひと息だけ楽になる代わりに、記憶の縁がまた剥がれ落ちる。",
+      "effects": [
+        {
+          "op": "mp_add",
+          "amount": -1
+        },
+        {
+          "op": "st_add",
+          "amount": 15
+        }
+      ]
+    }
+  },
   "curses": [
     "curse_grit",
     "curse_rumin",

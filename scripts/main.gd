@@ -1182,8 +1182,6 @@ func _refresh_collection_panel() -> void:
 	flags_text.text = "Memory Flags\n%s" % ("なし" if memory_flags.is_empty() else ", ".join(memory_flags))
 
 	var pending_parts = []
-	if not state.pending_backflow.is_empty():
-		pending_parts.append("逆流予兆 %d" % state.pending_backflow.size())
 	var forced_count = state.pending_forced_events.size()
 	if state.pending_forced_event_id != "" and forced_count == 0:
 		forced_count = 1

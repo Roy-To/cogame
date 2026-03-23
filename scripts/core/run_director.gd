@@ -781,7 +781,6 @@ func _start_night() -> void:
 	state.night_nodes = _build_night_nodes()
 	state.night_frontier = []
 	_set_night_frontier(_initial_night_frontier())
-	_apply_pending_backflow("night_start")
 	_apply_night_prep_buffs()
 	state.log_event("夜が来た。夢のダンジョンへ潜る。")
 
@@ -795,7 +794,6 @@ func _start_new_day() -> void:
 	state.night_frontier = []
 	state.current_node_index = 0
 	state.battle = {}
-	_apply_pending_backflow("morning")
 	_open_fixed_day_event_if_any()
 
 func _build_night_nodes() -> Array:
@@ -1028,13 +1026,6 @@ func _start_battle(kind: String, enemy: Dictionary) -> void:
 		return
 	var enemy_copy = enemy.duplicate(true)
 	var enemy_hp_mul = 1.0
-	var enemy_strength_bonus = 0
-	var enemy_reflect_bonus = 0
-	var pending_warp = _consume_pending_enemy_warp()
-	if not pending_warp.is_empty():
-		enemy_hp_mul = float(pending_warp.get("hp_mul", 1.0))
-		enemy_strength_bonus = int(pending_warp.get("str", 0))
-		enemy_reflect_bonus = int(pending_warp.get("reflect", 0))
 	enemy_hp_mul *= _tutorial_enemy_hp_multiplier(kind)
 	var max_hp = int(round(int(enemy_copy.get("max_hp", 40)) * enemy_hp_mul))
 	state.battle = {
@@ -1047,8 +1038,6 @@ func _start_battle(kind: String, enemy: Dictionary) -> void:
 		"enemy_buffs": {},
 		"enemy_pattern_index": 0,
 		"enemy_phase_index": 0,
-		"enemy_strength_bonus": enemy_strength_bonus,
-		"enemy_reflect_bonus": enemy_reflect_bonus,
 		"player_block": 0,
 		"player_statuses": {},
 		"player_buffs": {},
@@ -1074,6 +1063,7 @@ func _start_battle(kind: String, enemy: Dictionary) -> void:
 	}
 	state.phase = "battle"
 	_apply_battle_start_effects()
+	_apply_pending_enemy_warp_to_battle(_consume_pending_enemy_warp())
 	_sync_enemy_phase(true)
 	_prime_battle_special_state()
 	_begin_player_turn(true)
@@ -1086,8 +1076,6 @@ func _apply_battle_start_effects() -> void:
 		for effect in _ensure_array(card.get("battle_start_effects", [])):
 			_apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
 	_apply_relic_battle_start_effects()
-	if int(_battle().get("enemy_reflect_bonus", 0)) > 0:
-		_add_status("enemy", "reflect", int(_battle().get("enemy_reflect_bonus", 0)))
 
 func _begin_player_turn(is_first_turn: bool = false) -> void:
 	var battle = _battle()
@@ -1503,7 +1491,7 @@ func _active_enemy_specials() -> Array:
 	return result
 
 func _enemy_attack_bonus() -> int:
-	var bonus = int(_battle().get("enemy_strength_bonus", 0))
+	var bonus = _status_value("enemy", "fury")
 	var pursuit_stacks = _status_value("enemy", "pursuit")
 	if pursuit_stacks > 0:
 		for special_variant in _active_enemy_specials():
@@ -2184,6 +2172,7 @@ func _change_st(amount: int) -> void:
 func enqueue_backflow_roll() -> void:
 	var day_key = _backflow_day_key()
 	var ap_gain = _backflow_ap_gain_for_day(day_key)
+	state.log_event("溢れ出た記憶で頭が割れるように痛い……")
 	if ap_gain > 0:
 		state.ap += ap_gain
 		state.log_event("逆流が発火し AP +%d。" % ap_gain)
@@ -2195,47 +2184,45 @@ func enqueue_backflow_roll() -> void:
 		"mp_leak":
 			var mp_amounts = _ensure_array(_ensure_dict(data.backflow_events.get("mp_leak_amount_by_day", {})).get(day_key, [1]))
 			var amount = int(mp_amounts[rng.randi_range(0, mp_amounts.size() - 1)])
-			state.pending_backflow.append({"kind": "mp_leak", "amount": amount})
+			state.mp = maxi(0, state.mp - amount)
+			state.log_event("逆流: 思考が削れ、MP -%d。" % amount)
 		"curse":
 			var curse_counts = _ensure_array(_ensure_dict(data.backflow_events.get("curse_counts_by_day", {})).get(day_key, [1]))
 			var count = int(curse_counts[rng.randi_range(0, curse_counts.size() - 1)])
-			state.pending_backflow.append({"kind": "curse_add", "count": count})
+			_add_random_curses(count)
+			state.log_event("逆流: 呪いが %d 枚デッキに混ざった。" % count)
 		"enemy_warp":
 			var warp = _ensure_dict(_ensure_dict(data.backflow_events.get("enemy_warp_by_day", {})).get(day_key, {}))
-			state.pending_backflow.append({"kind": "enemy_warp", "data": warp})
+			_queue_pending_enemy_warp(warp)
+			state.log_event("逆流: 次の戦闘で敵が歪む。%s" % _enemy_warp_text(_normalize_enemy_warp(warp)))
 		"forced_event":
 			var ids = _backflow_forced_events_for_day(day_key)
 			if not ids.is_empty():
-				state.pending_backflow.append({"kind": "forced_event", "event_id": str(ids[rng.randi_range(0, ids.size() - 1)])})
-	state.log_event("逆流の予兆が積み上がった。")
+				var event_id = str(ids[rng.randi_range(0, ids.size() - 1)])
+				_trigger_backflow_forced_event(event_id)
 
-func _apply_pending_backflow(timing: String) -> void:
+func _apply_pending_backflow(timing: String = "") -> void:
 	if state.pending_backflow.is_empty():
 		return
-	var remaining = []
 	for pending_variant in state.pending_backflow:
 		var item = _ensure_dict(pending_variant)
 		match str(item.get("kind", "")):
 			"mp_leak":
-				if timing == "morning" or timing == "night_start":
-					var amount = int(item.get("amount", 1))
-					state.mp = maxi(0, state.mp - amount)
-					state.log_event("逆流で MP -%d。" % amount)
-				else:
-					remaining.append(item)
+				var amount = int(item.get("amount", 1))
+				state.mp = maxi(0, state.mp - amount)
+				state.log_event("旧逆流予約を適用: MP -%d。" % amount)
 			"curse_add":
-				if timing == "morning" or timing == "night_start":
-					_add_random_curses(int(item.get("count", 1)))
-					state.log_event("逆流で呪いがデッキに混ざった。")
-				else:
-					remaining.append(item)
+				var count = int(item.get("count", 1))
+				_add_random_curses(count)
+				state.log_event("旧逆流予約を適用: 呪い %d 枚。" % count)
 			"enemy_warp":
-				_queue_pending_enemy_warp(_ensure_dict(item.get("data", {})))
-				state.log_event("この先の戦闘で敵が歪む。")
+				var warp = _normalize_enemy_warp(_ensure_dict(item.get("data", {})))
+				_queue_pending_enemy_warp(warp)
+				state.log_event("旧逆流予約を適用: 次の戦闘で敵が歪む。%s" % _enemy_warp_text(warp))
 			"forced_event":
-				_queue_pending_forced_event(str(item.get("event_id", "")))
-				state.log_event("この先のノードが逆流イベントに置き換わる。")
-	state.pending_backflow = remaining
+				var event_id = str(item.get("event_id", ""))
+				_trigger_backflow_forced_event(event_id, "旧逆流予約を適用")
+	state.pending_backflow = []
 
 func _prime_battle_special_state() -> void:
 	if _battle_has_special("corridor_loop"):
@@ -2506,7 +2493,7 @@ func _sanitize_battle_card(card_variant) -> Dictionary:
 func _queue_pending_enemy_warp(warp: Dictionary) -> void:
 	if warp.is_empty():
 		return
-	state.pending_enemy_warps.append(warp.duplicate(true))
+	state.pending_enemy_warps.append(_normalize_enemy_warp(warp))
 	state.pending_enemy_warp = _ensure_dict(state.pending_enemy_warps[0]).duplicate(true)
 
 func _consume_pending_enemy_warp() -> Dictionary:
@@ -2553,6 +2540,53 @@ func _backflow_forced_events_for_day(day_key: String) -> Array:
 	if ids.is_empty():
 		return _ensure_array(data.backflow_events.get("forced_events", []))
 	return ids
+
+func _trigger_backflow_forced_event(event_id: String, prefix: String = "逆流") -> void:
+	var resolution = _ensure_dict(_ensure_dict(data.backflow_events.get("forced_event_resolutions", {})).get(event_id, {}))
+	var title = str(resolution.get("title", event_id))
+	var text = str(resolution.get("text", ""))
+	state.log_event("%sイベント: %s" % [prefix, title])
+	if text != "":
+		state.log_event(text)
+	_apply_effects(_ensure_array(resolution.get("effects", [])))
+
+func _normalize_enemy_warp(warp: Dictionary) -> Dictionary:
+	var result = warp.duplicate(true)
+	if result.has("hp_mul") and not result.has("block"):
+		result["block"] = maxi(0, int(round((float(result.get("hp_mul", 1.0)) - 1.0) * 100.0)))
+	if result.has("str") and not result.has("fury"):
+		result["fury"] = int(result.get("str", 0))
+	result.erase("hp_mul")
+	result.erase("str")
+	return result
+
+func _enemy_warp_text(warp: Dictionary) -> String:
+	var parts = []
+	var block = int(warp.get("block", 0))
+	var fury = int(warp.get("fury", 0))
+	var reflect = int(warp.get("reflect", 0))
+	if block > 0:
+		parts.append("Block +%d" % block)
+	if fury > 0:
+		parts.append("Fury +%d" % fury)
+	if reflect > 0:
+		parts.append("Reflect +%d" % reflect)
+	return "なし" if parts.is_empty() else ", ".join(parts)
+
+func _apply_pending_enemy_warp_to_battle(warp: Dictionary) -> void:
+	var normalized = _normalize_enemy_warp(warp)
+	if normalized.is_empty():
+		return
+	var block = int(normalized.get("block", 0))
+	var fury = int(normalized.get("fury", 0))
+	var reflect = int(normalized.get("reflect", 0))
+	if block > 0:
+		_change_block("enemy", block)
+	if fury > 0:
+		_add_status("enemy", "fury", fury)
+	if reflect > 0:
+		_add_status("enemy", "reflect", reflect)
+	state.log_event("逆流の歪みが敵に乗った。%s" % _enemy_warp_text(normalized))
 
 func _weighted_key(weights: Dictionary) -> String:
 	var total = 0.0
@@ -2623,6 +2657,7 @@ func _load_saved_run() -> bool:
 	persistent_memory_flags = _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true)
 	loop_index = int(payload.get("loop_index", 1))
 	state.from_dict(_ensure_dict(payload.get("state", {})))
+	_migrate_pending_forced_events()
 	if state.phase == "shop":
 		_ensure_shop_card_offers(true if state.shop_card_offers.size() < 6 else false)
 		_ensure_shop_relic_offers(true if state.shop_relic_offers.size() < 3 else false)
@@ -2632,6 +2667,16 @@ func _load_saved_run() -> bool:
 			restored_frontier.append(state.current_node_index)
 		_set_night_frontier(restored_frontier)
 	return true
+
+func _migrate_pending_forced_events() -> void:
+	var queued = _ensure_array(state.pending_forced_events).duplicate()
+	if queued.is_empty() and state.pending_forced_event_id != "":
+		queued.append(state.pending_forced_event_id)
+	if queued.is_empty():
+		return
+	_clear_pending_forced_events()
+	for event_id_variant in queued:
+		_trigger_backflow_forced_event(str(event_id_variant), "旧仕様の逆流")
 
 func _ensure_array(value) -> Array:
 	return value if typeof(value) == TYPE_ARRAY else []
