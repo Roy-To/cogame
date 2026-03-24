@@ -1,14 +1,5 @@
 {
   "pressure_to_st_multiplier": 6,
-  "ap_gain_by_day": {
-    "1": 3,
-    "2": 4,
-    "3": 5,
-    "4": 6,
-    "5": 7,
-    "6": 9,
-    "7": 11
-  },
   "day_weights": {
     "1": {
       "mp_leak": 55,

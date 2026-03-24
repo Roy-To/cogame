@@ -3,24 +3,40 @@
     "title": "白い天井",
     "text_file": "res://docs/ED_HOSPITAL.txt"
   },
-  "ed_normal": {
-    "title": "日常の縁",
-    "text_file": "res://docs/ED_NORMAL.txt"
+  "ed_true_clear": {
+    "title": "TRUE END",
+    "text_file": "res://docs/ED_TRUE_CLEAR.txt"
   },
-  "ed_bad": {
-    "title": "戻る場所",
-    "text_file": "res://docs/ED_BAD.txt"
+  "ed_true_fail": {
+    "title": "TRUE失敗",
+    "text_file": "res://docs/ED_TRUE_FAIL.txt"
   },
-  "ed_escape": {
-    "title": "Escape - Withdrawal",
-    "text_file": "res://docs/ED_ESCAPE.txt"
+  "ed_normal_clear": {
+    "title": "NORMAL END",
+    "text_file": "res://docs/ED_NORMAL_CLEAR.txt"
   },
-  "ed_delusion": {
-    "title": "Delusion - Perfect World",
-    "text_file": "res://docs/ED_DELUSION.txt"
+  "ed_stagnation": {
+    "title": "停滞ED",
+    "text_file": "res://docs/ED_STAGNATION.txt"
   },
-  "ed_true": {
-    "title": "夜明けの底",
-    "text_file": "res://docs/ED_TRUE.txt"
+  "ed_apathy_bad": {
+    "title": "無気力BAD",
+    "text_file": "res://docs/ED_APATHY_BAD.txt"
+  },
+  "ed_delusion_clear": {
+    "title": "虚構完成ED",
+    "text_file": "res://docs/ED_DELUSION_CLEAR.txt"
+  },
+  "ed_delusion_fail": {
+    "title": "虚構崩壊ED",
+    "text_file": "res://docs/ED_DELUSION_FAIL.txt"
+  },
+  "ed_collapse_bad": {
+    "title": "崩壊BAD",
+    "text_file": "res://docs/ED_COLLAPSE_BAD.txt"
+  },
+  "ed_midrun_break": {
+    "title": "途中終了ED",
+    "text_file": "res://docs/ED_MIDRUN_BREAK.txt"
   }
 }

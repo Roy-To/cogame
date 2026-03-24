@@ -79,7 +79,6 @@
       "touch": {
         "flag": "mf2_steps",
         "get_card": "mem_presence_behind",
-        "bf_add": 3,
         "st_add": 45,
         "add_curse": 1
       },
@@ -190,7 +189,6 @@
       "touch": {
         "flag": "mf1_antiseptic",
         "get_card": "mem_white_light",
-        "bf_add": 3,
         "st_add": 45,
         "add_curse": 1
       },
@@ -298,7 +296,6 @@
       "touch": {
         "flag": "mf4_uniform_wrinkle",
         "get_card": "mem_attendance_number",
-        "bf_add": 3,
         "st_add": 45,
         "add_curse": 1
       },
@@ -378,7 +375,6 @@
       "touch": {
         "flag": "mf3_closed_door",
         "get_card": "mem_closed_door",
-        "bf_add": 3,
         "st_add": 45,
         "add_curse": 1
       },
@@ -468,7 +464,6 @@
       "touch": {
         "flag": "mf5_diary_key",
         "get_card": "mem_keyhole",
-        "bf_add": 3,
         "st_add": 45,
         "add_curse": 1
       },
@@ -570,7 +565,6 @@
       "touch": {
         "flag": "mf6_mirror_crack",
         "get_card": "mem_pressing_hand",
-        "bf_add": 3,
         "st_add": 45,
         "add_curse": 1
       },
@@ -585,254 +579,97 @@
     }
   },
   {
-    "id": "boss7_final_hand",
-    "name": "夜の底（侵食）",
-    "max_hp": 260,
+    "id": "boss7_true_core",
+    "name": "記憶の本体",
+    "max_hp": 250,
     "tier": "final",
+    "final_route": "true",
     "phases": [
       {
-        "id": "p1_blank",
+        "id": "p1_truth",
         "enter_at_hp_pct": 1.0,
         "pattern": [
-          "f1_hit",
-          "f1_guard",
-          "f1_big"
-        ],
-        "specials": [
-          {
-            "id": "final_blank_each_turn",
-            "card_id": "curse_blank"
-          }
-        ]
-      },
-      {
-        "id": "p2_door",
-        "enter_at_hp_pct": 0.7,
-        "pattern": [
-          "f2_double",
-          "f2_lock",
-          "f2_breath"
-        ],
-        "specials": [
-          {
-            "id": "final_door_check",
-            "cycle": 3,
-            "window": 3,
-            "damage_req": 60,
-            "fail_effects": [
-              {
-                "op": "st_add",
-                "amount": 120
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "p3_hand",
-        "enter_at_hp_pct": 0.35,
-        "pattern": [
-          "f3_press",
-          "f3_pull",
-          "f3_rumin",
-          "f3_collapse"
+          "t1_cut",
+          "t1_guard",
+          "t1_drive"
         ],
         "specials": []
-      }
-    ],
-    "actions": {
-      "f1_hit": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 10,
-            "target": "target"
-          },
-          {
-            "op": "status_add",
-            "status": "weak",
-            "stacks": 1,
-            "target": "target"
-          }
-        ]
-      },
-      "f1_guard": {
-        "intent": "defend",
-        "effects": [
-          {
-            "op": "block_add",
-            "amount": 16,
-            "target": "actor"
-          }
-        ]
-      },
-      "f1_big": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 22,
-            "target": "target"
-          }
-        ]
-      },
-      "f2_double": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 12,
-            "target": "target",
-            "times": 2
-          }
-        ]
-      },
-      "f2_lock": {
-        "intent": "debuff",
-        "effects": [
-          {
-            "op": "buff_add",
-            "buff_id": "next_turn_draw_add",
-            "turns": 1,
-            "meta": {
-              "amount": -2
-            }
-          }
-        ]
-      },
-      "f2_breath": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 18,
-            "target": "target"
-          },
-          {
-            "op": "status_add",
-            "status": "vulnerable",
-            "stacks": 1,
-            "target": "target"
-          }
-        ]
-      },
-      "f3_press": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 16,
-            "target": "target"
-          },
-          {
-            "op": "status_add",
-            "status": "weak",
-            "stacks": 2,
-            "target": "target"
-          }
-        ]
-      },
-      "f3_pull": {
-        "intent": "special",
-        "effects": [
-          {
-            "op": "card_add",
-            "card_id": "curse_rumin",
-            "to": "deck",
-            "count": 1,
-            "permanent": true
-          }
-        ]
-      },
-      "f3_rumin": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 10,
-            "target": "target",
-            "times": 3
-          }
-        ]
-      },
-      "f3_collapse": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 30,
-            "target": "target"
-          }
-        ]
-      }
-    },
-    "memory_flag_on_defeat": "mf7_dawn",
-    "victory_memory_choice": null
-  },
-  {
-    "id": "boss7_final_dawn",
-    "name": "夜の底（夜明け）",
-    "max_hp": 260,
-    "tier": "final",
-    "phases": [
-      {
-        "id": "p1_blank",
-        "enter_at_hp_pct": 1.0,
-        "pattern": [
-          "f1_hit",
-          "f1_guard",
-          "f1_big"
-        ],
-        "specials": [
-          {
-            "id": "final_blank_each_turn",
-            "card_id": "curse_blank"
-          }
-        ]
       },
       {
-        "id": "p2_door",
-        "enter_at_hp_pct": 0.7,
+        "id": "p2_core",
+        "enter_at_hp_pct": 0.65,
         "pattern": [
-          "f2_double",
-          "f2_lock",
-          "f2_breath"
+          "t2_flash",
+          "t2_press",
+          "t2_break"
         ],
-        "specials": [
-          {
-            "id": "final_door_check",
-            "cycle": 3,
-            "window": 3,
-            "damage_req": 60,
-            "fail_effects": [
-              {
-                "op": "st_add",
-                "amount": 120
-              }
-            ]
-          }
-        ]
+        "specials": []
       },
       {
         "id": "p3_dawn",
-        "enter_at_hp_pct": 0.35,
+        "enter_at_hp_pct": 0.3,
         "pattern": [
-          "d3_unravel",
-          "d3_breath",
-          "d3_now",
-          "d3_morning"
+          "t3_truth",
+          "t3_guard",
+          "t3_truth"
         ],
         "specials": []
       }
     ],
     "actions": {
-      "f1_hit": {
+      "t1_cut": {
         "intent": "attack",
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 10,
+            "amount": 11,
+            "target": "target"
+          }
+        ]
+      },
+      "t1_guard": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 14,
+            "target": "actor"
+          }
+        ]
+      },
+      "t1_drive": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 15,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "t2_flash": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 9,
+            "times": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "t2_press": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 18,
             "target": "target"
           },
           {
@@ -843,128 +680,250 @@
           }
         ]
       },
-      "f1_guard": {
-        "intent": "defend",
-        "effects": [
-          {
-            "op": "block_add",
-            "amount": 16,
-            "target": "actor"
-          }
-        ]
-      },
-      "f1_big": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 22,
-            "target": "target"
-          }
-        ]
-      },
-      "f2_double": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 12,
-            "target": "target",
-            "times": 2
-          }
-        ]
-      },
-      "f2_lock": {
-        "intent": "debuff",
-        "effects": [
-          {
-            "op": "buff_add",
-            "buff_id": "next_turn_draw_add",
-            "turns": 1,
-            "meta": {
-              "amount": -2
-            }
-          }
-        ]
-      },
-      "f2_breath": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 18,
-            "target": "target"
-          },
-          {
-            "op": "status_add",
-            "status": "vulnerable",
-            "stacks": 1,
-            "target": "target"
-          }
-        ]
-      },
-      "d3_unravel": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 12,
-            "target": "target"
-          },
-          {
-            "op": "st_sub",
-            "amount": 30
-          }
-        ]
-      },
-      "d3_breath": {
-        "intent": "defend",
-        "effects": [
-          {
-            "op": "block_add",
-            "amount": 18,
-            "target": "actor"
-          },
-          {
-            "op": "hand_discard_random",
-            "count": 1
-          }
-        ]
-      },
-      "d3_now": {
-        "intent": "attack",
-        "effects": [
-          {
-            "op": "hp_damage",
-            "amount": 16,
-            "target": "target"
-          },
-          {
-            "op": "status_add",
-            "status": "vulnerable",
-            "stacks": 1,
-            "target": "target"
-          }
-        ]
-      },
-      "d3_morning": {
+      "t2_break": {
         "intent": "attack",
         "effects": [
           {
             "op": "hp_damage",
             "amount": 24,
             "target": "target"
+          }
+        ]
+      },
+      "t3_truth": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 14,
+            "times": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "t3_guard": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 18,
+            "target": "actor"
           },
           {
             "op": "status_add",
-            "status": "weak",
-            "stacks": 2,
+            "status": "fury",
+            "stacks": 1,
             "target": "actor"
           }
         ]
       }
     },
-    "memory_flag_on_defeat": "mf7_dawn",
+    "memory_flag_on_defeat": "mf7_core",
+    "victory_memory_choice": null
+  },
+  {
+    "id": "boss7_normal_self",
+    "name": "曖昧な自分",
+    "max_hp": 170,
+    "tier": "final",
+    "final_route": "normal",
+    "specials": [
+      {
+        "id": "mirror_self"
+      }
+    ],
+    "actions": {
+      "m_slash": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target"
+          }
+        ]
+      },
+      "m_guard": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 12,
+            "target": "actor"
+          }
+        ]
+      },
+      "m_burst": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "times": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "m_focus": {
+        "intent": "buff",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 6,
+            "target": "actor"
+          },
+          {
+            "op": "status_add",
+            "status": "fury",
+            "stacks": 1,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "m_slash",
+      "m_guard",
+      "m_burst",
+      "m_focus"
+    ],
+    "memory_flag_on_defeat": "mf7_self",
+    "victory_memory_choice": null
+  },
+  {
+    "id": "boss7_delusion_world",
+    "name": "理想の世界",
+    "max_hp": 270,
+    "tier": "final",
+    "final_route": "delusion",
+    "phases": [
+      {
+        "id": "p1_bloom",
+        "enter_at_hp_pct": 1.0,
+        "pattern": [
+          "d1_pulse",
+          "d1_shield",
+          "d1_bloom"
+        ],
+        "specials": [
+          {
+            "id": "delusion_cleanse",
+            "block_each_turn": 6
+          }
+        ]
+      },
+      {
+        "id": "p2_perfect",
+        "enter_at_hp_pct": 0.55,
+        "pattern": [
+          "d2_rain",
+          "d2_crown",
+          "d2_release"
+        ],
+        "specials": [
+          {
+            "id": "delusion_cleanse",
+            "block_each_turn": 10
+          },
+          {
+            "id": "reflect_charge",
+            "charge_per_player_card": 1,
+            "release_every": 2,
+            "dmg_per_charge": 2,
+            "dmg_cap": 24
+          }
+        ]
+      }
+    ],
+    "actions": {
+      "d1_pulse": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 12,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "d1_shield": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 14,
+            "target": "actor"
+          },
+          {
+            "op": "status_add",
+            "status": "fury",
+            "stacks": 1,
+            "target": "actor"
+          }
+        ]
+      },
+      "d1_bloom": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "times": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "d2_rain": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "times": 2,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "d2_crown": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 18,
+            "target": "actor"
+          },
+          {
+            "op": "status_add",
+            "status": "reflect",
+            "stacks": 2,
+            "target": "actor"
+          }
+        ]
+      },
+      "d2_release": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 20,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "memory_flag_on_defeat": "mf7_world",
     "victory_memory_choice": null
   }
 ]

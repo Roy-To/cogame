@@ -45,9 +45,8 @@ var debug_mode_enabled = false
 var hp_metric = {}
 var st_metric = {}
 var mp_value
-var ap_value
+var touch_value
 var energy_value
-var retire_value
 var route_flow
 var relics_text
 var flags_text
@@ -251,9 +250,8 @@ func _build_game_root() -> void:
 	hp_metric = _make_metric_row(player_panel["body"], "HP", RED, true, 70)
 	st_metric = _make_metric_row(player_panel["body"], "ST", Color("d98cc6"), true, 100)
 	mp_value = _make_value_row(player_panel["body"], "MP", TEAL)
-	ap_value = _make_value_row(player_panel["body"], "AP", GOLD)
+	touch_value = _make_value_row(player_panel["body"], "Touch", GOLD)
 	energy_value = _make_value_row(player_panel["body"], "Base Energy", BLUE)
-	retire_value = _make_value_row(player_panel["body"], "Retire", TEXT_MUTE)
 
 	var route_panel = _make_panel(left_col, "Night Route", BLUE, 220)
 	route_flow = HFlowContainer.new()
@@ -926,11 +924,11 @@ func _slot_meta_text(summary: Dictionary) -> String:
 		return "このスロットは未使用。"
 	var updated = int(summary.get("updated_at_unix", 0))
 	var updated_text = _format_timestamp(updated)
-	return "HP %d/%d  MP %d  AP %d  ST %d\n更新: %s" % [
+	return "HP %d/%d  MP %d  Touch %d  ST %d\n更新: %s" % [
 		int(summary.get("hp", 0)),
 		int(summary.get("max_hp", 0)),
 		int(summary.get("mp", 0)),
-		int(summary.get("ap", 0)),
+		int(summary.get("touch_count", 0)),
 		int(summary.get("st", 0)),
 		updated_text
 	]
@@ -996,9 +994,8 @@ func _refresh_ui() -> void:
 	_update_metric(hp_metric, state.hp, state.max_hp, "%d / %d" % [state.hp, state.max_hp])
 	_update_metric(st_metric, state.st, 100, "%d / 100" % state.st)
 	mp_value.text = str(state.mp)
-	ap_value.text = str(state.ap)
+	touch_value.text = str(state.touch_count)
 	energy_value.text = str(state.energy)
-	retire_value.text = str(state.retire_count)
 
 	_refresh_route_preview()
 	_refresh_collection_panel()
@@ -1221,7 +1218,7 @@ func _scene_title() -> String:
 		"relic_reward":
 			return "Relic Reward"
 		"memory_choice":
-			return "Boss Memory"
+			return "Memory Choice"
 		"ended":
 			return state.ending_title
 		_:
@@ -1249,6 +1246,8 @@ func _scene_detail() -> String:
 			return "MP を使ってカード購入、削除、強化、レリック購入ができる。"
 		"relic_reward":
 			return "エリート報酬。候補からレリックを 1 つ選ぶ。"
+		"memory_choice":
+			return _memory_choice_detail_text()
 		"ended":
 			return "次のループを始めるか、タイトルへ戻って別スロットを選ぶ。"
 		_:
@@ -1359,11 +1358,6 @@ func _build_actions() -> Array:
 				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled, _battle_card_tone(card)))
 			if _debug_tools_available() and debug_mode_enabled:
 				battle_actions.append(_action("DEBUG\n一撃で倒す", "debug_win_battle", "", false, "danger"))
-			var escape_reason = director.battle_escape_unavailable_reason()
-			var escape_disabled = escape_reason != ""
-			var escape_gain = director.battle_escape_gain()
-			var escape_label = "逃げる\nEscape +%d" % escape_gain if not escape_disabled else "逃げる\n%s" % escape_reason
-			battle_actions.append(_action(escape_label, "battle_escape", "", escape_disabled, "danger" if not escape_disabled else "locked"))
 			battle_actions.append(_action("ターン終了\n敵の行動へ進む", "battle_end_turn", "", false, "neutral"))
 			return battle_actions
 		"card_reward":
@@ -1389,13 +1383,10 @@ func _build_actions() -> Array:
 			delete_actions.append(_action("やめる", "cancel_delete", "", false, "neutral"))
 			return delete_actions
 		"memory_choice":
-			var write_label = "write\nレリックとして記録する"
-			if state.day == 2 or state.day == 4 or state.day == 6:
-				write_label = "write\n記録だけ残して先へ進む"
 			return [
-				_action("seal\nざわめきを下げて封じる", "memory", "seal", false, "rest"),
-				_action("touch\n記憶カードと危険を取る", "memory", "touch", false, "memory"),
-				_action(write_label, "memory", "write", false, "shop")
+				_action(_memory_action_label("seal"), "memory", "seal", false, "rest"),
+				_action(_memory_action_label("touch"), "memory", "touch", false, "memory"),
+				_action(_memory_action_label("write"), "memory", "write", false, "shop")
 			]
 		"ended":
 			return [
@@ -1407,6 +1398,50 @@ func _build_actions() -> Array:
 
 func _action(label: String, cmd: String, arg: String, disabled: bool = false, tone: String = "neutral") -> Dictionary:
 	return {"label": label, "cmd": cmd, "arg": arg, "disabled": disabled, "tone": tone}
+
+func _memory_choice_detail_text() -> String:
+	var boss = state.pending_memory_boss if state != null else {}
+	var boss_name = str(boss.get("name", "記憶"))
+	var touch_card_name = _memory_touch_card_name()
+	var lines = [
+		"%s の記憶をどう扱うか選ぶ。" % boss_name,
+		"seal: MP +5 / Distortion +0",
+		"touch: MP +15 / Touch +1 / Distortion +1%s" % (" / 記憶カード「%s」" % touch_card_name if touch_card_name != "" else ""),
+		"write: MP +10 / Distortion +3",
+		"Distortion は本来非表示だが、テスト用にここで表示している。"
+	]
+	return "\n".join(lines)
+
+func _memory_action_label(choice_id: String) -> String:
+	var touch_card_name = _memory_touch_card_name()
+	match choice_id:
+		"seal":
+			return "seal\n封じる / MP +5 / Distortion +0"
+		"touch":
+			var suffix = ""
+			if touch_card_name != "":
+				suffix = "\n記憶カード: %s" % touch_card_name
+			return "touch\n対峙する / MP +15 / Touch +1 / Distortion +1%s" % suffix
+		"write":
+			return "write\n書き換える / MP +10 / Distortion +3"
+		_:
+			return choice_id
+
+func _memory_touch_card_name() -> String:
+	if state == null or director == null:
+		return ""
+	var boss = state.pending_memory_boss
+	var options = boss.get("victory_memory_choice", {})
+	if typeof(options) != TYPE_DICTIONARY:
+		return ""
+	var touch_data = options.get("touch", {})
+	if typeof(touch_data) != TYPE_DICTIONARY:
+		return ""
+	var card_id = str(touch_data.get("get_card", ""))
+	if card_id == "":
+		return ""
+	var card = director.data.get_card(card_id)
+	return str(card.get("name", card_id))
 
 func _action_hint() -> String:
 	match state.phase:
@@ -1462,8 +1497,6 @@ func _on_action_pressed(index: int) -> void:
 			director.play_battle_card(int(item.get("arg", "0")))
 		"battle_end_turn":
 			director.end_battle_turn()
-		"battle_escape":
-			director.escape_battle()
 		"debug_win_battle":
 			if _debug_tools_available() and debug_mode_enabled:
 				director.debug_win_battle()
@@ -1525,7 +1558,7 @@ func _phase_title(phase: String) -> String:
 		"card_delete":
 			return "Card Delete"
 		"memory_choice":
-			return "Boss Memory"
+			return "Memory Choice"
 		"ended":
 			return "Ending"
 		_:

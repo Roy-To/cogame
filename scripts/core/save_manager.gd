@@ -98,8 +98,7 @@ func slot_summary(slot_id: int) -> Dictionary:
 		"hp": int(state.get("hp", 0)),
 		"max_hp": int(state.get("max_hp", 0)),
 		"mp": int(state.get("mp", 0)),
-		"ap": int(state.get("ap", 0)),
-		"bf": int(state.get("bf", 0)),
+		"touch_count": int(state.get("touch_count", 0)),
 		"st": int(state.get("st", 0)),
 		"ending_title": str(state.get("ending_title", "")),
 		"last_message": str(state.get("last_message", ""))

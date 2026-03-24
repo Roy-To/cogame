@@ -1,143 +1,46 @@
 {
   "loop1_fixed": "ed_hospital",
-  "checks": [
-    {
-      "id": "ed_true",
-      "when_all": [
-        {
-          "type": "stat_cmp",
-          "stat": "loop_index",
-          "cmp": ">=",
-          "value": 2
-        },
-        {
-          "type": "stat_cmp",
-          "stat": "ap",
-          "cmp": "<=",
-          "value": 100
-        },
-        {
-          "type": "relic_has",
-          "relic_id": "BYOSHIKI"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "final_choice_see"
-        }
-      ]
+  "fallback_ending": "ed_normal_clear",
+  "distortion": {
+    "reality_max": 5,
+    "gray_max": 9,
+    "fiction_min": 10
+  },
+  "routes": {
+    "true": {
+      "label": "記憶の本体",
+      "mp_min": 100,
+      "distortion_max": 5,
+      "touch_min": 2,
+      "boss_id": "boss7_true_core",
+      "win_ending": "ed_true_clear",
+      "loss_ending": "ed_true_fail"
     },
-    {
-      "id": "ed_delusion",
-      "when_all": [
-        {
-          "type": "stat_cmp",
-          "stat": "loop_index",
-          "cmp": ">=",
-          "value": 2
-        },
-        {
-          "type": "stat_cmp",
-          "stat": "ap",
-          "cmp": ">=",
-          "value": 220
-        },
-        {
-          "type": "relic_not",
-          "relic_id": "BYOSHIKI"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "final_choice_see"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "mf1_antiseptic"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "mf2_steps"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "mf3_closed_door"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "mf4_uniform_wrinkle"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "mf5_diary_key"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "mf6_mirror_crack"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "book_sleep"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "book_key"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "book_mirror"
-        }
-      ]
+    "normal": {
+      "label": "曖昧な自分",
+      "mp_min": 60,
+      "distortion_max": 9,
+      "boss_id": "boss7_normal_self",
+      "win_ending": "ed_normal_clear",
+      "loss_ending": "ed_stagnation"
     },
-    {
-      "id": "ed_escape",
-      "when_all": [
-        {
-          "type": "stat_cmp",
-          "stat": "loop_index",
-          "cmp": ">=",
-          "value": 2
-        },
-        {
-          "type": "stat_cmp",
-          "stat": "ap",
-          "cmp": ">=",
-          "value": 140
-        },
-        {
-          "type": "stat_cmp",
-          "stat": "escape_score",
-          "cmp": ">=",
-          "value": 5
-        },
-        {
-          "type": "relic_not",
-          "relic_id": "BYOSHIKI"
-        },
-        {
-          "type": "flag_has",
-          "flag_id": "final_choice_close"
-        }
-      ]
-    },
-    {
-      "id": "ed_bad",
-      "when_all": [
-        {
-          "type": "stat_cmp",
-          "stat": "loop_index",
-          "cmp": ">=",
-          "value": 2
-        },
-        {
-          "type": "stat_cmp",
-          "stat": "ap",
-          "cmp": ">=",
-          "value": 220
-        }
-      ]
-    },
-    {
-      "id": "ed_normal",
-      "default": true
+    "delusion": {
+      "label": "理想の世界",
+      "mp_min": 80,
+      "distortion_min": 10,
+      "boss_id": "boss7_delusion_world",
+      "win_ending": "ed_delusion_clear",
+      "loss_ending": "ed_delusion_fail"
     }
-  ]
+  },
+  "instant_endings": {
+    "apathy": {
+      "label": "無気力BAD",
+      "ending": "ed_apathy_bad"
+    },
+    "collapse": {
+      "label": "崩壊BAD",
+      "ending": "ed_collapse_bad"
+    }
+  }
 }

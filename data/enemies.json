@@ -205,7 +205,9 @@
       "a_charge",
       "a_cut",
       "a_cut"
-    ]
+    ],
+    "distortion_on_win_chance": 0.2,
+    "distortion_on_win_amount": 1
   },
   {
     "id": "elv_corridor_guard",
@@ -496,7 +498,9 @@
       "a_tap",
       "a_mark",
       "a_hide"
-    ]
+    ],
+    "distortion_on_win_chance": 0.15,
+    "distortion_on_win_amount": 1
   },
   {
     "id": "elv_stair_echo",
@@ -574,6 +578,8 @@
           }
         ]
       }
-    ]
+    ],
+    "distortion_on_win_chance": 0.2,
+    "distortion_on_win_amount": 1
   }
 ]

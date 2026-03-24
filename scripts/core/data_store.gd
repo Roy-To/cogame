@@ -28,8 +28,7 @@ var bosses = []
 var bosses_by_id = {}
 var boss_days = {}
 var boss_day_pools = {}
-var final_boss_hand = {}
-var final_boss_dawn = {}
+var final_boss_routes = {}
 
 func _init() -> void:
 	load_all()
@@ -125,8 +124,10 @@ func boss_pool_for_day(day: int) -> Array:
 		result.append(_ensure_dict(boss_variant).duplicate(true))
 	return result
 
-func final_boss(use_dawn: bool) -> Dictionary:
-	return final_boss_dawn.duplicate(true) if use_dawn else final_boss_hand.duplicate(true)
+func final_boss(route_id: String) -> Dictionary:
+	if final_boss_routes.has(route_id):
+		return _ensure_dict(final_boss_routes[route_id]).duplicate(true)
+	return {}
 
 func random_reward_cards(rng: RandomNumberGenerator, count: int, mode: String = "weighted") -> Array:
 	var choices = []
@@ -309,10 +310,14 @@ func _build_indices() -> void:
 	bosses_by_id = {}
 	boss_days = {}
 	boss_day_pools = {}
+	final_boss_routes = {}
 	for boss in bosses:
 		var boss_id = str(boss.get("id", ""))
 		var boss_copy = boss.duplicate(true)
 		bosses_by_id[boss_id] = boss_copy
+		var final_route = str(boss_copy.get("final_route", ""))
+		if final_route != "":
+			final_boss_routes[final_route] = boss_copy.duplicate(true)
 		var day_pool = int(boss_copy.get("boss_day_pool", 0))
 		if day_pool > 0:
 			if not boss_day_pools.has(day_pool):
@@ -323,10 +328,6 @@ func _build_indices() -> void:
 		var pool = _ensure_array(boss_day_pools[day_pool])
 		if not pool.is_empty():
 			boss_days[day_pool] = _ensure_dict(pool[0]).duplicate(true)
-	if bosses_by_id.has("boss7_final_hand"):
-		final_boss_hand = bosses_by_id["boss7_final_hand"].duplicate(true)
-	if bosses_by_id.has("boss7_final_dawn"):
-		final_boss_dawn = bosses_by_id["boss7_final_dawn"].duplicate(true)
 
 func _pool_for_mode(mode: String) -> Array:
 	match mode:

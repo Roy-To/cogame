@@ -66,8 +66,6 @@ func _match_phase() -> void:
 			var choice = _choose_battle_action()
 			if choice["cmd"] == "card":
 				director.play_battle_card(choice["index"])
-			elif choice["cmd"] == "escape":
-				director.escape_battle()
 			else:
 				director.end_battle_turn()
 		"card_reward":
@@ -252,12 +250,16 @@ func _score_effects(effects: Array) -> int:
 				score += int(effect.get("amount", 0)) * 4
 			"mp_add":
 				score += int(effect.get("amount", 0)) * 5
+			"distortion_add":
+				score -= int(effect.get("amount", 0)) * 6
+			"distortion_sub":
+				score += int(effect.get("amount", 0)) * 6
 			"st_sub":
 				score += int(effect.get("amount", 0)) * 3
 			"st_add":
 				score -= int(effect.get("amount", 0)) * 2
-			"bf_add":
-				score -= _backflow_pressure_st(int(effect.get("amount", 0))) * 2
+			"pressure_add":
+				score -= _pressure_to_st(int(effect.get("amount", 0))) * 2
 			"flag_add":
 				score += 10
 			"buff_add":
@@ -310,10 +312,12 @@ func _choose_relic_reward() -> int:
 	return best_index
 
 func _choose_memory_choice() -> String:
-	if state.st >= 70:
+	if state.distortion >= 8:
 		return "seal"
-	if state.ap <= 90 and state.st <= 45:
+	if state.touch_count < 2 and state.distortion <= 4:
 		return "touch"
+	if state.distortion <= 6 and state.mp < 95:
+		return "write"
 	return "write"
 
 func _choose_battle_action() -> Dictionary:
@@ -335,8 +339,6 @@ func _choose_battle_action() -> Dictionary:
 		if score > best_score:
 			best_score = score
 			best_index = i
-	if director.can_escape_battle() and hp_ratio <= 0.3:
-		return {"cmd": "escape"}
 	if best_index >= 0:
 		return {"cmd": "card", "index": best_index}
 	return {"cmd": "end"}
@@ -413,7 +415,6 @@ func _score_relic(relic: Dictionary) -> int:
 	score += int(passive.get("shop_remove_extra", 0)) * 5
 	score += int(passive.get("turn_start_block_roll_amount", 0) * float(passive.get("turn_start_block_roll_chance", 0.0)) * 3.0)
 	score += _status_bundle_score(passive.get("battle_start_enemy_statuses", []))
-	score += int(passive.get("battle_end_ap_add", 0)) * 3
 	for effect in relic.get("on_gain_effects", []):
 		match str(effect.get("op", "")):
 			"max_hp_add":
@@ -467,7 +468,7 @@ func _print_summary() -> void:
 	print("max_battle_turns", battle_turn_max)
 	print("battle_kinds", JSON.stringify(battle_kinds))
 	print("bosses", JSON.stringify(boss_names))
-	print("day", state.day, "loop", state.loop_index, "hp", state.hp, "mp", state.mp, "ap", state.ap, "st", state.st, "escape", state.escape_score)
+	print("day", state.day, "loop", state.loop_index, "hp", state.hp, "mp", state.mp, "touch", state.touch_count, "dist?", state.distortion, "st", state.st)
 
-func _backflow_pressure_st(amount: int) -> int:
+func _pressure_to_st(amount: int) -> int:
 	return amount * max(1, int(director.data.backflow_events.get("pressure_to_st_multiplier", 6)))

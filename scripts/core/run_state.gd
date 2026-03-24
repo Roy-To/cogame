@@ -9,12 +9,13 @@ var hp = 70
 var max_hp = 70
 var mp = 18
 var ap = 0
+var distortion = 0
 var energy = 3
-var bf = 0
 var st = 0
 var loop_index = 1
 var retire_count = 0
 var escape_score = 0
+var touch_count = 0
 
 var deck = []
 var relics = []
@@ -41,7 +42,6 @@ var shop_remove_used = 0
 var pending_shop_remove_cost = -1
 var pending_memory_boss = {}
 
-var pending_backflow = []
 var pending_forced_event_id = ""
 var pending_enemy_warp = {}
 var pending_forced_events = []
@@ -57,6 +57,7 @@ var battle = {}
 var ending_id = ""
 var ending_title = ""
 var ending_text = ""
+var final_route_id = ""
 
 var log = []
 var last_message = ""
@@ -69,12 +70,13 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	hp = int(player.get("start_hp", max_hp))
 	mp = int(player.get("start_mp", 18))
 	ap = 0
+	distortion = 0
 	energy = 3
-	bf = 0
 	st = 0
 	loop_index = new_loop_index
 	retire_count = 0
 	escape_score = 0
+	touch_count = 0
 	deck = []
 	for card in starting_deck:
 		deck.append(_clone(card))
@@ -97,7 +99,6 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	shop_remove_used = 0
 	pending_shop_remove_cost = -1
 	pending_memory_boss = {}
-	pending_backflow = []
 	pending_forced_event_id = ""
 	pending_enemy_warp = {}
 	pending_forced_events = []
@@ -110,6 +111,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	ending_id = ""
 	ending_title = ""
 	ending_text = ""
+	final_route_id = ""
 	log = []
 	last_message = "Loop %d。昼の生活と、夜の夢がまた始まる。" % loop_index
 	log_event(last_message)
@@ -134,12 +136,13 @@ func to_dict() -> Dictionary:
 		"max_hp": max_hp,
 		"mp": mp,
 		"ap": ap,
+		"distortion": distortion,
 		"energy": energy,
-		"bf": bf,
 		"st": st,
 		"loop_index": loop_index,
 		"retire_count": retire_count,
 		"escape_score": escape_score,
+		"touch_count": touch_count,
 		"deck": _clone(deck),
 		"relics": _clone(relics),
 		"flags": _clone(flags),
@@ -160,7 +163,6 @@ func to_dict() -> Dictionary:
 		"shop_remove_used": shop_remove_used,
 		"pending_shop_remove_cost": pending_shop_remove_cost,
 		"pending_memory_boss": _clone(pending_memory_boss),
-		"pending_backflow": _clone(pending_backflow),
 		"pending_forced_event_id": next_forced_event_id,
 		"pending_enemy_warp": next_enemy_warp,
 		"pending_forced_events": _clone(pending_forced_events),
@@ -173,6 +175,7 @@ func to_dict() -> Dictionary:
 		"ending_id": ending_id,
 		"ending_title": ending_title,
 		"ending_text": ending_text,
+		"final_route_id": final_route_id,
 		"log": _clone(log),
 		"last_message": last_message
 	}
@@ -184,12 +187,13 @@ func from_dict(payload: Dictionary) -> void:
 	max_hp = int(payload.get("max_hp", 70))
 	mp = int(payload.get("mp", 18))
 	ap = int(payload.get("ap", 0))
+	distortion = int(payload.get("distortion", 0))
 	energy = int(payload.get("energy", 3))
-	bf = int(payload.get("bf", 0))
 	st = int(payload.get("st", 0))
 	loop_index = int(payload.get("loop_index", 1))
 	retire_count = int(payload.get("retire_count", 0))
 	escape_score = int(payload.get("escape_score", 0))
+	touch_count = int(payload.get("touch_count", 0))
 	deck = _clone(_ensure_array(payload.get("deck", [])))
 	relics = _clone(_ensure_array(payload.get("relics", [])))
 	flags = _clone(_ensure_dict(payload.get("flags", {})))
@@ -217,7 +221,6 @@ func from_dict(payload: Dictionary) -> void:
 	shop_remove_used = int(payload.get("shop_remove_used", 0))
 	pending_shop_remove_cost = int(payload.get("pending_shop_remove_cost", -1))
 	pending_memory_boss = _clone(_ensure_dict(payload.get("pending_memory_boss", {})))
-	pending_backflow = _clone(_ensure_array(payload.get("pending_backflow", [])))
 	pending_forced_event_id = str(payload.get("pending_forced_event_id", ""))
 	pending_enemy_warp = _clone(_ensure_dict(payload.get("pending_enemy_warp", {})))
 	pending_forced_events = _clone(_ensure_array(payload.get("pending_forced_events", [])))
@@ -226,7 +229,6 @@ func from_dict(payload: Dictionary) -> void:
 		pending_forced_events.append(pending_forced_event_id)
 	if pending_enemy_warps.is_empty() and not pending_enemy_warp.is_empty():
 		pending_enemy_warps.append(_clone(pending_enemy_warp))
-	pending_backflow = []
 	night_start_heal_bonus = int(payload.get("night_start_heal_bonus", 0))
 	first_battle_block_bonus = int(payload.get("first_battle_block_bonus", 0))
 	reward_choice_bonus = int(payload.get("reward_choice_bonus", 0))
@@ -235,6 +237,7 @@ func from_dict(payload: Dictionary) -> void:
 	ending_id = str(payload.get("ending_id", ""))
 	ending_title = str(payload.get("ending_title", ""))
 	ending_text = str(payload.get("ending_text", ""))
+	final_route_id = str(payload.get("final_route_id", ""))
 	log = _clone(_ensure_array(payload.get("log", [])))
 	last_message = str(payload.get("last_message", ""))
 

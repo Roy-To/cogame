@@ -5,7 +5,7 @@ Godot 4 用のプロトタイプです。
 ## 今回の更新
 - `/Users/tozawa/Downloads/memory_night_pack.zip` の `data/` と `docs/` を取り込み
 - JSON 駆動の進行に変更
-- 昼 2 行動、夜テンプレート、ST 発火型の逆流、ボスメモリ選択、エンディング判定を追加
+- 昼 2 行動、夜テンプレート、ST 発火型の逆流、ボスメモリ選択、ラスボス分岐、エンディング判定を追加
 - 実カード戦闘と自動保存を追加
 
 ## 含まれるもの
@@ -36,8 +36,13 @@ Godot 4 用のプロトタイプです。
 - 追加カード、追加敵、追加昼イベント、追加夜イベント
 - `backflow_events.json` ベースの ST 発火型逆流と Day 別の逆流テーブル
 - 逆流の強制イベント / 敵歪みキューの保存と復帰
-- `bosses.json` ベースのボスメモリ選択
-- `bosses.json` ベースのボス特殊処理
+- `seal / touch / write` のボスメモリ選択
+  - `seal`: MP +5
+  - `touch`: MP +15、Touch +1、Distortion +1
+  - `write`: MP +10、Distortion +3
+- 内部パラメータ `Distortion` によるラスボス分岐
+- Day7 の `TRUE / NORMAL / 虚構 / 即時BAD` 分岐
+- 勝敗ごとに変わる 8 種エンディング
 - `ending_rules.json` / `ending_texts.json` ベースのエンディング表示
 - `user://saves/slot_1.json` などへの自動保存
 - 旧 `user://run_save.json` から slot 1 への移行

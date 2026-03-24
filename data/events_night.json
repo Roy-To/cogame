@@ -51,7 +51,7 @@
             "amount": 2
           },
           {
-            "op": "bf_add",
+            "op": "pressure_add",
             "amount": 2
           },
           {
@@ -64,6 +64,11 @@
             "to": "deck",
             "count": 1,
             "permanent": true
+          },
+          {
+            "op": "distortion_add",
+            "amount": 1,
+            "reason": "鏡像が離れない。"
           }
         ]
       },
@@ -94,7 +99,7 @@
             "amount": 3
           },
           {
-            "op": "bf_add",
+            "op": "pressure_add",
             "amount": 3
           },
           {
@@ -114,6 +119,11 @@
             "to": "deck",
             "count": 1,
             "permanent": true
+          },
+          {
+            "op": "distortion_add",
+            "amount": 1,
+            "reason": "開けた記憶がこびりつく。"
           }
         ]
       },
@@ -226,7 +236,7 @@
         "label": "見つめ返す",
         "effects": [
           {
-            "op": "bf_add",
+            "op": "pressure_add",
             "amount": 2
           },
           {
@@ -239,6 +249,11 @@
             "to": "deck",
             "count": 1,
             "permanent": true
+          },
+          {
+            "op": "distortion_add",
+            "amount": 1,
+            "reason": "鏡像が瞬きしない。"
           }
         ]
       }
@@ -300,7 +315,7 @@
             "amount": 1
           },
           {
-            "op": "bf_add",
+            "op": "pressure_add",
             "amount": 2
           },
           {
@@ -313,6 +328,11 @@
             "to": "deck",
             "count": 1,
             "permanent": true
+          },
+          {
+            "op": "distortion_add",
+            "amount": 1,
+            "reason": "鍵の音だけが頭に残る。"
           }
         ]
       },

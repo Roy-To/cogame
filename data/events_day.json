@@ -613,7 +613,7 @@
             "amount": 2
           },
           {
-            "op": "bf_add",
+            "op": "pressure_add",
             "amount": 1
           },
           {
@@ -1094,6 +1094,11 @@
           {
             "op": "st_sub",
             "amount": 10
+          },
+          {
+            "op": "distortion_sub",
+            "amount": 1,
+            "reason": "空気が少しだけ冷たい。"
           }
         ]
       },
@@ -1141,6 +1146,11 @@
           {
             "op": "st_add",
             "amount": 16
+          },
+          {
+            "op": "distortion_add",
+            "amount": 1,
+            "reason": "自分の名を拾ってしまった。"
           }
         ]
       },
@@ -1192,6 +1202,11 @@
             "meta": {
               "amount": 6
             }
+          },
+          {
+            "op": "distortion_sub",
+            "amount": 1,
+            "reason": "手順が呼吸を戻す。"
           }
         ]
       },

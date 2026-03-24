@@ -805,7 +805,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -825,7 +825,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -865,7 +865,7 @@
         "amount": -1
       },
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -895,7 +895,7 @@
           "amount": -1
         },
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -931,7 +931,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -957,7 +957,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -993,7 +993,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -1019,7 +1019,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -1052,7 +1052,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -1075,7 +1075,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -1111,7 +1111,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -1137,7 +1137,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -1173,7 +1173,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -1199,7 +1199,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -1235,7 +1235,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -1261,7 +1261,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
@@ -1499,7 +1499,7 @@
     ],
     "after_combat_effects": [
       {
-        "op": "bf_add",
+        "op": "pressure_add",
         "amount": 1
       },
       {
@@ -1523,7 +1523,7 @@
       ],
       "after_combat_effects": [
         {
-          "op": "bf_add",
+          "op": "pressure_add",
           "amount": 1
         },
         {
