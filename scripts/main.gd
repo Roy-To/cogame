@@ -1403,29 +1403,54 @@ func _memory_choice_detail_text() -> String:
 	var boss = state.pending_memory_boss if state != null else {}
 	var boss_name = str(boss.get("name", "記憶"))
 	var touch_card_name = _memory_touch_card_name()
-	var lines = [
-		"%s の記憶をどう扱うか選ぶ。" % boss_name,
-		"seal: MP +5 / Distortion +0",
-		"touch: MP +15 / Touch +1 / Distortion +1%s" % (" / 記憶カード「%s」" % touch_card_name if touch_card_name != "" else ""),
-		"write: MP +10 / Distortion +3",
-		"Distortion は本来非表示だが、テスト用にここで表示している。"
-	]
+	var lines = ["%s の記憶をどう扱うか選ぶ。" % boss_name]
+	var memory_data = director.current_memory_choice_data()
+	var prompt_lines = memory_data.get("prompt_lines", [])
+	if typeof(prompt_lines) == TYPE_ARRAY:
+		for line in prompt_lines:
+			lines.append(str(line))
+	var choices = memory_data.get("choices", {})
+	if typeof(choices) == TYPE_DICTIONARY:
+		for choice_id in ["seal", "touch", "write"]:
+			var choice = choices.get(choice_id, {})
+			if typeof(choice) != TYPE_DICTIONARY:
+				continue
+			var effects = choice.get("effects", {})
+			if typeof(effects) != TYPE_DICTIONARY:
+				effects = {}
+			var extra = ""
+			if choice_id == "touch" and touch_card_name != "":
+				extra = " / 記憶カード「%s」" % touch_card_name
+			lines.append("%s: ST %+d / MP %+d / Touch %+d / Distortion %+d%s" % [
+				str(choice.get("label", choice_id)),
+				int(effects.get("st", 0)),
+				int(effects.get("mp", 0)),
+				int(effects.get("touch", 0)),
+				int(effects.get("distortion", 0)),
+				extra
+			])
+	lines.append("Distortion と Touch はテスト用にここで表示している。")
 	return "\n".join(lines)
 
 func _memory_action_label(choice_id: String) -> String:
 	var touch_card_name = _memory_touch_card_name()
-	match choice_id:
-		"seal":
-			return "seal\n封じる / MP +5 / Distortion +0"
-		"touch":
-			var suffix = ""
-			if touch_card_name != "":
-				suffix = "\n記憶カード: %s" % touch_card_name
-			return "touch\n対峙する / MP +15 / Touch +1 / Distortion +1%s" % suffix
-		"write":
-			return "write\n書き換える / MP +10 / Distortion +3"
-		_:
-			return choice_id
+	var choice = director.memory_choice_spec(choice_id)
+	var effects = choice.get("effects", {})
+	if typeof(effects) != TYPE_DICTIONARY:
+		effects = {}
+	var suffix = ""
+	if choice_id == "touch" and touch_card_name != "":
+		suffix = "\n記憶カード: %s" % touch_card_name
+	return "%s\n%s / %s\nST %+d / MP %+d / Touch %+d / 歪み %+d%s" % [
+		choice_id,
+		str(choice.get("label", choice_id)),
+		str(choice.get("subtext", "")),
+		int(effects.get("st", 0)),
+		int(effects.get("mp", 0)),
+		int(effects.get("touch", 0)),
+		int(effects.get("distortion", 0)),
+		suffix
+	]
 
 func _memory_touch_card_name() -> String:
 	if state == null or director == null:

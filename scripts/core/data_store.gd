@@ -3,6 +3,7 @@ class_name DataStore
 
 var run_config = {}
 var day_schedule = {}
+var memory_choices = {}
 var ending_rules = {}
 var ending_texts = {}
 var backflow_events = {}
@@ -36,6 +37,7 @@ func _init() -> void:
 func load_all() -> void:
 	run_config = _load_json("res://data/run_config.json")
 	day_schedule = _load_json("res://data/day_schedule.json")
+	memory_choices = _load_json("res://data/memory_choices.json")
 	ending_rules = _load_json("res://data/ending_rules.json")
 	ending_texts = _load_json("res://data/ending_texts.json")
 	backflow_events = _load_json("res://data/backflow_events.json")
@@ -98,6 +100,24 @@ func night_template_for_day(day: int) -> Array:
 	var template_id = str(day_data.get("night_template", ""))
 	var templates = _ensure_dict(day_schedule.get("night_templates", {}))
 	return _ensure_array(templates.get(template_id, []))
+
+func memory_choice_for_day(day: int) -> Dictionary:
+	var defaults = _ensure_dict(memory_choices.get("defaults", {}))
+	var default_choices = _ensure_dict(defaults.get("choices", {}))
+	var days = _ensure_dict(memory_choices.get("days", {}))
+	var day_data = _ensure_dict(days.get(str(day), {}))
+	var result = day_data.duplicate(true)
+	var merged_choices = {}
+	var day_choices = _ensure_dict(day_data.get("choices", {}))
+	for choice_id_variant in default_choices.keys():
+		var choice_id = str(choice_id_variant)
+		var choice = _ensure_dict(default_choices.get(choice_id, {})).duplicate(true)
+		var override = _ensure_dict(day_choices.get(choice_id, {}))
+		for key_variant in override.keys():
+			choice[str(key_variant)] = override.get(key_variant)
+		merged_choices[choice_id] = choice
+	result["choices"] = merged_choices
+	return result
 
 func events_for_tag(tag: String) -> Array:
 	var result = []

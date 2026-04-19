@@ -9,7 +9,7 @@
   "routes": {
     "true": {
       "label": "記憶の本体",
-      "mp_min": 100,
+      "mp_min": 90,
       "distortion_max": 5,
       "touch_min": 2,
       "boss_id": "boss7_true_core",
@@ -18,7 +18,7 @@
     },
     "normal": {
       "label": "曖昧な自分",
-      "mp_min": 60,
+      "mp_min": 45,
       "distortion_max": 9,
       "boss_id": "boss7_normal_self",
       "win_ending": "ed_normal_clear",
@@ -26,7 +26,7 @@
     },
     "delusion": {
       "label": "理想の世界",
-      "mp_min": 80,
+      "mp_min": 55,
       "distortion_min": 10,
       "boss_id": "boss7_delusion_world",
       "win_ending": "ed_delusion_clear",

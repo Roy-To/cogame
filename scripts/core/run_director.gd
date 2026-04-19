@@ -121,6 +121,9 @@ func resolve_event_choice(index: int) -> void:
 		return
 	var next_phase = state.pending_return_phase if state.pending_return_phase != "" else "day"
 	_clear_pending_phase()
+	if next_phase == "__fixed_day__":
+		_open_fixed_day_event_if_any()
+		return
 	state.phase = next_phase
 	if next_phase == "day":
 		_after_day_resolution()
@@ -557,27 +560,46 @@ func resolve_memory_choice(choice_id: String) -> void:
 	var boss = _ensure_dict(state.pending_memory_boss)
 	var options = _ensure_dict(boss.get("victory_memory_choice", {}))
 	var data_choice = _ensure_dict(options.get(choice_id, {}))
+	var spec_choice = memory_choice_spec(choice_id)
+	var effects = _ensure_dict(spec_choice.get("effects", {}))
 	if choice_id != "seal" and choice_id != "touch" and choice_id != "write":
 		state.log_event("その記憶の扱いは選べない。")
 		return
+	state.log_event("%s: %s" % [str(spec_choice.get("label", choice_id)), str(spec_choice.get("subtext", ""))])
+	for line_variant in _ensure_array(spec_choice.get("response_lines", [])):
+		state.log_event(str(line_variant))
+	_change_st(int(effects.get("st", 0)))
+	var mp_delta = int(effects.get("mp", 0))
+	if mp_delta != 0:
+		state.mp += mp_delta
+		state.log_event("MP %s%d。" % ["+" if mp_delta >= 0 else "", mp_delta])
+	var touch_delta = int(effects.get("touch", 0))
+	if touch_delta != 0:
+		state.touch_count += touch_delta
+		state.log_event("Touch %s%d。" % ["+" if touch_delta >= 0 else "", touch_delta])
+	_change_distortion(int(effects.get("distortion", 0)), str(spec_choice.get("label", choice_id)))
+	for line_variant in _ensure_array(spec_choice.get("effect_flavor_lines", [])):
+		state.log_event(str(line_variant))
 	match choice_id:
 		"seal":
-			state.mp += 5
-			state.log_event("記憶を封じた。MP +5。")
+			_upgrade_random_cards(int(data_choice.get("upgrade_cards", 0)))
 		"touch":
-			state.mp += 15
-			state.touch_count += 1
-			_change_distortion(1, "記憶に触れた。")
 			_add_flag(str(data_choice.get("flag", _ensure_dict(boss).get("memory_flag_on_defeat", ""))))
 			_add_card_to_deck(str(data_choice.get("get_card", "")), 1)
-			state.log_event("記憶に触れた。MP +15。")
+			_add_random_curses(int(data_choice.get("add_curse", 0)))
 		"write":
-			state.mp += 10
-			_change_distortion(3, "記憶を書き換えた。")
-			state.log_event("記憶を書き換えた。MP +10。")
+			_grant_relic(str(data_choice.get("relic_id", "")))
 	state.pending_memory_boss = {}
 	state.phase = "night_map"
 	_advance_after_node()
+
+func memory_choice_spec(choice_id: String) -> Dictionary:
+	var spec = data.memory_choice_for_day(state.day)
+	var choices = _ensure_dict(spec.get("choices", {}))
+	return _ensure_dict(choices.get(choice_id, {})).duplicate(true)
+
+func current_memory_choice_data() -> Dictionary:
+	return data.memory_choice_for_day(state.day)
 
 func status_text() -> String:
 	var used = "-" if state.day_actions_used.is_empty() else ", ".join(state.day_actions_used)
@@ -674,7 +696,12 @@ func narrative_text() -> String:
 			return "不要なカードを1枚削除する。"
 		"memory_choice":
 			var boss_name = str(state.pending_memory_boss.get("name", "記憶"))
-			return "%s を倒した後の記憶処理。seal / touch / write を選ぶ。" % boss_name
+			var memory_data = current_memory_choice_data()
+			var prompt_lines = _ensure_array(memory_data.get("prompt_lines", []))
+			var prompt_text = "\n".join(prompt_lines)
+			if prompt_text == "":
+				return "%s を倒した後の記憶処理。seal / touch / write を選ぶ。" % boss_name
+			return "%s を倒した後の記憶処理。\n\n%s" % [boss_name, prompt_text]
 		"ended":
 			return "%s\n\n%s" % [state.ending_title, state.ending_text]
 		_:
@@ -703,7 +730,7 @@ func _open_fixed_day_event_if_any() -> void:
 			continue
 		var event = data.get_event(event_id)
 		if _event_is_available(event):
-			_open_event(event, "day", false)
+			_open_event(event, "__fixed_day__", false)
 			return
 	state.phase = "day"
 
@@ -2179,7 +2206,7 @@ func _relic_bonus_float_total(key: String) -> float:
 func _is_day_context() -> bool:
 	if state.phase == "day" or state.phase == "shop":
 		return true
-	return state.phase == "event" and state.pending_return_phase == "day"
+	return state.phase == "event" and (state.pending_return_phase == "day" or state.pending_return_phase == "__fixed_day__")
 
 func _is_tutorial_loop() -> bool:
 	return state != null and state.loop_index == 1

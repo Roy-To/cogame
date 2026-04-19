@@ -21,3 +21,12 @@ stat_cmp, flag_has, flag_not, chance, any, all.
 ## Specials used by bosses
 pursuit_on_many_cards, task_deadline, corridor_loop, card_locking,
 reflect_charge, final_blank_each_turn, final_door_check.
+
+## Memory choices
+`data/memory_choices.json` defines the shared boss memory choice data.
+
+- `defaults.choices`: base `seal / touch / write` labels, subtext, effects, and flavor lines.
+- `days.<day>.prompt_lines`: Day-specific prompt text shown before choosing.
+- `days.<day>.choices.<choice_id>`: Day-specific overrides such as `subtext` and `response_lines`.
+
+Supported effect keys are `st`, `mp`, `touch`, and `distortion`.

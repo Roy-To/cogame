@@ -17,6 +17,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/core/run_state.gd`: 周回状態
 - `scripts/core/run_director.gd`: ゲーム進行ロジック
 - `scripts/dev/simulate_run.gd`: 1 周自動検証
+- `scripts/dev/spec_regression.gd`: 仕様境界値の回帰検証
 - `data/*.json`: ZIP から取り込んだゲームデータ
 - `docs/ED_*.txt`: エンディング本文
 - `docs/GAME_SPEC.md`: 人間向け仕様メモ
@@ -37,9 +38,10 @@ Godot 4 用のプロトタイプです。
 - `backflow_events.json` ベースの ST 発火型逆流と Day 別の逆流テーブル
 - 逆流の強制イベント / 敵歪みキューの保存と復帰
 - `seal / touch / write` のボスメモリ選択
-  - `seal`: MP +5
-  - `touch`: MP +15、Touch +1、Distortion +1
-  - `write`: MP +10、Distortion +3
+  - `data/memory_choices.json` で Day2 / Day4 / Day6 の文言と効果を管理
+  - `seal`: ST -20、MP +5
+  - `touch`: ST +45、MP +15、Touch +1、Distortion +1
+  - `write`: ST +15、MP +10、Distortion +3
 - 内部パラメータ `Distortion` によるラスボス分岐
 - Day7 の `TRUE / NORMAL / 虚構 / 即時BAD` 分岐
 - 勝敗ごとに変わる 8 種エンディング
