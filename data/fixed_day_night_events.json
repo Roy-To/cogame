@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "id": "fixed_day1_day_white_ceiling",
+      "day": 1,
+      "slot": "day",
+      "trigger": "day_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "白い天井", "text_blocks": [{"speaker": null, "lines": ["天井が白い。目を開けるたび、ここがどこだったのか少しだけ遅れて思い出す。"]}]},
+        "loop_2_plus": {"title": "また、ここ", "text_blocks": [{"speaker": "ナオ", "lines": ["......また、ここ。", "病院なんかじゃない。", "わたしは、閉じ込められてるだけ......"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day1昼固定"
+    },
+    {
+      "id": "fixed_day1_night_alarm",
+      "day": 1,
+      "slot": "night",
+      "trigger": "night_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "鳴り止まない", "text_blocks": [{"speaker": null, "lines": ["アラームの音が、止まったはずなのに、まだどこかで鳴っている気がする。"]}]},
+        "loop_2_plus": {"title": "鳴り止まない", "text_blocks": [{"speaker": null, "lines": ["息を整えるたび、整えたはずの記憶が少しだけ崩れる。"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day1夜固定"
+    },
+    {
+      "id": "fixed_day2_day_name",
+      "day": 2,
+      "slot": "day",
+      "trigger": "day_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "白い匂い", "text_blocks": [{"speaker": null, "lines": ["風の向きが変わって、消毒の匂いが鼻の奥を刺した。"]}]},
+        "loop_2_plus": {"title": "昨日の夢の影", "text_blocks": [{"speaker": "ナオ", "lines": ["昨日の夢の......影が、まだ残ってる。", "頭が痛い......うまく、考えられない......"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day2昼固定"
+    },
+    {
+      "id": "fixed_day2_night_boundary",
+      "day": 2,
+      "slot": "night",
+      "trigger": "night_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "白い匂い", "text_blocks": [{"speaker": null, "lines": ["匂いだけが先に夜へ降りていく。"]}]},
+        "loop_2_plus": {"title": "境界が薄い", "text_blocks": [{"speaker": null, "lines": ["廊下の奥で、呼ばれた気がした。振り返っても、そこにはまだ名前だけが残っている。"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day2夜固定"
+    },
+    {
+      "id": "fixed_day3_day_key_record",
+      "day": 3,
+      "slot": "day",
+      "trigger": "day_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "呼ばれた気がした", "text_blocks": [{"speaker": null, "lines": ["誰かに名前を呼ばれた気がして振り返る。でも、誰もいない。"]}]},
+        "loop_2_plus": {"title": "診察室", "text_blocks": [{"speaker": "医師", "lines": ["薬を続ければ、症状は少しずつ落ち着いていきます"]}, {"speaker": "ナオ", "lines": ["落ち着くんじゃない。力を奪うつもりなんだ"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day3昼のbook_key導線"
+    },
+    {
+      "id": "fixed_day3_night_locked_room",
+      "day": 3,
+      "slot": "night",
+      "trigger": "night_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "扉の番号", "text_blocks": [{"speaker": null, "lines": ["扉の番号は読めるのに、その部屋にいた記憶だけが曇っている。"]}]},
+        "loop_2_plus": {"title": "扉の番号", "text_blocks": [{"speaker": null, "lines": ["鍵の話を読んだあとだと、閉じた扉の形だけが妙にはっきり見えた。"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day3夜固定"
+    },
+    {
+      "id": "fixed_day4_day_reflection",
+      "day": 4,
+      "slot": "day",
+      "trigger": "day_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "同じ角", "text_blocks": [{"speaker": null, "lines": ["角を曲がったはずなのに、また同じ看板が見える。歩数だけが増える。"]}]},
+        "loop_2_plus": {"title": "全部揃えれば", "text_blocks": [{"speaker": "保護者", "lines": ["何でも全部揃えれば解決するなんて、思い込みすぎないで"]}, {"speaker": "ナオ", "lines": ["やっぱり、全部集めればいいんだ"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day4昼固定"
+    },
+    {
+      "id": "fixed_day4_night_mirror",
+      "day": 4,
+      "slot": "night",
+      "trigger": "night_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "鏡", "text_blocks": [{"speaker": null, "lines": ["鏡の向こうで、自分によく似た誰かが瞬きを遅らせた。"]}]},
+        "loop_2_plus": {"title": "鏡", "text_blocks": [{"speaker": null, "lines": ["映っている顔は同じなのに、そこにある記憶だけが少し違って見えた。"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day4夜固定"
+    },
+    {
+      "id": "fixed_day5_day_sweet_exit",
+      "day": 5,
+      "slot": "day",
+      "trigger": "day_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "鍵の音", "text_blocks": [{"speaker": null, "lines": ["どこかで鍵束が鳴った。手の中が空なのに、握りしめた気がした。"]}]},
+        "loop_2_plus": {"title": "退院", "text_blocks": [{"speaker": "医師", "lines": ["今の状態で無理に退院すれば、症状はもっと悪くなります"]}, {"speaker": "ナオ", "lines": ["退院させたくないだけでしょ"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day5昼固定"
+    },
+    {
+      "id": "fixed_day5_night_soft_world",
+      "day": 5,
+      "slot": "night",
+      "trigger": "night_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "やさしい廊下", "text_blocks": [{"speaker": null, "lines": ["夜の廊下は、昼よりも少しだけ優しい顔をしている。"]}]},
+        "loop_2_plus": {"title": "やさしい廊下", "text_blocks": [{"speaker": null, "lines": ["ここにいれば傷つかない気がした。その考えが、いちばん危ないのかもしれない。"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day5夜固定"
+    },
+    {
+      "id": "fixed_day6_day_before_choice",
+      "day": 6,
+      "slot": "day",
+      "trigger": "day_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "鏡のひび", "text_blocks": [{"speaker": null, "lines": ["鏡の端に、昨日はなかったはずの細いひびが走っている。"]}]},
+        "loop_2_plus": {"title": "少しずつ", "text_blocks": [{"speaker": "看護師", "lines": ["焦らなくていいのよ。少しずつでいいから"]}, {"speaker": "ナオ", "lines": ["少しだけ、そうかもしれないって思った"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day6昼固定"
+    },
+    {
+      "id": "fixed_day6_night_last_memory",
+      "day": 6,
+      "slot": "night",
+      "trigger": "night_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "最後の夜の前", "text_blocks": [{"speaker": null, "lines": ["明日が来れば、何かが終わる。そう思うだけで眠れなかった。"]}]},
+        "loop_2_plus": {"title": "最後の夜の前", "text_blocks": [{"speaker": null, "lines": ["まだ閉じるのか、触れるのか、書き換えるのか。答えだけが先に暗がりへ沈んでいく。"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day6夜固定"
+    },
+    {
+      "id": "fixed_day7_day_stillness",
+      "day": 7,
+      "slot": "day",
+      "trigger": "day_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "低い太陽", "text_blocks": [{"speaker": null, "lines": ["朝なのに、太陽が妙に低い位置にある気がする。影が長い。"]}]},
+        "loop_2_plus": {"title": "受け止める", "text_blocks": [{"speaker": "医師", "lines": ["退院を考えられるかどうかは、君自身の状態次第です"]}, {"speaker": "ナオ", "lines": ["......わたしは......"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day7昼固定"
+    },
+    {
+      "id": "fixed_day7_night_final_sight",
+      "day": 7,
+      "slot": "night",
+      "trigger": "night_intro",
+      "priority": 100,
+      "once_per_run": true,
+      "allow_in_first_loop": true,
+      "variants": {
+        "first_loop": {"title": "最後の景色", "text_blocks": [{"speaker": null, "lines": ["夜の奥に、白い天井と同じ色の光が見える。"]}]},
+        "loop_2_plus": {"title": "最後の景色", "text_blocks": [{"speaker": null, "lines": ["ここまで選んできたものだけが、もう声を持たずに立っている。"]}]}
+      },
+      "effects": [],
+      "set_flags": [],
+      "unset_flags": [],
+      "next_event_id": null,
+      "notes": "Day7夜固定"
+    }
+  ]
+}

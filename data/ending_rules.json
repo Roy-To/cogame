@@ -22,7 +22,7 @@
       "distortion_max": 9,
       "boss_id": "boss7_normal_self",
       "win_ending": "ed_normal_clear",
-      "loss_ending": "ed_stagnation"
+      "loss_ending": "ed_normal_clear"
     },
     "delusion": {
       "label": "理想の世界",
@@ -34,13 +34,13 @@
     }
   },
   "instant_endings": {
-    "apathy": {
-      "label": "無気力BAD",
-      "ending": "ed_apathy_bad"
+    "bad1": {
+      "label": "沈む前に",
+      "ending": "ed_bad1"
     },
-    "collapse": {
-      "label": "崩壊BAD",
-      "ending": "ed_collapse_bad"
+    "bad2": {
+      "label": "届かなかった結末",
+      "ending": "ed_bad2"
     }
   }
 }

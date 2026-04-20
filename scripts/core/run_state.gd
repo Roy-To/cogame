@@ -16,6 +16,10 @@ var loop_index = 1
 var retire_count = 0
 var escape_score = 0
 var touch_count = 0
+var current_book_id = ""
+var current_book_progress = 0
+var completed_books = []
+var memory_choices = []
 
 var deck = []
 var relics = []
@@ -58,6 +62,7 @@ var ending_id = ""
 var ending_title = ""
 var ending_text = ""
 var final_route_id = ""
+var final_route_locked = ""
 
 var log = []
 var last_message = ""
@@ -77,6 +82,10 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	retire_count = 0
 	escape_score = 0
 	touch_count = 0
+	current_book_id = ""
+	current_book_progress = 0
+	completed_books = []
+	memory_choices = []
 	deck = []
 	for card in starting_deck:
 		deck.append(_clone(card))
@@ -112,6 +121,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	ending_title = ""
 	ending_text = ""
 	final_route_id = ""
+	final_route_locked = ""
 	log = []
 	last_message = "Loop %d。昼の生活と、夜の夢がまた始まる。" % loop_index
 	log_event(last_message)
@@ -143,6 +153,10 @@ func to_dict() -> Dictionary:
 		"retire_count": retire_count,
 		"escape_score": escape_score,
 		"touch_count": touch_count,
+		"current_book_id": current_book_id,
+		"current_book_progress": current_book_progress,
+		"completed_books": _clone(completed_books),
+		"memory_choices": _clone(memory_choices),
 		"deck": _clone(deck),
 		"relics": _clone(relics),
 		"flags": _clone(flags),
@@ -176,6 +190,7 @@ func to_dict() -> Dictionary:
 		"ending_title": ending_title,
 		"ending_text": ending_text,
 		"final_route_id": final_route_id,
+		"final_route_locked": final_route_locked,
 		"log": _clone(log),
 		"last_message": last_message
 	}
@@ -194,6 +209,10 @@ func from_dict(payload: Dictionary) -> void:
 	retire_count = int(payload.get("retire_count", 0))
 	escape_score = int(payload.get("escape_score", 0))
 	touch_count = int(payload.get("touch_count", 0))
+	current_book_id = str(payload.get("current_book_id", ""))
+	current_book_progress = int(payload.get("current_book_progress", 0))
+	completed_books = _clone(_ensure_array(payload.get("completed_books", [])))
+	memory_choices = _clone(_ensure_array(payload.get("memory_choices", [])))
 	deck = _clone(_ensure_array(payload.get("deck", [])))
 	relics = _clone(_ensure_array(payload.get("relics", [])))
 	flags = _clone(_ensure_dict(payload.get("flags", {})))
@@ -238,6 +257,7 @@ func from_dict(payload: Dictionary) -> void:
 	ending_title = str(payload.get("ending_title", ""))
 	ending_text = str(payload.get("ending_text", ""))
 	final_route_id = str(payload.get("final_route_id", ""))
+	final_route_locked = str(payload.get("final_route_locked", final_route_id))
 	log = _clone(_ensure_array(payload.get("log", [])))
 	last_message = str(payload.get("last_message", ""))
 
