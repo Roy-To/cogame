@@ -9,7 +9,7 @@
   "routes": {
     "true": {
       "label": "記憶の本体",
-      "mp_min": 100,
+      "mp_min": 90,
       "distortion_max": 5,
       "touch_min": 2,
       "boss_id": "boss7_true_core",
@@ -18,15 +18,15 @@
     },
     "normal": {
       "label": "曖昧な自分",
-      "mp_min": 60,
+      "mp_min": 45,
       "distortion_max": 9,
       "boss_id": "boss7_normal_self",
       "win_ending": "ed_normal_clear",
-      "loss_ending": "ed_stagnation"
+      "loss_ending": "ed_normal_clear"
     },
     "delusion": {
       "label": "理想の世界",
-      "mp_min": 80,
+      "mp_min": 55,
       "distortion_min": 10,
       "boss_id": "boss7_delusion_world",
       "win_ending": "ed_delusion_clear",
@@ -34,13 +34,13 @@
     }
   },
   "instant_endings": {
-    "apathy": {
-      "label": "無気力BAD",
-      "ending": "ed_apathy_bad"
+    "bad1": {
+      "label": "沈む前に",
+      "ending": "ed_bad1"
     },
-    "collapse": {
-      "label": "崩壊BAD",
-      "ending": "ed_collapse_bad"
+    "bad2": {
+      "label": "届かなかった結末",
+      "ending": "ed_bad2"
     }
   }
 }

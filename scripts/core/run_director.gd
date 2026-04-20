@@ -89,7 +89,7 @@ func perform_day_action(action: String) -> void:
 		"shop":
 			_open_tagged_event_by_id(_day_entry_event_id("shop"))
 		"book":
-			_open_tagged_event_by_id(_day_entry_event_id("book"))
+			_perform_book()
 		_:
 			state.log_event("未定義の昼行動: %s" % action)
 			_after_day_resolution()
@@ -103,6 +103,10 @@ func resolve_event_choice(index: int) -> void:
 		state.log_event("その選択肢は選べない。")
 		return
 	var choice = _ensure_dict(choices[index])
+	var selected_book_id = _book_id_from_choice(choice)
+	if _event_is_book_selection(event) and selected_book_id != "":
+		choose_book(selected_book_id)
+		return
 	state.log_event("%s: %s" % [str(event.get("title", "イベント")), str(choice.get("label", "選択"))])
 	_apply_effects(_ensure_array(choice.get("effects", [])))
 	if state.hp <= 0:
@@ -121,6 +125,9 @@ func resolve_event_choice(index: int) -> void:
 		return
 	var next_phase = state.pending_return_phase if state.pending_return_phase != "" else "day"
 	_clear_pending_phase()
+	if next_phase == "__night_intro__":
+		_open_night_map()
+		return
 	state.phase = next_phase
 	if next_phase == "day":
 		_after_day_resolution()
@@ -143,6 +150,9 @@ func resolve_shop(option: String) -> void:
 			state.pending_shop_remove_cost = shop_remove_cost()
 			_open_card_delete("shop", false)
 		"upgrade":
+			if bool(state.flags.get("shop_upgrade_used_this_visit", false)):
+				state.log_event("この来店ではもう強化した。")
+				return
 			var upgrade_cost = int(shop.get("upgrade_cost_mp", 2))
 			if not _spend_mp(upgrade_cost, "カード強化"):
 				return
@@ -150,6 +160,7 @@ func resolve_shop(option: String) -> void:
 				state.mp += upgrade_cost
 				state.log_event("強化できるカードが無かったので MP を戻した。")
 			else:
+				state.flags["shop_upgrade_used_this_visit"] = true
 				state.log_event("店でカードを整えた。")
 			state.phase = "shop"
 		"leave":
@@ -198,6 +209,7 @@ func can_use_shop_remove() -> bool:
 
 func _enter_shop(force_roll: bool = false) -> void:
 	state.phase = "shop"
+	state.flags["shop_upgrade_used_this_visit"] = false
 	_ensure_shop_card_offers(force_roll)
 	_ensure_shop_relic_offers(force_roll)
 
@@ -557,27 +569,75 @@ func resolve_memory_choice(choice_id: String) -> void:
 	var boss = _ensure_dict(state.pending_memory_boss)
 	var options = _ensure_dict(boss.get("victory_memory_choice", {}))
 	var data_choice = _ensure_dict(options.get(choice_id, {}))
+	var spec_choice = memory_choice_spec(choice_id)
+	var effects = _ensure_dict(spec_choice.get("effects", {}))
 	if choice_id != "seal" and choice_id != "touch" and choice_id != "write":
 		state.log_event("その記憶の扱いは選べない。")
 		return
+	state.log_event("%s: %s" % [str(spec_choice.get("label", choice_id)), str(spec_choice.get("subtext", ""))])
+	for line_variant in _ensure_array(spec_choice.get("response_lines", [])):
+		state.log_event(str(line_variant))
+	_change_st(int(effects.get("st", 0)))
+	var mp_delta = int(effects.get("mp", 0))
+	if mp_delta != 0:
+		state.mp += mp_delta
+		state.log_event("MP %s%d。" % ["+" if mp_delta >= 0 else "", mp_delta])
+	var touch_delta = int(effects.get("touch", 0))
+	if touch_delta != 0:
+		state.touch_count += touch_delta
+		state.log_event("Touch %s%d。" % ["+" if touch_delta >= 0 else "", touch_delta])
+	_change_distortion(int(effects.get("distortion", 0)), str(spec_choice.get("label", choice_id)))
+	for line_variant in _ensure_array(spec_choice.get("effect_flavor_lines", [])):
+		state.log_event(str(line_variant))
+	state.memory_choices.append({"day": state.day, "choice": choice_id})
+	_add_flag("run_day%d_%s_chosen" % [state.day, choice_id])
 	match choice_id:
 		"seal":
-			state.mp += 5
-			state.log_event("記憶を封じた。MP +5。")
+			_upgrade_random_cards(int(data_choice.get("upgrade_cards", 0)))
 		"touch":
-			state.mp += 15
-			state.touch_count += 1
-			_change_distortion(1, "記憶に触れた。")
-			_add_flag(str(data_choice.get("flag", _ensure_dict(boss).get("memory_flag_on_defeat", ""))))
+			_add_memory_choice_flag(choice_id)
 			_add_card_to_deck(str(data_choice.get("get_card", "")), 1)
-			state.log_event("記憶に触れた。MP +15。")
+			_add_random_curses(int(data_choice.get("add_curse", 0)))
 		"write":
-			state.mp += 10
-			_change_distortion(3, "記憶を書き換えた。")
-			state.log_event("記憶を書き換えた。MP +10。")
+			_add_memory_choice_flag(choice_id)
+			_grant_relic(str(data_choice.get("relic_id", "")))
 	state.pending_memory_boss = {}
 	state.phase = "night_map"
 	_advance_after_node()
+
+func memory_choice_spec(choice_id: String) -> Dictionary:
+	var spec = data.memory_choice_for_day(state.day)
+	var choices = _ensure_dict(spec.get("choices", {}))
+	return _ensure_dict(choices.get(choice_id, {})).duplicate(true)
+
+func current_memory_choice_data() -> Dictionary:
+	return data.memory_choice_for_day(state.day)
+
+func _add_memory_choice_flag(choice_id: String) -> void:
+	var flag_id = _memory_choice_flag_id(state.day, choice_id)
+	if flag_id == "":
+		return
+	if state.loop_index == 1:
+		state.flags[flag_id] = true
+		state.log_event("フラグ『%s』を得た。" % flag_id)
+	else:
+		_add_flag(flag_id)
+
+func _memory_choice_flag_id(day: int, choice_id: String) -> String:
+	match choice_id:
+		"touch":
+			return {
+				2: "mf_day2_touched_truth",
+				4: "mf_day4_contact_memory",
+				6: "mf_day6_touched_name"
+			}.get(day, "")
+		"write":
+			return {
+				2: "mf_day2_written_truth",
+				4: "mf_day4_written_record",
+				6: "mf_day6_written_room"
+			}.get(day, "")
+	return ""
 
 func status_text() -> String:
 	var used = "-" if state.day_actions_used.is_empty() else ", ".join(state.day_actions_used)
@@ -592,7 +652,12 @@ func status_text() -> String:
 			memory_flags.append(name)
 	memory_flags.sort()
 	var memory_text = "なし" if memory_flags.is_empty() else ", ".join(memory_flags)
-	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nTouch %d\nBase Energy %d\nST %d\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
+	var reading_text = "なし"
+	if state.current_book_id != "":
+		reading_text = "%s %d/3" % [_book_title(state.current_book_id), state.current_book_progress]
+	elif not state.completed_books.is_empty():
+		reading_text = "読了: %s" % ", ".join(state.completed_books)
+	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nTouch %d\nBase Energy %d\nST %d\n読書 %s\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
 		state.loop_index,
 		state.day,
 		state.hp,
@@ -601,6 +666,7 @@ func status_text() -> String:
 		state.touch_count,
 		state.energy,
 		state.st,
+		reading_text,
 		state.day_actions_left,
 		used,
 		relic_text,
@@ -674,7 +740,12 @@ func narrative_text() -> String:
 			return "不要なカードを1枚削除する。"
 		"memory_choice":
 			var boss_name = str(state.pending_memory_boss.get("name", "記憶"))
-			return "%s を倒した後の記憶処理。seal / touch / write を選ぶ。" % boss_name
+			var memory_data = current_memory_choice_data()
+			var prompt_lines = _ensure_array(memory_data.get("prompt_lines", []))
+			var prompt_text = "\n".join(prompt_lines)
+			if prompt_text == "":
+				return "%s を倒した後の記憶処理。seal / touch / write を選ぶ。" % boss_name
+			return "%s を倒した後の記憶処理。\n\n%s" % [boss_name, prompt_text]
 		"ended":
 			return "%s\n\n%s" % [state.ending_title, state.ending_text]
 		_:
@@ -697,15 +768,34 @@ func _battle_narrative_text() -> String:
 	]
 
 func _open_fixed_day_event_if_any() -> void:
-	for event_id_variant in data.fixed_events_for_day(state.day):
+	if _open_fixed_event_if_any("day", "day"):
+		return
+	state.phase = "day"
+
+func _open_fixed_night_event_if_any() -> bool:
+	return _open_fixed_event_if_any("night", "__night_intro__")
+
+func _open_fixed_event_if_any(slot: String, return_phase: String) -> bool:
+	var catalog_event = data.fixed_event_for_day_slot(state.day, slot, state.loop_index, state.seen_events)
+	if not catalog_event.is_empty():
+		_open_event(catalog_event, return_phase, false)
+		return true
+	var event_ids = data.fixed_events_for_day(state.day)
+	if slot == "day" and event_ids.size() > 1:
+		event_ids = [event_ids[0]]
+	elif slot == "night" and event_ids.size() > 1:
+		event_ids = [event_ids[1]]
+	elif slot == "night":
+		event_ids = []
+	for event_id_variant in event_ids:
 		var event_id = str(event_id_variant)
 		if state.seen_events.has(event_id):
 			continue
 		var event = data.get_event(event_id)
 		if _event_is_available(event):
-			_open_event(event, "day", false)
-			return
-	state.phase = "day"
+			_open_event(event, return_phase, false)
+			return true
+	return false
 
 func _open_random_day_event(tag: String) -> void:
 	var candidates = []
@@ -756,6 +846,96 @@ func _perform_nap() -> void:
 	else:
 		_after_day_resolution()
 
+func _perform_book() -> void:
+	if state.current_book_id == "":
+		_open_tagged_event_by_id(_day_entry_event_id("book"))
+		return
+	_read_current_book()
+
+func choose_book(book_id: String) -> void:
+	if state.phase != "event":
+		return
+	if not ["book_sleep", "book_key", "book_mirror"].has(book_id):
+		state.log_event("その本は選べない。")
+		return
+	if state.completed_books.has(book_id):
+		for candidate in ["book_sleep", "book_key", "book_mirror"]:
+			if not state.completed_books.has(candidate):
+				choose_book(candidate)
+				return
+		state.log_event("この周回で読める本はすべて読み終えた。")
+		state.current_event = {}
+		_clear_pending_phase()
+		_after_day_resolution()
+		return
+	if state.current_book_id != "" and state.current_book_id != book_id:
+		state.log_event("今は『%s』を読み進めている。" % _book_title(state.current_book_id))
+		return
+	state.current_event = {}
+	_clear_pending_phase()
+	state.current_book_id = book_id
+	_read_current_book()
+
+func _read_current_book() -> void:
+	var book_id = state.current_book_id
+	if book_id == "":
+		_after_day_resolution()
+		return
+	state.current_book_progress += 1
+	state.mp += 2
+	state.log_event("『%s』を読んだ。%d/3。MP +2。" % [_book_title(book_id), state.current_book_progress])
+	if state.current_book_progress >= 3:
+		_complete_book(book_id)
+	_after_day_resolution()
+
+func _complete_book(book_id: String) -> void:
+	if not state.completed_books.has(book_id):
+		state.completed_books.append(book_id)
+	match book_id:
+		"book_sleep":
+			state.mp += 10
+			_change_distortion(-1, "『睡眠と夢』を読み終えた。")
+			_add_card_to_deck("skl_shallow_sleep", 1)
+			_add_flag("run_book_sleep_complete")
+			state.log_event("『睡眠と夢』を読み終えた。MP +10。")
+		"book_key":
+			state.mp += 15
+			_add_card_to_deck("mem_keyhole", 1)
+			_add_flag("run_book_key_complete")
+			_add_flag("run_truth_key_read")
+			state.log_event("『鍵の話』を読み終えた。MP +15。")
+		"book_mirror":
+			state.mp += 12
+			_change_distortion(1, "『鏡の章』を読み終えた。")
+			_add_card_to_deck("mem_mirror_shard", 1)
+			_add_flag("run_book_mirror_complete")
+			_add_flag("run_mirror_read")
+			state.log_event("『鏡の章』を読み終えた。MP +12。")
+	state.current_book_id = ""
+	state.current_book_progress = 0
+
+func _event_is_book_selection(event: Dictionary) -> bool:
+	return str(event.get("id", "")) == "ev_book_select" or str(event.get("id", "")) == "ev_loop2_book_dayroom"
+
+func _book_id_from_choice(choice: Dictionary) -> String:
+	for effect_variant in _ensure_array(choice.get("effects", [])):
+		var effect = _ensure_dict(effect_variant)
+		if str(effect.get("op", "")) == "flag_add":
+			var flag_id = str(effect.get("flag_id", ""))
+			if ["book_sleep", "book_key", "book_mirror"].has(flag_id):
+				return flag_id
+	return ""
+
+func _book_title(book_id: String) -> String:
+	match book_id:
+		"book_sleep":
+			return "睡眠と夢"
+		"book_key":
+			return "鍵の話"
+		"book_mirror":
+			return "鏡の章"
+	return book_id
+
 func _after_day_resolution() -> void:
 	state.phase = "day"
 	if state.day_actions_left <= 0:
@@ -764,6 +944,11 @@ func _after_day_resolution() -> void:
 		state.log_event("昼の残り行動は %d。" % state.day_actions_left)
 
 func _start_night() -> void:
+	if _open_fixed_night_event_if_any():
+		return
+	_open_night_map()
+
+func _open_night_map() -> void:
 	state.phase = "night_map"
 	state.night_nodes = _build_night_nodes()
 	state.night_frontier = []
@@ -1550,19 +1735,19 @@ func _on_battle_victory() -> void:
 	_apply_relic_battle_end_effects()
 	match kind:
 		"common":
-			var common_mp_reward = 2 if _is_tutorial_loop() else 1
+			var common_mp_reward = 3
 			var relic_mp_bonus = _relic_bonus_total("common_win_mp_add")
 			state.mp += common_mp_reward + relic_mp_bonus
 			if relic_mp_bonus > 0:
 				state.log_event("レリック効果で MP +%d。" % relic_mp_bonus)
 			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
 		"elite":
-			state.mp += 3 if _is_tutorial_loop() else 2
+			state.mp += 8
 			var relic_choice_count = 3 + state.elite_reward_boost
 			state.elite_reward_boost = 0
 			_open_relic_reward(RETURN_AFTER_ELITE_RELIC_CARD, true, relic_choice_count, "elite", ["common", "uncommon", "rare"])
 		"boss":
-			state.mp += 6 if _is_tutorial_loop() else 5
+			state.mp += 10
 			state.pending_memory_boss = enemy.duplicate(true)
 			var boss_return_phase = "__boss_memory__"
 			if _boss_relic_source_for_day(state.day) != "":
@@ -1765,21 +1950,37 @@ func _handle_defeat(source: String) -> void:
 	if state.phase == "battle":
 		battle_snapshot = _battle().duplicate(true)
 		_apply_after_combat_effects(battle_snapshot)
+	if str(battle_snapshot.get("kind", "")) == "final":
+		state.battle = {}
+		_finish_run(false)
+		return
 	state.battle = {}
 	state.hp = state.max_hp
 	var mp_loss = _defeat_mp_loss_for_day(state.day)
 	state.mp -= mp_loss
+	state.retire_count += 1
 	state.night_frontier = []
 	_clear_pending_enemy_warps()
 	_clear_pending_forced_events()
 	state.pending_memory_boss = {}
-	state.log_event("%s に敗北。夢から覚めて MP -%d。" % [source, mp_loss])
+	state.log_event("%s に敗北。夢から覚めて MP -%d。Retire +1。" % [source, mp_loss])
+	if state.loop_index == 1:
+		if state.day >= RunStateClass.MAX_DAY:
+			_finish_instant_ending(str(data.ending_rules.get("loop1_fixed", "ed_hospital")), "白い天井が近づいた。")
+			return
+		state.mp = maxi(0, state.mp)
+		state.day += 1
+		_start_new_day()
+		return
+	if state.retire_count >= 3:
+		_finish_instant_ending("ed_bad1", "沈む前に、夜がそこで途切れた。")
+		return
 	if state.mp < 0:
 		_finish_instant_ending("ed_midrun_break", "記憶が尽き、夜をこれ以上つなぎ止められなかった。")
 		return
 	state.mp = maxi(0, state.mp)
 	if state.day >= RunStateClass.MAX_DAY:
-		_finish_run(false)
+		_finish_instant_ending("ed_bad2", "Day7の底へ届く前に、夜が閉じた。")
 		return
 	state.day += 1
 	_start_new_day()
@@ -1810,12 +2011,18 @@ func _resolve_final_ending_id(cleared: bool) -> String:
 	if state.loop_index == 1:
 		return str(data.ending_rules.get("loop1_fixed", "ed_hospital"))
 	var routes = _ensure_dict(data.ending_rules.get("routes", {}))
-	var route = _ensure_dict(routes.get(state.final_route_id, {}))
+	var route_key = state.final_route_locked if state.final_route_locked != "" else state.final_route_id
+	var route = _ensure_dict(routes.get(route_key, {}))
 	if route.is_empty():
 		return str(data.ending_rules.get("fallback_ending", "ed_normal_clear"))
 	return str(route.get("win_ending" if cleared else "loss_ending", data.ending_rules.get("fallback_ending", "ed_normal_clear")))
 
 func _resolve_final_route_plan() -> Dictionary:
+	if state.loop_index == 1:
+		return {
+			"ending_id": str(data.ending_rules.get("loop1_fixed", "ed_hospital")),
+			"label": "白い天井"
+		}
 	var rules = data.ending_rules
 	var distortion_rules = _ensure_dict(rules.get("distortion", {}))
 	var routes = _ensure_dict(rules.get("routes", {}))
@@ -1825,39 +2032,40 @@ func _resolve_final_route_plan() -> Dictionary:
 	var reality_max = int(distortion_rules.get("reality_max", 5))
 	var gray_max = int(distortion_rules.get("gray_max", 9))
 	var fiction_min = int(distortion_rules.get("fiction_min", 10))
-	if distortion >= fiction_min:
-		var delusion = _ensure_dict(routes.get("delusion", {}))
-		if mp >= int(delusion.get("mp_min", 80)):
-			return {
-				"route_id": "delusion",
-				"label": str(delusion.get("label", "理想の世界")),
-				"boss_id": str(delusion.get("boss_id", ""))
-			}
-		var collapse = _ensure_dict(instant_endings.get("collapse", {}))
+	if state.retire_count >= 3:
+		var bad1 = _ensure_dict(instant_endings.get("bad1", {}))
 		return {
-			"ending_id": str(collapse.get("ending", "ed_collapse_bad")),
-			"label": str(collapse.get("label", "崩壊BAD"))
+			"ending_id": str(bad1.get("ending", "ed_bad1")),
+			"label": str(bad1.get("label", "沈む前に"))
 		}
 	if distortion <= reality_max:
 		var true_route = _ensure_dict(routes.get("true", {}))
-		if mp >= int(true_route.get("mp_min", 100)) and state.touch_count >= int(true_route.get("touch_min", 2)):
+		if state.retire_count == 0 and mp >= int(true_route.get("mp_min", 90)) and state.touch_count >= int(true_route.get("touch_min", 2)) and bool(state.flags.get("run_book_key_complete", false)):
 			return {
 				"route_id": "true",
 				"label": str(true_route.get("label", "記憶の本体")),
 				"boss_id": str(true_route.get("boss_id", ""))
 			}
-	if distortion <= gray_max:
+	if state.retire_count >= 0 and state.retire_count <= 2 and distortion >= fiction_min:
+		var delusion = _ensure_dict(routes.get("delusion", {}))
+		if mp >= int(delusion.get("mp_min", 55)):
+			return {
+				"route_id": "delusion",
+				"label": str(delusion.get("label", "理想の世界")),
+				"boss_id": str(delusion.get("boss_id", ""))
+			}
+	if state.retire_count >= 0 and state.retire_count <= 2 and distortion <= gray_max:
 		var normal = _ensure_dict(routes.get("normal", {}))
-		if mp >= int(normal.get("mp_min", 60)):
+		if mp >= int(normal.get("mp_min", 45)):
 			return {
 				"route_id": "normal",
 				"label": str(normal.get("label", "曖昧な自分")),
 				"boss_id": str(normal.get("boss_id", ""))
 			}
-	var apathy = _ensure_dict(instant_endings.get("apathy", {}))
+	var bad2 = _ensure_dict(instant_endings.get("bad2", {}))
 	return {
-		"ending_id": str(apathy.get("ending", "ed_apathy_bad")),
-		"label": str(apathy.get("label", "無気力BAD"))
+		"ending_id": str(bad2.get("ending", "ed_bad2")),
+		"label": str(bad2.get("label", "届かなかった結末"))
 	}
 
 func _enter_finale() -> void:
@@ -1869,6 +2077,7 @@ func _enter_finale() -> void:
 	var route_id = str(plan.get("route_id", ""))
 	var label = str(plan.get("label", "終幕"))
 	state.final_route_id = route_id
+	state.final_route_locked = route_id
 	if route_id == "":
 		_finish_instant_ending(str(plan.get("ending_id", data.ending_rules.get("fallback_ending", "ed_normal_clear"))), "Day7の底で、形になる前に夜が崩れた。")
 		return
@@ -2179,7 +2388,7 @@ func _relic_bonus_float_total(key: String) -> float:
 func _is_day_context() -> bool:
 	if state.phase == "day" or state.phase == "shop":
 		return true
-	return state.phase == "event" and state.pending_return_phase == "day"
+	return state.phase == "event" and (state.pending_return_phase == "day" or state.pending_return_phase == "__fixed_day__")
 
 func _is_tutorial_loop() -> bool:
 	return state != null and state.loop_index == 1

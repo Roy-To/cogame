@@ -3,6 +3,8 @@ class_name DataStore
 
 var run_config = {}
 var day_schedule = {}
+var memory_choices = {}
+var fixed_day_night_events = {}
 var ending_rules = {}
 var ending_texts = {}
 var backflow_events = {}
@@ -36,6 +38,8 @@ func _init() -> void:
 func load_all() -> void:
 	run_config = _load_json("res://data/run_config.json")
 	day_schedule = _load_json("res://data/day_schedule.json")
+	memory_choices = _load_json("res://data/memory_choices.json")
+	fixed_day_night_events = _load_json("res://data/fixed_day_night_events.json")
 	ending_rules = _load_json("res://data/ending_rules.json")
 	ending_texts = _load_json("res://data/ending_texts.json")
 	backflow_events = _load_json("res://data/backflow_events.json")
@@ -92,12 +96,86 @@ func fixed_events_for_day(day: int) -> Array:
 	var day_data = _ensure_dict(days.get(str(day), {}))
 	return _ensure_array(day_data.get("fixed_events", []))
 
+func fixed_event_for_day_slot(day: int, slot: String, loop_index: int, seen_events: Dictionary) -> Dictionary:
+	var catalog_events = _ensure_array(fixed_day_night_events.get("events", []))
+	var trigger = "day_intro" if slot == "day" else "night_intro"
+	var candidates = []
+	for event_variant in catalog_events:
+		var event = _ensure_dict(event_variant)
+		var event_id = str(event.get("id", ""))
+		if event_id == "" or seen_events.has(event_id):
+			continue
+		if int(event.get("day", 0)) != day:
+			continue
+		if str(event.get("slot", "")) != slot or str(event.get("trigger", "")) != trigger:
+			continue
+		if loop_index == 1 and not bool(event.get("allow_in_first_loop", true)):
+			continue
+		candidates.append(event.duplicate(true))
+	if candidates.is_empty():
+		return {}
+	candidates.sort_custom(func(a, b): return _fixed_event_sort_before(_ensure_dict(a), _ensure_dict(b)))
+	return _resolved_fixed_event(_ensure_dict(candidates[0]), loop_index)
+
+func _fixed_event_sort_before(a: Dictionary, b: Dictionary) -> bool:
+	var priority_a = int(a.get("priority", 0))
+	var priority_b = int(b.get("priority", 0))
+	if priority_a != priority_b:
+		return priority_a > priority_b
+	return str(a.get("id", "")) < str(b.get("id", ""))
+
+func _resolved_fixed_event(event: Dictionary, loop_index: int) -> Dictionary:
+	var variants = _ensure_dict(event.get("variants", {}))
+	var variant = _ensure_dict(variants.get("first_loop" if loop_index == 1 else "loop_2_plus", {}))
+	if variant.is_empty():
+		variant = _ensure_dict(variants.get("loop_2_plus" if loop_index == 1 else "first_loop", {}))
+	var text_lines = []
+	for block_variant in _ensure_array(variant.get("text_blocks", [])):
+		var block = _ensure_dict(block_variant)
+		var speaker = str(block.get("speaker", ""))
+		for line_variant in _ensure_array(block.get("lines", [])):
+			var line = str(line_variant)
+			if speaker != "":
+				line = "%s「%s」" % [speaker, line]
+			text_lines.append(line)
+	return {
+		"id": str(event.get("id", "")),
+		"title": str(variant.get("title", event.get("id", "固定イベント"))),
+		"text": "\n".join(text_lines),
+		"once_per_run": bool(event.get("once_per_run", true)),
+		"choices": [
+			{
+				"id": "continue",
+				"label": "進む",
+				"effects": _ensure_array(event.get("effects", [])).duplicate(true)
+			}
+		]
+	}
+
 func night_template_for_day(day: int) -> Array:
 	var days = _ensure_dict(day_schedule.get("days", {}))
 	var day_data = _ensure_dict(days.get(str(day), {}))
 	var template_id = str(day_data.get("night_template", ""))
 	var templates = _ensure_dict(day_schedule.get("night_templates", {}))
 	return _ensure_array(templates.get(template_id, []))
+
+func memory_choice_for_day(day: int) -> Dictionary:
+	var defaults = _ensure_dict(memory_choices.get("defaults", {}))
+	var default_choices = _ensure_dict(defaults.get("choices", {}))
+	var days = _ensure_dict(memory_choices.get("days", {}))
+	var day_data = _ensure_dict(days.get(str(day), {}))
+	var result = day_data.duplicate(true)
+	var merged_choices = {}
+	var day_choices = _ensure_dict(day_data.get("choices", {}))
+	for choice_id_variant in default_choices.keys():
+		var choice_id = str(choice_id_variant)
+		var choice = _ensure_dict(default_choices.get(choice_id, {})).duplicate(true)
+		var override = _ensure_dict(day_choices.get(choice_id, {}))
+		for key_variant in override.keys():
+			choice[str(key_variant)] = override.get(key_variant)
+		merged_choices[choice_id] = choice
+	result["choices"] = merged_choices
+	return result
 
 func events_for_tag(tag: String) -> Array:
 	var result = []

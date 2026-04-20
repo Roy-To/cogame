@@ -15,6 +15,14 @@
     "title": "NORMAL END",
     "text_file": "res://docs/ED_NORMAL_CLEAR.txt"
   },
+  "ed_bad1": {
+    "title": "沈む前に",
+    "text_file": "res://docs/ED_APATHY_BAD.txt"
+  },
+  "ed_bad2": {
+    "title": "届かなかった結末",
+    "text_file": "res://docs/ED_BAD.txt"
+  },
   "ed_stagnation": {
     "title": "停滞ED",
     "text_file": "res://docs/ED_STAGNATION.txt"

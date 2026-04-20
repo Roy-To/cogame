@@ -21,3 +21,37 @@ stat_cmp, flag_has, flag_not, chance, any, all.
 ## Specials used by bosses
 pursuit_on_many_cards, task_deadline, corridor_loop, card_locking,
 reflect_charge, final_blank_each_turn, final_door_check.
+
+## Memory choices
+`data/memory_choices.json` defines the shared boss memory choice data.
+
+- `defaults.choices`: base `seal / touch / write` labels, subtext, effects, and flavor lines.
+- `days.<day>.prompt_lines`: Day-specific prompt text shown before choosing.
+- `days.<day>.choices.<choice_id>`: Day-specific overrides such as `subtext` and `response_lines`.
+
+Supported effect keys are `st`, `mp`, `touch`, and `distortion`.
+
+## Reading
+The `book` day action is handled by runtime state rather than a normal one-shot flag event.
+
+- `current_book_id`: active book, one of `book_sleep`, `book_key`, `book_mirror`.
+- `current_book_progress`: progress from 0 to 3.
+- `completed_books`: books completed this run.
+- Each read grants `MP +2`; the third read applies the book completion reward.
+- `book_key` completion sets `run_book_key_complete`, which is required for TRUE route checks.
+
+## Fixed Day/Night Events
+`data/fixed_day_night_events.json` is the fixed event catalog.
+
+- Top level: `{ "version": 1, "events": [] }`.
+- Each event is filtered by `day`, `slot` (`day` or `night`), and `trigger` (`day_intro` or `night_intro`).
+- Runtime selects one event by highest `priority`, then resolves `variants.first_loop` or `variants.loop_2_plus`.
+- Fixed events are marked seen by event id and normally carry no numeric effects.
+
+## Ending Routes
+Day7 route checks use retained MP and run state:
+
+- TRUE: `retire_count == 0`, `touch_count >= 2`, `distortion <= 5`, `mp >= 90`, and `run_book_key_complete`.
+- Fiction: `retire_count <= 2`, `distortion >= 10`, and `mp >= 55`.
+- NORMAL: `retire_count <= 2`, `distortion <= 9`, and `mp >= 45`.
+- `retire_count >= 3` resolves to `ed_bad1`; otherwise unmet Day7 conditions resolve to `ed_bad2`.

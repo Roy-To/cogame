@@ -19,15 +19,15 @@
     "atk_quick_cut"
   ],
   "shop": {
-    "remove_cost_mp": 2,
-    "upgrade_cost_mp": 2,
-    "buy_common_cost_mp": 2,
-    "buy_uncommon_cost_mp": 3,
-    "buy_rare_cost_mp": 5,
-    "buy_memory_cost_mp": 7,
-    "buy_relic_common_cost_mp": 4,
-    "buy_relic_uncommon_cost_mp": 6,
-    "buy_relic_rare_cost_mp": 8
+    "remove_cost_mp": 15,
+    "upgrade_cost_mp": 10,
+    "buy_common_cost_mp": 12,
+    "buy_uncommon_cost_mp": 12,
+    "buy_rare_cost_mp": 18,
+    "buy_memory_cost_mp": 18,
+    "buy_relic_common_cost_mp": 20,
+    "buy_relic_uncommon_cost_mp": 30,
+    "buy_relic_rare_cost_mp": 40
   },
   "nap": {
     "base_mp_gain": 2,

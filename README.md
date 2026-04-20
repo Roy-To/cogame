@@ -17,6 +17,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/core/run_state.gd`: 周回状態
 - `scripts/core/run_director.gd`: ゲーム進行ロジック
 - `scripts/dev/simulate_run.gd`: 1 周自動検証
+- `scripts/dev/spec_regression.gd`: 仕様境界値の回帰検証
 - `data/*.json`: ZIP から取り込んだゲームデータ
 - `docs/ED_*.txt`: エンディング本文
 - `docs/GAME_SPEC.md`: 人間向け仕様メモ
@@ -37,11 +38,21 @@ Godot 4 用のプロトタイプです。
 - `backflow_events.json` ベースの ST 発火型逆流と Day 別の逆流テーブル
 - 逆流の強制イベント / 敵歪みキューの保存と復帰
 - `seal / touch / write` のボスメモリ選択
-  - `seal`: MP +5
-  - `touch`: MP +15、Touch +1、Distortion +1
-  - `write`: MP +10、Distortion +3
+  - `data/memory_choices.json` で Day2 / Day4 / Day6 の文言と効果を管理
+  - `seal`: ST -20、MP +5
+  - `touch`: ST +45、MP +15、Touch +1、Distortion +1
+  - `write`: ST +15、MP +10、Distortion +3
+- 3回読了型の読書進行
+  - 毎回 MP +2
+  - `book_key` 読了で `run_book_key_complete` を立て、TRUE 条件に使用
+- `data/fixed_day_night_events.json` による昼開始 / 夜開始の固定イベント
+  - 1日につき昼1件、夜1件を再生
+  - Loop1 / Loop2+ の本文差分に対応
+- 高価格版ショップ経済
+  - カード 12 / 18 MP、削除 15 MP、強化 10 MP、レリック 20 / 30 / 40 MP
 - 内部パラメータ `Distortion` によるラスボス分岐
-- Day7 の `TRUE / NORMAL / 虚構 / 即時BAD` 分岐
+- Day7 の `TRUE / NORMAL / 虚構 / BAD1 / BAD2` 分岐
+- FINAL 敗北時はリタイア処理せず、ルート専用EDへ直行
 - 勝敗ごとに変わる 8 種エンディング
 - `ending_rules.json` / `ending_texts.json` ベースのエンディング表示
 - `user://saves/slot_1.json` などへの自動保存
