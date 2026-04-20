@@ -1237,7 +1237,7 @@ func _scene_detail() -> String:
 				return "1周目の夜は短めの分岐ルート。2周目以降は同系統の構成で少し長くなる。"
 			return "開いているノードから次の進路を選ぶ。金枠が現在の候補で、ルート図から直接押せる。"
 		"rest":
-			return "小休止。回復、削除、カード補充、睡眠のいずれかを行う。"
+			return "小休止。回復、削除、カード補充のいずれかを行う。"
 		"battle":
 			return director.status_text()
 		"shop":
@@ -1276,7 +1276,7 @@ func _build_actions() -> Array:
 			var event_actions = []
 			for i in range(state.current_event.get("choices", []).size()):
 				var choice = state.current_event.get("choices", [])[i]
-				event_actions.append(_action(str(choice.get("label", "選択")), "event_choice", str(i), false, "event"))
+				event_actions.append(_action(_event_choice_label(choice), "event_choice", str(i), false, "event"))
 			return event_actions
 		"day":
 			var walk_copy = _day_action_copy("walk")
@@ -1325,22 +1325,10 @@ func _build_actions() -> Array:
 				actions.append(_action(prefix + str(node.get("label", node.get("token", "node"))), "night_node", str(route_index), false, _tone_for_node(str(node.get("kind", "event")))))
 			return actions
 		"rest":
-			var sleep_locked = state.day < 4 or bool(state.flags.get("sleepRelicTakenThisRun", false))
-			var sleep_label = "睡眠\n深く眠ってレリックを得る"
-			if state.day < 4:
-				sleep_label += "\nDay4 以降"
-			elif bool(state.flags.get("sleepRelicTakenThisRun", false)):
-				sleep_label += "\n今周回では済"
 			return [
 				_action("回復\n最大 HP の 30% 回復", "rest", "heal", false, "rest"),
 				_action("カード削除\n不要札を 1 枚消す", "rest", "delete", false, "danger"),
-				_action("カード3択\nコモン寄り報酬を見る", "rest", "card", false, "shop"),
-				_action(sleep_label, "rest", "sleep", sleep_locked, "memory")
-			]
-		"elite_offer":
-			return [
-				_action("挑む\n高リスクの報酬を取る", "elite", "fight", false, "attack"),
-				_action("やり過ごす\n被弾を避けて進む", "elite", "skip", false, "rest")
+				_action("カード3択\nコモン寄り報酬を見る", "rest", "card", false, "shop")
 			]
 		"final_choice":
 			return [
@@ -1398,6 +1386,91 @@ func _build_actions() -> Array:
 
 func _action(label: String, cmd: String, arg: String, disabled: bool = false, tone: String = "neutral") -> Dictionary:
 	return {"label": label, "cmd": cmd, "arg": arg, "disabled": disabled, "tone": tone}
+
+func _event_choice_label(choice: Dictionary) -> String:
+	var label = str(choice.get("label", "選択"))
+	var summary = _effects_summary(choice.get("effects", []))
+	if summary == "":
+		return label
+	return "%s\n%s" % [label, summary]
+
+func _effects_summary(effects_value) -> String:
+	if typeof(effects_value) != TYPE_ARRAY:
+		return ""
+	var parts = []
+	for effect_variant in effects_value:
+		var text = _effect_summary(effect_variant)
+		if text != "":
+			parts.append(text)
+	if parts.is_empty():
+		return "効果なし"
+	return " / ".join(parts)
+
+func _effect_summary(effect_value) -> String:
+	if typeof(effect_value) != TYPE_DICTIONARY:
+		return ""
+	var effect = effect_value
+	var amount = int(effect.get("amount", 0))
+	match str(effect.get("op", "")):
+		"hp_damage":
+			return "HP -%d" % amount
+		"hp_heal":
+			return "HP +%d" % amount
+		"mp_add":
+			return "MP %s%d" % ["+" if amount >= 0 else "", amount]
+		"st_add", "pressure_add":
+			return "ST +%d" % amount
+		"st_sub":
+			return "ST -%d" % amount
+		"distortion_add":
+			return "歪み +%d" % amount
+		"distortion_sub":
+			return "歪み -%d" % amount
+		"card_add":
+			var card = director.data.get_card(str(effect.get("card_id", ""))) if director != null else {}
+			return "カード +%s" % str(card.get("name", effect.get("card_id", "")))
+		"card_upgrade":
+			return "カード強化 +%d" % int(effect.get("count", 1))
+		"queue_backflow_roll":
+			return "逆流判定"
+		"buff_add":
+			return _buff_effect_summary(effect)
+		"flag_add":
+			return _flag_effect_summary(str(effect.get("flag_id", "")))
+	return ""
+
+func _buff_effect_summary(effect: Dictionary) -> String:
+	var meta = effect.get("meta", {})
+	if typeof(meta) != TYPE_DICTIONARY:
+		meta = {}
+	var amount = int(meta.get("amount", 1))
+	match str(effect.get("buff_id", "")):
+		"next_night_block_start":
+			return "次戦 Block +%d" % amount
+		"next_night_heal_start":
+			return "夜開始 HP +%d" % amount
+		"night_reward_extra_choice":
+			return "次カード報酬候補 +%d" % amount
+		"night_elite_reward_boost":
+			return "次エリート報酬候補 +%d" % amount
+		"next_battles_enemy_warp":
+			return "次戦が歪む"
+	return ""
+
+func _flag_effect_summary(flag_id: String) -> String:
+	if ["book_sleep", "book_key", "book_mirror"].has(flag_id):
+		return "読む: %s" % _book_title_for_ui(flag_id)
+	return ""
+
+func _book_title_for_ui(book_id: String) -> String:
+	match book_id:
+		"book_sleep":
+			return "睡眠と夢"
+		"book_key":
+			return "鍵の話"
+		"book_mirror":
+			return "鏡の章"
+	return book_id
 
 func _memory_choice_detail_text() -> String:
 	var boss = state.pending_memory_boss if state != null else {}
@@ -1481,7 +1554,7 @@ func _action_hint() -> String:
 				return "1周目も分岐あり。2周目以降は同じ系統のマスで 1 列ぶん長くなる。"
 			return "金枠のノードが現在の分岐候補。左のルート図を直接押すか、下の候補ボタンから進める。"
 		"rest":
-			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強、睡眠は Day4 以降に 1 回。"
+			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強。"
 		"battle":
 			if _debug_tools_available() and debug_mode_enabled:
 				return "手札を切るかターン終了。DEBUG ON 中は『一撃で倒す』が使える。逃走は Turn4 以降、ボス戦不可。"
@@ -1514,8 +1587,6 @@ func _on_action_pressed(index: int) -> void:
 			director.enter_night_node(int(item.get("arg", "0")))
 		"rest":
 			director.resolve_rest(str(item.get("arg", "")))
-		"elite":
-			director.resolve_elite_offer(str(item.get("arg", "")) == "fight")
 		"final":
 			director.resolve_final_choice(str(item.get("arg", "")) == "see")
 		"battle_card":
@@ -1570,8 +1641,6 @@ func _phase_title(phase: String) -> String:
 			return "Night Route"
 		"rest":
 			return "Rest Site"
-		"elite_offer":
-			return "Elite Offer"
 		"final_choice":
 			return "Final Gate"
 		"battle":
@@ -1731,7 +1800,7 @@ func _label_for_token(token: String) -> String:
 		"R", "REST":
 			return "小休止"
 		"E?":
-			return "エリート"
+			return "危険候補"
 		"BOSS":
 			return "ボス"
 		"FINAL":

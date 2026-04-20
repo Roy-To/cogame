@@ -791,11 +791,11 @@
     "victory_memory_choice": null
   },
   {
-    "id": "boss7_delusion_world",
+    "id": "boss7_fiction_world",
     "name": "理想の世界",
     "max_hp": 270,
     "tier": "final",
-    "final_route": "delusion",
+    "final_route": "fiction",
     "phases": [
       {
         "id": "p1_bloom",
@@ -807,7 +807,7 @@
         ],
         "specials": [
           {
-            "id": "delusion_cleanse",
+            "id": "fiction_cleanse",
             "block_each_turn": 6
           }
         ]
@@ -822,7 +822,7 @@
         ],
         "specials": [
           {
-            "id": "delusion_cleanse",
+            "id": "fiction_cleanse",
             "block_each_turn": 10
           },
           {

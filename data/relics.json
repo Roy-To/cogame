@@ -551,27 +551,6 @@
     ]
   },
   {
-    "id": "BYOSHIKI",
-    "name": "病識",
-    "pool": "special",
-    "rarity": "special",
-    "desc": "真相に近づいた印。True条件用。効果なし。"
-  },
-  {
-    "id": "SLEEP",
-    "name": "睡眠",
-    "pool": "special",
-    "rarity": "special",
-    "desc": "深く眠れた証。True条件用。効果なし。"
-  },
-  {
-    "id": "PEACE",
-    "name": "平穏",
-    "pool": "special",
-    "rarity": "special",
-    "desc": "読了の先にある静けさ。True条件用。効果なし。"
-  },
-  {
     "id": "rel_soft_shoes",
     "name": "柔らかな上履き",
     "pool": "legacy_boss",

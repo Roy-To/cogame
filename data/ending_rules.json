@@ -24,13 +24,13 @@
       "win_ending": "ed_normal_clear",
       "loss_ending": "ed_normal_clear"
     },
-    "delusion": {
+    "fiction": {
       "label": "理想の世界",
       "mp_min": 55,
       "distortion_min": 10,
-      "boss_id": "boss7_delusion_world",
-      "win_ending": "ed_delusion_clear",
-      "loss_ending": "ed_delusion_fail"
+      "boss_id": "boss7_fiction_world",
+      "win_ending": "ed_fiction_clear",
+      "loss_ending": "ed_fiction_fail"
     }
   },
   "instant_endings": {

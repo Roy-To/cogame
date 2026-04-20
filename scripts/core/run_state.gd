@@ -8,7 +8,6 @@ var phase = "day"
 var hp = 70
 var max_hp = 70
 var mp = 18
-var ap = 0
 var distortion = 0
 var energy = 3
 var st = 0
@@ -18,6 +17,7 @@ var escape_score = 0
 var touch_count = 0
 var current_book_id = ""
 var current_book_progress = 0
+var book_progress = {}
 var completed_books = []
 var memory_choices = []
 
@@ -74,7 +74,6 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	max_hp = int(player.get("max_hp", 70))
 	hp = int(player.get("start_hp", max_hp))
 	mp = int(player.get("start_mp", 18))
-	ap = 0
 	distortion = 0
 	energy = 3
 	st = 0
@@ -84,6 +83,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	touch_count = 0
 	current_book_id = ""
 	current_book_progress = 0
+	book_progress = {}
 	completed_books = []
 	memory_choices = []
 	deck = []
@@ -145,7 +145,6 @@ func to_dict() -> Dictionary:
 		"hp": hp,
 		"max_hp": max_hp,
 		"mp": mp,
-		"ap": ap,
 		"distortion": distortion,
 		"energy": energy,
 		"st": st,
@@ -155,6 +154,7 @@ func to_dict() -> Dictionary:
 		"touch_count": touch_count,
 		"current_book_id": current_book_id,
 		"current_book_progress": current_book_progress,
+		"book_progress": _clone(book_progress),
 		"completed_books": _clone(completed_books),
 		"memory_choices": _clone(memory_choices),
 		"deck": _clone(deck),
@@ -201,7 +201,6 @@ func from_dict(payload: Dictionary) -> void:
 	hp = int(payload.get("hp", 70))
 	max_hp = int(payload.get("max_hp", 70))
 	mp = int(payload.get("mp", 18))
-	ap = int(payload.get("ap", 0))
 	distortion = int(payload.get("distortion", 0))
 	energy = int(payload.get("energy", 3))
 	st = int(payload.get("st", 0))
@@ -211,6 +210,9 @@ func from_dict(payload: Dictionary) -> void:
 	touch_count = int(payload.get("touch_count", 0))
 	current_book_id = str(payload.get("current_book_id", ""))
 	current_book_progress = int(payload.get("current_book_progress", 0))
+	book_progress = _clone(_ensure_dict(payload.get("book_progress", {})))
+	if book_progress.is_empty() and current_book_id != "":
+		book_progress[current_book_id] = current_book_progress
 	completed_books = _clone(_ensure_array(payload.get("completed_books", [])))
 	memory_choices = _clone(_ensure_array(payload.get("memory_choices", [])))
 	deck = _clone(_ensure_array(payload.get("deck", [])))

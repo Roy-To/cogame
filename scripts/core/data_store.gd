@@ -249,20 +249,6 @@ func random_relic_choices(rng: RandomNumberGenerator, count: int, rarity_ids: Ar
 		var index = rng.randi_range(0, working.size() - 1)
 		choices.append(working[index].duplicate(true))
 		working.remove_at(index)
-	if source == "elite":
-		var byoshiki = get_relic("BYOSHIKI")
-		if not byoshiki.is_empty() and not excluded.has("BYOSHIKI"):
-			var has_byoshiki = false
-			for choice_variant in choices:
-				var choice = _ensure_dict(choice_variant)
-				if str(choice.get("id", "")) == "BYOSHIKI":
-					has_byoshiki = true
-					break
-			if not has_byoshiki:
-				if choices.size() >= count and not choices.is_empty():
-					choices[choices.size() - 1] = byoshiki
-				else:
-					choices.append(byoshiki)
 	return choices
 
 func _relic_matches_source(relic: Dictionary, source: String) -> bool:

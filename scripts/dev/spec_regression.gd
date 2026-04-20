@@ -2,6 +2,7 @@ extends SceneTree
 
 const RunState = preload("res://scripts/core/run_state.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
+const SaveManager = preload("res://scripts/core/save_manager.gd")
 
 var failures = []
 
@@ -10,6 +11,7 @@ func _init() -> void:
 	_test_reading_progress()
 	_test_memory_choice_effects()
 	_test_final_route_thresholds()
+	_test_save_migration_shape()
 	if not failures.is_empty():
 		for failure in failures:
 			push_error(str(failure))
@@ -42,6 +44,10 @@ func _test_reading_progress() -> void:
 	state.reset(director.data.run_config, director.data.starting_deck(), 2, {})
 	state.phase = "event"
 	state.current_event = {"id": "ev_book_select"}
+	director.choose_book("book_sleep")
+	_expect(int(state.book_progress.get("book_sleep", 0)) == 1, "reading can start with book_sleep")
+	state.phase = "event"
+	state.current_event = {"id": "ev_book_select"}
 	director.choose_book("book_key")
 	state.phase = "event"
 	state.current_event = {"id": "ev_book_select"}
@@ -51,7 +57,7 @@ func _test_reading_progress() -> void:
 	director.choose_book("book_key")
 	_expect(state.completed_books.has("book_key"), "book_key completes after three reads")
 	_expect(bool(state.flags.get("run_book_key_complete", false)), "book_key completion flag is set")
-	_expect(state.mp == 39, "book_key gives three reads MP +6 and completion MP +15")
+	_expect(state.mp == 41, "book progress is per book and book_key gives three reads MP +6 plus completion MP +15")
 
 func _test_memory_choice_effects() -> void:
 	var state = RunState.new()
@@ -103,7 +109,30 @@ func _test_final_route_thresholds() -> void:
 	_expect(str(director._resolve_final_route_plan().get("route_id", "")) == "normal", "NORMAL route accepts MP 45, Distortion 9")
 	state.distortion = 10
 	state.mp = 55
-	_expect(str(director._resolve_final_route_plan().get("route_id", "")) == "delusion", "delusion route accepts MP 55, Distortion 10")
+	_expect(str(director._resolve_final_route_plan().get("route_id", "")) == "fiction", "fiction route accepts MP 55, Distortion 10")
+
+func _test_save_migration_shape() -> void:
+	var manager = SaveManager.new()
+	var migrated = manager.normalize_payload({
+		"version": 5,
+		"loop_index": 2,
+		"persistent_memory_flags": {"mf_test": true},
+		"state": {
+			"day": 3,
+			"phase": "night_map",
+			"loop_index": 2,
+			"hp": 44,
+			"max_hp": 70,
+			"mp": 21,
+			"ap": 99,
+			"st": 12
+		}
+	}, 1)
+	_expect(migrated.has("profile") and migrated.has("run") and migrated.has("meta"), "legacy save migrates to profile/run/meta")
+	_expect(not migrated.get("run", {}).has("ap"), "legacy AP is ignored during migration")
+	_expect(int(migrated.get("profile", {}).get("loop_index", 0)) == 2, "legacy loop index migrates to profile")
+	_expect(bool(migrated.get("profile", {}).get("persistent_memory_flags", {}).get("mf_test", false)), "legacy persistent flags migrate to profile")
+	_expect(str(migrated.get("meta", {}).get("phase", "")) == "night_map", "legacy state summary migrates to meta")
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition:

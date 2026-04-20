@@ -52,13 +52,35 @@ func begin_new_run() -> void:
 func save_run() -> void:
 	if state == null:
 		return
+	var run_payload = state.to_dict()
 	var payload = {
-		"version": 5,
-		"loop_index": loop_index,
-		"persistent_memory_flags": persistent_memory_flags.duplicate(true),
-		"state": state.to_dict()
+		"version": SaveManagerClass.SAVE_VERSION,
+		"slot_id": save_manager.get_current_slot(),
+		"profile": {
+			"loop_index": loop_index,
+			"persistent_memory_flags": persistent_memory_flags.duplicate(true)
+		},
+		"run": run_payload,
+		"meta": _build_save_meta(run_payload)
 	}
 	save_manager.save_game(payload)
+
+func _build_save_meta(run_payload: Dictionary) -> Dictionary:
+	return {
+		"day": int(run_payload.get("day", 1)),
+		"phase": str(run_payload.get("phase", "day")),
+		"loop_index": int(run_payload.get("loop_index", loop_index)),
+		"hp": int(run_payload.get("hp", 0)),
+		"max_hp": int(run_payload.get("max_hp", 0)),
+		"mp": int(run_payload.get("mp", 0)),
+		"st": int(run_payload.get("st", 0)),
+		"touch_count": int(run_payload.get("touch_count", 0)),
+		"distortion": int(run_payload.get("distortion", 0)),
+		"final_route_id": str(run_payload.get("final_route_id", "")),
+		"ending_id": str(run_payload.get("ending_id", "")),
+		"ending_title": str(run_payload.get("ending_title", "")),
+		"last_message": str(run_payload.get("last_message", ""))
+	}
 
 func perform_day_action(action: String) -> void:
 	if state.phase != "day":
@@ -342,17 +364,6 @@ func enter_night_node(index: int) -> void:
 		"final":
 			_enter_finale()
 
-func resolve_elite_offer(fight: bool) -> void:
-	if state.phase != "elite_offer":
-		return
-	if fight:
-		_start_battle("elite", _pick_enemy_for_kind("elite"))
-	else:
-		_add_escape_score(2, "危険を避けて引き返した。")
-		state.log_event("危険な気配をやり過ごした。")
-		state.phase = "night_map"
-		_advance_after_node()
-
 func resolve_rest(option: String) -> void:
 	if state.phase != "rest":
 		return
@@ -367,16 +378,6 @@ func resolve_rest(option: String) -> void:
 			_open_card_delete("night_map", true)
 		"card":
 			_open_card_reward("night_map", true, _reward_choice_count(3), "commonPlus")
-		"sleep":
-			if state.day < 4:
-				state.log_event("睡眠は Day4 以降に解禁される。")
-				return
-			if bool(state.flags.get("sleepRelicTakenThisRun", false)):
-				state.log_event("今周回ではもう睡眠を選んでいる。")
-				return
-			state.flags["sleepRelicTakenThisRun"] = true
-			_grant_relic("SLEEP")
-			_advance_after_node()
 		_:
 			state.log_event("未定義の休憩行動: %s" % option)
 
@@ -426,7 +427,7 @@ func play_battle_card(index: int) -> void:
 func end_battle_turn() -> void:
 	if state.phase != "battle":
 		return
-	_apply_ap_from_leftover_energy()
+	_clear_leftover_energy()
 	_apply_hand_end_turn_effects()
 	if state.phase != "battle":
 		return
@@ -653,10 +654,13 @@ func status_text() -> String:
 	memory_flags.sort()
 	var memory_text = "なし" if memory_flags.is_empty() else ", ".join(memory_flags)
 	var reading_text = "なし"
-	if state.current_book_id != "":
-		reading_text = "%s %d/3" % [_book_title(state.current_book_id), state.current_book_progress]
-	elif not state.completed_books.is_empty():
-		reading_text = "読了: %s" % ", ".join(state.completed_books)
+	var reading_items = []
+	for book_id in ["book_sleep", "book_key", "book_mirror"]:
+		var progress = int(state.book_progress.get(book_id, 0))
+		if progress > 0 or state.completed_books.has(book_id):
+			reading_items.append("%s %d/3" % [_book_title(book_id), mini(3, progress)])
+	if not reading_items.is_empty():
+		reading_text = ", ".join(reading_items)
 	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nTouch %d\nBase Energy %d\nST %d\n読書 %s\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
 		state.loop_index,
 		state.day,
@@ -723,9 +727,7 @@ func narrative_text() -> String:
 		"night_map":
 			return "夜パート。分岐したルートから次のノードを選ぶ。"
 		"rest":
-			return "小休止。HP 回復、カード削除、カード3択、睡眠を選べる。"
-		"elite_offer":
-			return "E? ノード。エリートに挑むか、危険を避けるか。"
+			return "小休止。HP 回復、カード削除、カード3択を選べる。"
 		"final_choice":
 			return "FINAL ノード。『見る』を選べば条件次第で夜明け側の最終ボスへ進む。"
 		"battle":
@@ -847,10 +849,7 @@ func _perform_nap() -> void:
 		_after_day_resolution()
 
 func _perform_book() -> void:
-	if state.current_book_id == "":
-		_open_tagged_event_by_id(_day_entry_event_id("book"))
-		return
-	_read_current_book()
+	_open_tagged_event_by_id(_day_entry_event_id("book"))
 
 func choose_book(book_id: String) -> void:
 	if state.phase != "event":
@@ -859,32 +858,26 @@ func choose_book(book_id: String) -> void:
 		state.log_event("その本は選べない。")
 		return
 	if state.completed_books.has(book_id):
-		for candidate in ["book_sleep", "book_key", "book_mirror"]:
-			if not state.completed_books.has(candidate):
-				choose_book(candidate)
-				return
-		state.log_event("この周回で読める本はすべて読み終えた。")
+		state.log_event("『%s』はこの周回で読み終えている。" % _book_title(book_id))
 		state.current_event = {}
 		_clear_pending_phase()
 		_after_day_resolution()
 		return
-	if state.current_book_id != "" and state.current_book_id != book_id:
-		state.log_event("今は『%s』を読み進めている。" % _book_title(state.current_book_id))
-		return
 	state.current_event = {}
 	_clear_pending_phase()
 	state.current_book_id = book_id
-	_read_current_book()
+	_read_book(book_id)
 
-func _read_current_book() -> void:
-	var book_id = state.current_book_id
+func _read_book(book_id: String) -> void:
 	if book_id == "":
 		_after_day_resolution()
 		return
-	state.current_book_progress += 1
+	var progress = int(state.book_progress.get(book_id, 0)) + 1
+	state.book_progress[book_id] = progress
+	state.current_book_progress = progress
 	state.mp += 2
-	state.log_event("『%s』を読んだ。%d/3。MP +2。" % [_book_title(book_id), state.current_book_progress])
-	if state.current_book_progress >= 3:
+	state.log_event("『%s』を読んだ。%d/3。MP +2。" % [_book_title(book_id), progress])
+	if progress >= 3:
 		_complete_book(book_id)
 	_after_day_resolution()
 
@@ -913,6 +906,7 @@ func _complete_book(book_id: String) -> void:
 			state.log_event("『鏡の章』を読み終えた。MP +12。")
 	state.current_book_id = ""
 	state.current_book_progress = 0
+	state.book_progress[book_id] = 3
 
 func _event_is_book_selection(event: Dictionary) -> bool:
 	return str(event.get("id", "")) == "ev_book_select" or str(event.get("id", "")) == "ev_loop2_book_dayroom"
@@ -1580,7 +1574,7 @@ func _handle_player_turn_start_specials() -> void:
 			"final_blank_each_turn":
 				_add_battle_card(str(special.get("card_id", "curse_blank")), "discard", false, 1)
 				state.log_event("白紙の呪いが戦闘に紛れ込む。")
-			"delusion_cleanse":
+			"fiction_cleanse":
 				var removed = 0
 				for status_id in ["weak", "vulnerable"]:
 					var before = _status_value("enemy", status_id)
@@ -2047,12 +2041,12 @@ func _resolve_final_route_plan() -> Dictionary:
 				"boss_id": str(true_route.get("boss_id", ""))
 			}
 	if state.retire_count >= 0 and state.retire_count <= 2 and distortion >= fiction_min:
-		var delusion = _ensure_dict(routes.get("delusion", {}))
-		if mp >= int(delusion.get("mp_min", 55)):
+		var fiction = _ensure_dict(routes.get("fiction", {}))
+		if mp >= int(fiction.get("mp_min", 55)):
 			return {
-				"route_id": "delusion",
-				"label": str(delusion.get("label", "理想の世界")),
-				"boss_id": str(delusion.get("boss_id", ""))
+				"route_id": "fiction",
+				"label": str(fiction.get("label", "理想の世界")),
+				"boss_id": str(fiction.get("boss_id", ""))
 			}
 	if state.retire_count >= 0 and state.retire_count <= 2 and distortion <= gray_max:
 		var normal = _ensure_dict(routes.get("normal", {}))
@@ -2171,8 +2165,6 @@ func _stat_value(stat: String) -> int:
 			return state.hp
 		"max_hp":
 			return state.max_hp
-		"ap":
-			return state.ap
 	return 0
 
 func _apply_effects(effects: Array) -> void:
@@ -2340,22 +2332,9 @@ func _apply_relic_battle_end_effects() -> void:
 		state.mp += mp_amount
 		state.log_event("レリック効果で MP %s%d。" % ["+" if mp_amount >= 0 else "", mp_amount])
 
-func _apply_ap_from_leftover_energy() -> void:
+func _clear_leftover_energy() -> void:
 	var battle = _battle()
 	battle["energy"] = 0
-
-func _ap_reward_for_battle(kind: String) -> int:
-	match kind:
-		"common":
-			return 2 if not _is_tutorial_loop() else 1
-		"elite":
-			return 5 if not _is_tutorial_loop() else 4
-		"boss":
-			return 8 if not _is_tutorial_loop() else 7
-		"final":
-			return 10 if not _is_tutorial_loop() else 9
-		_:
-			return 0
 
 func _grant_relic(relic_id: String) -> bool:
 	if relic_id == "":
@@ -2961,9 +2940,11 @@ func _load_saved_run() -> bool:
 	var payload = save_manager.load_game()
 	if payload.is_empty():
 		return false
-	persistent_memory_flags = _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true)
-	loop_index = int(payload.get("loop_index", 1))
-	state.from_dict(_ensure_dict(payload.get("state", {})))
+	var profile = _ensure_dict(payload.get("profile", {}))
+	var run_payload = _ensure_dict(payload.get("run", {}))
+	persistent_memory_flags = _ensure_dict(profile.get("persistent_memory_flags", {})).duplicate(true)
+	loop_index = int(profile.get("loop_index", run_payload.get("loop_index", 1)))
+	state.from_dict(run_payload)
 	_migrate_pending_forced_events()
 	if state.phase == "shop":
 		_ensure_shop_card_offers(true if state.shop_card_offers.size() < 6 else false)

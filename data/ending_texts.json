@@ -17,31 +17,19 @@
   },
   "ed_bad1": {
     "title": "沈む前に",
-    "text_file": "res://docs/ED_APATHY_BAD.txt"
+    "text_file": "res://docs/ED_BAD1.txt"
   },
   "ed_bad2": {
     "title": "届かなかった結末",
-    "text_file": "res://docs/ED_BAD.txt"
+    "text_file": "res://docs/ED_BAD2.txt"
   },
-  "ed_stagnation": {
-    "title": "停滞ED",
-    "text_file": "res://docs/ED_STAGNATION.txt"
-  },
-  "ed_apathy_bad": {
-    "title": "無気力BAD",
-    "text_file": "res://docs/ED_APATHY_BAD.txt"
-  },
-  "ed_delusion_clear": {
+  "ed_fiction_clear": {
     "title": "虚構完成ED",
-    "text_file": "res://docs/ED_DELUSION_CLEAR.txt"
+    "text_file": "res://docs/ED_FICTION_CLEAR.txt"
   },
-  "ed_delusion_fail": {
+  "ed_fiction_fail": {
     "title": "虚構崩壊ED",
-    "text_file": "res://docs/ED_DELUSION_FAIL.txt"
-  },
-  "ed_collapse_bad": {
-    "title": "崩壊BAD",
-    "text_file": "res://docs/ED_COLLAPSE_BAD.txt"
+    "text_file": "res://docs/ED_FICTION_FAIL.txt"
   },
   "ed_midrun_break": {
     "title": "途中終了ED",

@@ -5,6 +5,7 @@ const SAVE_DIR = "user://saves"
 const LEGACY_SAVE_PATH = "user://run_save.json"
 const SLOT_COUNT = 3
 const DEFAULT_SLOT = 1
+const SAVE_VERSION = 6
 
 var current_slot = DEFAULT_SLOT
 
@@ -26,9 +27,12 @@ func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	var path = _slot_path(resolved_slot)
 	var temp_path = "%s.tmp" % path
-	var wrapped = payload.duplicate(true)
-	wrapped["slot_id"] = resolved_slot
-	wrapped["updated_at_unix"] = int(Time.get_unix_time_from_system())
+	var wrapped = normalize_payload(payload, resolved_slot)
+	var updated_at = int(Time.get_unix_time_from_system())
+	wrapped["updated_at_unix"] = updated_at
+	var meta = _ensure_dict(wrapped.get("meta", {}))
+	meta["updated_at_unix"] = updated_at
+	wrapped["meta"] = meta
 	if FileAccess.file_exists(temp_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
 	var file = FileAccess.open(temp_path, FileAccess.WRITE)
@@ -55,7 +59,7 @@ func load_game(slot_id: int = -1) -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_warning("Failed to parse save file: %s" % _slot_path(resolved_slot))
 		return {}
-	return parsed
+	return normalize_payload(parsed, resolved_slot)
 
 func delete_save(slot_id: int = -1) -> void:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
@@ -82,27 +86,78 @@ func slot_summary(slot_id: int) -> Dictionary:
 			"updated_at_unix": 0
 		}
 	var payload = load_game(resolved_slot)
-	var state = _ensure_dict(payload.get("state", {}))
+	var meta = _ensure_dict(payload.get("meta", {}))
 	return {
 		"slot_id": resolved_slot,
 		"has_save": true,
 		"label": "Loop %d / Day %d / %s" % [
-			int(state.get("loop_index", payload.get("loop_index", 1))),
-			int(state.get("day", 1)),
-			str(state.get("phase", "day"))
+			int(meta.get("loop_index", 1)),
+			int(meta.get("day", 1)),
+			str(meta.get("phase", "day"))
 		],
-		"updated_at_unix": int(payload.get("updated_at_unix", 0)),
-		"day": int(state.get("day", 1)),
-		"phase": str(state.get("phase", "day")),
-		"loop_index": int(state.get("loop_index", payload.get("loop_index", 1))),
-		"hp": int(state.get("hp", 0)),
-		"max_hp": int(state.get("max_hp", 0)),
-		"mp": int(state.get("mp", 0)),
-		"touch_count": int(state.get("touch_count", 0)),
-		"st": int(state.get("st", 0)),
-		"ending_title": str(state.get("ending_title", "")),
-		"last_message": str(state.get("last_message", ""))
+		"updated_at_unix": int(meta.get("updated_at_unix", payload.get("updated_at_unix", 0))),
+		"day": int(meta.get("day", 1)),
+		"phase": str(meta.get("phase", "day")),
+		"loop_index": int(meta.get("loop_index", 1)),
+		"hp": int(meta.get("hp", 0)),
+		"max_hp": int(meta.get("max_hp", 0)),
+		"mp": int(meta.get("mp", 0)),
+		"touch_count": int(meta.get("touch_count", 0)),
+		"st": int(meta.get("st", 0)),
+		"ending_title": str(meta.get("ending_title", "")),
+		"last_message": str(meta.get("last_message", ""))
 	}
+
+func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dictionary:
+	var resolved_slot = _sanitize_slot(slot_id)
+	if payload.has("profile") or payload.has("run") or payload.has("meta"):
+		var run_payload = _ensure_dict(payload.get("run", {})).duplicate(true)
+		run_payload.erase("ap")
+		var profile = _ensure_dict(payload.get("profile", {})).duplicate(true)
+		profile["loop_index"] = int(profile.get("loop_index", run_payload.get("loop_index", payload.get("loop_index", 1))))
+		profile["persistent_memory_flags"] = _ensure_dict(profile.get("persistent_memory_flags", payload.get("persistent_memory_flags", {}))).duplicate(true)
+		var meta = _build_meta(_ensure_dict(payload.get("meta", {})), run_payload, profile, int(payload.get("updated_at_unix", 0)))
+		return {
+			"version": SAVE_VERSION,
+			"slot_id": resolved_slot,
+			"profile": profile,
+			"run": run_payload,
+			"meta": meta,
+			"updated_at_unix": int(meta.get("updated_at_unix", payload.get("updated_at_unix", 0)))
+		}
+	var legacy_state = _ensure_dict(payload.get("state", {})).duplicate(true)
+	legacy_state.erase("ap")
+	var legacy_profile = {
+		"loop_index": int(payload.get("loop_index", legacy_state.get("loop_index", 1))),
+		"persistent_memory_flags": _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true)
+	}
+	var legacy_meta = _build_meta({}, legacy_state, legacy_profile, int(payload.get("updated_at_unix", 0)))
+	return {
+		"version": SAVE_VERSION,
+		"slot_id": resolved_slot,
+		"profile": legacy_profile,
+		"run": legacy_state,
+		"meta": legacy_meta,
+		"updated_at_unix": int(legacy_meta.get("updated_at_unix", payload.get("updated_at_unix", 0)))
+	}
+
+func _build_meta(existing: Dictionary, run_payload: Dictionary, profile: Dictionary, updated_at: int) -> Dictionary:
+	var meta = existing.duplicate(true)
+	meta["day"] = int(meta.get("day", run_payload.get("day", 1)))
+	meta["phase"] = str(meta.get("phase", run_payload.get("phase", "day")))
+	meta["loop_index"] = int(meta.get("loop_index", profile.get("loop_index", run_payload.get("loop_index", 1))))
+	meta["hp"] = int(meta.get("hp", run_payload.get("hp", 0)))
+	meta["max_hp"] = int(meta.get("max_hp", run_payload.get("max_hp", 0)))
+	meta["mp"] = int(meta.get("mp", run_payload.get("mp", 0)))
+	meta["st"] = int(meta.get("st", run_payload.get("st", 0)))
+	meta["touch_count"] = int(meta.get("touch_count", run_payload.get("touch_count", 0)))
+	meta["distortion"] = int(meta.get("distortion", run_payload.get("distortion", 0)))
+	meta["final_route_id"] = str(meta.get("final_route_id", run_payload.get("final_route_id", "")))
+	meta["ending_id"] = str(meta.get("ending_id", run_payload.get("ending_id", "")))
+	meta["ending_title"] = str(meta.get("ending_title", run_payload.get("ending_title", "")))
+	meta["last_message"] = str(meta.get("last_message", run_payload.get("last_message", "")))
+	meta["updated_at_unix"] = int(meta.get("updated_at_unix", updated_at))
+	return meta
 
 func _slot_path(slot_id: int = -1) -> String:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)

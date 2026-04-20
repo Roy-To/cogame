@@ -58,8 +58,6 @@ func _match_phase() -> void:
 			director.enter_night_node(_choose_night_node())
 		"rest":
 			director.resolve_rest(_choose_rest_action())
-		"elite_offer":
-			director.resolve_elite_offer(state.hp > int(state.max_hp * 0.45))
 		"final_choice":
 			director.resolve_final_choice(true)
 		"battle":
@@ -227,8 +225,6 @@ func _choose_rest_action() -> String:
 		return "delete"
 	if float(state.hp) / float(max(1, state.max_hp)) < 0.55:
 		return "heal"
-	if state.day >= 4 and not bool(state.flags.get("sleepRelicTakenThisRun", false)):
-		return "sleep"
 	return "card"
 
 func _choose_event_choice() -> int:

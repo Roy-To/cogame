@@ -20,7 +20,7 @@ stat_cmp, flag_has, flag_not, chance, any, all.
 
 ## Specials used by bosses
 pursuit_on_many_cards, task_deadline, corridor_loop, card_locking,
-reflect_charge, final_blank_each_turn, final_door_check.
+reflect_charge, final_blank_each_turn, final_door_check, fiction_cleanse.
 
 ## Memory choices
 `data/memory_choices.json` defines the shared boss memory choice data.
@@ -34,9 +34,10 @@ Supported effect keys are `st`, `mp`, `touch`, and `distortion`.
 ## Reading
 The `book` day action is handled by runtime state rather than a normal one-shot flag event.
 
-- `current_book_id`: active book, one of `book_sleep`, `book_key`, `book_mirror`.
-- `current_book_progress`: progress from 0 to 3.
+- `book_progress`: per-book progress for `book_sleep`, `book_key`, and `book_mirror`.
+- `current_book_id` / `current_book_progress`: last selected book, kept for summary and legacy save migration.
 - `completed_books`: books completed this run.
+- Each book action opens the book choice event; the player can choose any unfinished book each time.
 - Each read grants `MP +2`; the third read applies the book completion reward.
 - `book_key` completion sets `run_book_key_complete`, which is required for TRUE route checks.
 
@@ -55,3 +56,14 @@ Day7 route checks use retained MP and run state:
 - Fiction: `retire_count <= 2`, `distortion >= 10`, and `mp >= 55`.
 - NORMAL: `retire_count <= 2`, `distortion <= 9`, and `mp >= 45`.
 - `retire_count >= 3` resolves to `ed_bad1`; otherwise unmet Day7 conditions resolve to `ed_bad2`.
+
+## Save Format
+Slot saves are normalized to:
+
+- `version`: save schema version.
+- `slot_id`: slot number.
+- `profile`: loop-level data such as `loop_index` and `persistent_memory_flags`.
+- `run`: current run state, including reading progress, memory choices, route lock, and ending fields.
+- `meta`: slot summary fields used by title/load UI.
+
+Legacy saves with top-level `loop_index`, `persistent_memory_flags`, and `state` are migrated at load time. Legacy `ap` fields are ignored.
