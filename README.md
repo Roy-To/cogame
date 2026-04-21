@@ -31,6 +31,8 @@ Godot 4 用のプロトタイプです。
 - `C / ? / E? / BOSS / FINAL` ノード進行
   - `E?` は確認フェーズを挟まず、危険候補列としてエリート / 戦闘 / 夜イベント / 小休止へ直接接続
 - タイトル画面と 3 スロットのセーブ導線
+  - 新規開始時にチュートリアルをプレイするか選べる
+  - チュートリアルありの場合のみ Loop1 の病院ルート固定
 - 手札 / ドロー / 捨て札 / エナジーを持つターン制カード戦闘
 - ステータスバー、ルート表示、ログ、戦闘意図を分けた UI
 - `cards.json` / `curses.json` の `effects`, `on_draw_effects`, `battle_start_effects`, `end_turn_effects` の一部反映
@@ -45,6 +47,7 @@ Godot 4 用のプロトタイプです。
   - `write`: ST +15、MP +10、Distortion +3
 - 3回読了型の読書進行
   - 読書行動のたびに読む本を選べる
+  - 読書コマンド上で各本の残り読書回数を表示
   - 毎回 MP +2
   - `book_key` 読了で `run_book_key_complete` を立て、TRUE 条件に使用
 - `data/fixed_day_night_events.json` による昼開始 / 夜開始の固定イベント
@@ -52,6 +55,8 @@ Godot 4 用のプロトタイプです。
   - Loop1 / Loop2+ の本文差分に対応
 - 高価格版ショップ経済
   - カード 12 / 18 MP、削除 15 MP、強化 10 MP、レリック 20 / 30 / 40 MP
+- イベント選択肢はラベル上に主な効果を事前表示
+- カード報酬とショップのカード候補は tooltip でカード効果を確認可能
 - 内部パラメータ `Distortion` と ST によるラスボス分岐 / 逆流管理
 - Day7 の `TRUE / NORMAL / 虚構 / BAD1 / BAD2` 分岐
 - FINAL 敗北時はリタイア処理せず、ルート専用EDへ直行
@@ -59,6 +64,7 @@ Godot 4 用のプロトタイプです。
 - `ending_rules.json` / `ending_texts.json` ベースのエンディング表示
 - `user://saves/slot_1.json` などへの自動保存
   - 保存 JSON は `version / slot_id / profile / run / meta` 構造
+  - `profile` には `tutorial_cleared`, `seen_endings`, `statistics` も保持
   - 旧 `state` ベース save と旧 `user://run_save.json` は migration して読込
 
 ## まだ簡略化している部分

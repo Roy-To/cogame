@@ -116,6 +116,9 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		var profile = _ensure_dict(payload.get("profile", {})).duplicate(true)
 		profile["loop_index"] = int(profile.get("loop_index", run_payload.get("loop_index", payload.get("loop_index", 1))))
 		profile["persistent_memory_flags"] = _ensure_dict(profile.get("persistent_memory_flags", payload.get("persistent_memory_flags", {}))).duplicate(true)
+		profile["tutorial_cleared"] = bool(profile.get("tutorial_cleared", false))
+		profile["seen_endings"] = _unique_string_array(_ensure_array(profile.get("seen_endings", [])))
+		profile["statistics"] = _normalize_statistics(_ensure_dict(profile.get("statistics", {})))
 		var meta = _build_meta(_ensure_dict(payload.get("meta", {})), run_payload, profile, int(payload.get("updated_at_unix", 0)))
 		return {
 			"version": SAVE_VERSION,
@@ -129,7 +132,10 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 	legacy_state.erase("ap")
 	var legacy_profile = {
 		"loop_index": int(payload.get("loop_index", legacy_state.get("loop_index", 1))),
-		"persistent_memory_flags": _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true)
+		"persistent_memory_flags": _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true),
+		"tutorial_cleared": false,
+		"seen_endings": [],
+		"statistics": _normalize_statistics({})
 	}
 	var legacy_meta = _build_meta({}, legacy_state, legacy_profile, int(payload.get("updated_at_unix", 0)))
 	return {
@@ -159,6 +165,27 @@ func _build_meta(existing: Dictionary, run_payload: Dictionary, profile: Diction
 	meta["updated_at_unix"] = int(meta.get("updated_at_unix", updated_at))
 	return meta
 
+func _normalize_statistics(value: Dictionary) -> Dictionary:
+	var result = {
+		"total_runs": 0,
+		"hospital_clear_count": 0,
+		"true_clear_count": 0,
+		"normal_clear_count": 0,
+		"fiction_clear_count": 0,
+		"bad_count": 0
+	}
+	for key in value.keys():
+		result[str(key)] = int(value.get(key, 0))
+	return result
+
+func _unique_string_array(value: Array) -> Array:
+	var result = []
+	for item in value:
+		var text = str(item)
+		if text != "" and not result.has(text):
+			result.append(text)
+	return result
+
 func _slot_path(slot_id: int = -1) -> String:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	return "%s/slot_%d.json" % [SAVE_DIR, resolved_slot]
@@ -185,3 +212,6 @@ func _migrate_legacy_save_if_needed() -> void:
 
 func _ensure_dict(value) -> Dictionary:
 	return value if typeof(value) == TYPE_DICTIONARY else {}
+
+func _ensure_array(value) -> Array:
+	return value if typeof(value) == TYPE_ARRAY else []

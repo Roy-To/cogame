@@ -13,6 +13,8 @@ func _init() -> void:
 	_test_final_route_thresholds()
 	_test_save_migration_shape()
 	_test_tutorial_skip_start()
+	_test_ending_profile_persistence()
+	_test_relic_pools_do_not_include_legacy_boss()
 	if not failures.is_empty():
 		for failure in failures:
 			push_error(str(failure))
@@ -133,6 +135,9 @@ func _test_save_migration_shape() -> void:
 	_expect(not migrated.get("run", {}).has("ap"), "legacy AP is ignored during migration")
 	_expect(int(migrated.get("profile", {}).get("loop_index", 0)) == 2, "legacy loop index migrates to profile")
 	_expect(bool(migrated.get("profile", {}).get("persistent_memory_flags", {}).get("mf_test", false)), "legacy persistent flags migrate to profile")
+	_expect(migrated.get("profile", {}).has("tutorial_cleared"), "legacy profile gets tutorial_cleared")
+	_expect(migrated.get("profile", {}).has("seen_endings"), "legacy profile gets seen_endings")
+	_expect(migrated.get("profile", {}).has("statistics"), "legacy profile gets statistics")
 	_expect(str(migrated.get("meta", {}).get("phase", "")) == "night_map", "legacy state summary migrates to meta")
 
 func _test_tutorial_skip_start() -> void:
@@ -142,6 +147,51 @@ func _test_tutorial_skip_start() -> void:
 	director.begin_new_run(false)
 	_expect(state.loop_index == 2, "tutorial skip starts from loop 2 rules")
 	_expect(state.phase == "event", "tutorial skip still opens fixed day event")
+
+func _test_ending_profile_persistence() -> void:
+	var state = RunState.new()
+	var director = RunDirector.new()
+	director.setup(state, 3, false)
+	director.delete_saved_run(3)
+	director.begin_new_run(true)
+	director._finish_instant_ending("ed_hospital", "test hospital")
+	var payload = director.save_manager.load_game(3)
+	var profile = payload.get("profile", {})
+	_expect(bool(profile.get("tutorial_cleared", false)), "hospital ending marks tutorial cleared")
+	_expect(_array_count(profile.get("seen_endings", []), "ed_hospital") == 1, "hospital ending is saved once in seen_endings")
+	var stats = profile.get("statistics", {})
+	_expect(int(stats.get("total_runs", 0)) == 1, "ending increments total runs")
+	_expect(int(stats.get("hospital_clear_count", 0)) == 1, "hospital ending increments hospital stat")
+	director._finish_instant_ending("ed_hospital", "test hospital repeat")
+	payload = director.save_manager.load_game(3)
+	profile = payload.get("profile", {})
+	stats = profile.get("statistics", {})
+	_expect(_array_count(profile.get("seen_endings", []), "ed_hospital") == 1, "seen_endings does not duplicate repeated endings")
+	_expect(int(stats.get("total_runs", 0)) == 2, "repeated ending still increments total runs")
+	director._finish_instant_ending("ed_bad1", "test bad")
+	payload = director.save_manager.load_game(3)
+	profile = payload.get("profile", {})
+	stats = profile.get("statistics", {})
+	_expect(profile.get("seen_endings", []).has("ed_bad1"), "bad ending is added to seen_endings")
+	_expect(int(stats.get("bad_count", 0)) == 1, "bad ending increments bad stat")
+	director.delete_saved_run(3)
+
+func _test_relic_pools_do_not_include_legacy_boss() -> void:
+	var state = RunState.new()
+	var director = RunDirector.new()
+	director.setup(state, 1, false)
+	for relic_variant in director.data.relics:
+		var relic = relic_variant if typeof(relic_variant) == TYPE_DICTIONARY else {}
+		_expect(str(relic.get("pool", "")) != "legacy_boss", "legacy_boss relic pool is removed")
+
+func _array_count(items, value: String) -> int:
+	if typeof(items) != TYPE_ARRAY:
+		return 0
+	var count = 0
+	for item in items:
+		if str(item) == value:
+			count += 1
+	return count
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition:

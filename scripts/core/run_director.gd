@@ -12,6 +12,9 @@ var data = DataStoreClass.new()
 var save_manager = SaveManagerClass.new()
 var rng = RandomNumberGenerator.new()
 var persistent_memory_flags = {}
+var tutorial_cleared = false
+var seen_endings = []
+var statistics = {}
 var loop_index = 1
 
 func _init() -> void:
@@ -21,6 +24,9 @@ func setup(run_state, slot_id: int = SaveManagerClass.DEFAULT_SLOT, autoload: bo
 	state = run_state
 	save_manager.set_current_slot(slot_id)
 	persistent_memory_flags = {}
+	tutorial_cleared = false
+	seen_endings = []
+	statistics = _default_statistics()
 	loop_index = 1
 	if not autoload:
 		return
@@ -60,7 +66,10 @@ func save_run() -> void:
 		"slot_id": save_manager.get_current_slot(),
 		"profile": {
 			"loop_index": loop_index,
-			"persistent_memory_flags": persistent_memory_flags.duplicate(true)
+			"persistent_memory_flags": persistent_memory_flags.duplicate(true),
+			"tutorial_cleared": tutorial_cleared,
+			"seen_endings": seen_endings.duplicate(true),
+			"statistics": statistics.duplicate(true)
 		},
 		"run": run_payload,
 		"meta": _build_save_meta(run_payload)
@@ -2002,6 +2011,46 @@ func _apply_ending(ending_id: String, result_label: String) -> void:
 	if state.ending_text == "":
 		state.ending_text = "エンディング本文が見つからなかった。"
 	state.log_event("%s / %s" % [result_label, state.ending_title])
+	_record_ending_profile(ending_id)
+	save_run()
+
+func _record_ending_profile(ending_id: String) -> void:
+	if ending_id == "":
+		return
+	if ending_id == str(data.ending_rules.get("loop1_fixed", "ed_hospital")):
+		tutorial_cleared = true
+	if not seen_endings.has(ending_id):
+		seen_endings.append(ending_id)
+	statistics = _ensure_statistics(statistics)
+	statistics["total_runs"] = int(statistics.get("total_runs", 0)) + 1
+	match ending_id:
+		"ed_hospital":
+			statistics["hospital_clear_count"] = int(statistics.get("hospital_clear_count", 0)) + 1
+		"ed_true_clear":
+			statistics["true_clear_count"] = int(statistics.get("true_clear_count", 0)) + 1
+		"ed_normal_clear":
+			statistics["normal_clear_count"] = int(statistics.get("normal_clear_count", 0)) + 1
+		"ed_fiction_clear":
+			statistics["fiction_clear_count"] = int(statistics.get("fiction_clear_count", 0)) + 1
+		_:
+			if ending_id.begins_with("ed_bad") or ending_id.ends_with("_fail") or ending_id == "ed_midrun_break":
+				statistics["bad_count"] = int(statistics.get("bad_count", 0)) + 1
+
+func _default_statistics() -> Dictionary:
+	return {
+		"total_runs": 0,
+		"hospital_clear_count": 0,
+		"true_clear_count": 0,
+		"normal_clear_count": 0,
+		"fiction_clear_count": 0,
+		"bad_count": 0
+	}
+
+func _ensure_statistics(value: Dictionary) -> Dictionary:
+	var result = _default_statistics()
+	for key in value.keys():
+		result[str(key)] = int(value.get(key, 0))
+	return result
 
 func _resolve_final_ending_id(cleared: bool) -> String:
 	if state.loop_index == 1:
@@ -2945,6 +2994,9 @@ func _load_saved_run() -> bool:
 	var profile = _ensure_dict(payload.get("profile", {}))
 	var run_payload = _ensure_dict(payload.get("run", {}))
 	persistent_memory_flags = _ensure_dict(profile.get("persistent_memory_flags", {})).duplicate(true)
+	tutorial_cleared = bool(profile.get("tutorial_cleared", false))
+	seen_endings = _ensure_array(profile.get("seen_endings", [])).duplicate(true)
+	statistics = _ensure_statistics(_ensure_dict(profile.get("statistics", {})))
 	loop_index = int(profile.get("loop_index", run_payload.get("loop_index", 1)))
 	state.from_dict(run_payload)
 	_migrate_pending_forced_events()

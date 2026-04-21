@@ -62,8 +62,23 @@ Slot saves are normalized to:
 
 - `version`: save schema version.
 - `slot_id`: slot number.
-- `profile`: loop-level data such as `loop_index` and `persistent_memory_flags`.
+- `profile`: cross-run data.
+  - `loop_index`: current loop number.
+  - `persistent_memory_flags`: memory flags carried outside the active run.
+  - `tutorial_cleared`: true after `ed_hospital` is reached through the tutorial route.
+  - `seen_endings`: unique ending IDs reached by this profile.
+  - `statistics`: aggregate ending counters.
 - `run`: current run state, including reading progress, memory choices, route lock, and ending fields.
 - `meta`: slot summary fields used by title/load UI.
 
 Legacy saves with top-level `loop_index`, `persistent_memory_flags`, and `state` are migrated at load time. Legacy `ap` fields are ignored.
+
+### Profile Statistics
+`profile.statistics` is normalized with these integer keys:
+
+- `total_runs`
+- `hospital_clear_count`
+- `true_clear_count`
+- `normal_clear_count`
+- `fiction_clear_count`
+- `bad_count`

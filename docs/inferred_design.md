@@ -1,5 +1,7 @@
 # 実装メモ
 
+この文書は初期データ取り込み時点の実装メモ。現在の正規仕様は `README.md` と `docs/DATA_SCHEMA.md` を優先する。
+
 ## 新しい一次資料
 - `/Users/tozawa/Downloads/memory_night_pack.zip`
 
@@ -26,9 +28,12 @@
 - 固定昼イベント、昼行動イベント、夜イベント
 - 開始デッキとカード報酬のデータ化
 - BF/ST、簡易逆流、FINAL 分岐、エンディング判定
+- title の tutorial yes/no
+- 読書の都度選択と残り回数表示
+- 選択肢効果の事前表示とカード tooltip
+- save `profile/run/meta` と ending 到達履歴 / 統計
 
 ## まだ未反映の要素
 - 完全なカード効果解釈
 - 本番の敵 AI / ステータス処理
-- セーブ形式の完全な profile/run/meta 分離に合わせた UI 拡張
 - 画像素材や演出
