@@ -38,13 +38,15 @@ func has_saved_run(slot_id: int = -1) -> bool:
 func delete_saved_run(slot_id: int = -1) -> void:
 	save_manager.delete_save(slot_id)
 
-func begin_new_run() -> void:
+func begin_new_run(play_tutorial: bool = true) -> void:
 	if state == null:
 		return
 	if state.phase == "ended":
 		loop_index = maxi(loop_index, state.loop_index) + 1
 	else:
 		loop_index = maxi(loop_index, state.loop_index)
+		if not play_tutorial and loop_index <= 1:
+			loop_index = 2
 	state.reset(data.run_config, data.starting_deck(), loop_index, persistent_memory_flags)
 	_open_fixed_day_event_if_any()
 	save_run()

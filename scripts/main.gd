@@ -23,12 +23,15 @@ var state = null
 var director = null
 var session_active = false
 var selected_slot = SaveManagerClass.DEFAULT_SLOT
+var pending_tutorial_slot = SaveManagerClass.DEFAULT_SLOT
 
 var game_root
 var title_overlay
 var title_resume_button
 var title_status_label
 var title_emblem_rect
+var tutorial_prompt_panel
+var tutorial_prompt_label
 var slot_cards = []
 var ambient_nodes = []
 var reveal_nodes = []
@@ -406,6 +409,39 @@ func _build_title_overlay() -> void:
 	title_resume_button.pressed.connect(_resume_from_title)
 	hero_box.add_child(title_resume_button)
 
+	tutorial_prompt_panel = PanelContainer.new()
+	_apply_panel_style(tutorial_prompt_panel, Color("101c2d"), GOLD, 14)
+	tutorial_prompt_panel.visible = false
+	hero_box.add_child(tutorial_prompt_panel)
+
+	var prompt_box = VBoxContainer.new()
+	prompt_box.add_theme_constant_override("separation", 10)
+	tutorial_prompt_panel.add_child(prompt_box)
+
+	tutorial_prompt_label = Label.new()
+	tutorial_prompt_label.text = "チュートリアルをプレイしますか。"
+	tutorial_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tutorial_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_prompt_label.modulate = TEXT_MAIN
+	prompt_box.add_child(tutorial_prompt_label)
+
+	var prompt_buttons = HBoxContainer.new()
+	prompt_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	prompt_buttons.add_theme_constant_override("separation", 8)
+	prompt_box.add_child(prompt_buttons)
+
+	var tutorial_yes = Button.new()
+	tutorial_yes.text = "プレイする"
+	_style_button(tutorial_yes, "memory")
+	tutorial_yes.pressed.connect(_start_pending_tutorial_choice.bind(true))
+	prompt_buttons.add_child(tutorial_yes)
+
+	var tutorial_no = Button.new()
+	tutorial_no.text = "スキップする"
+	_style_button(tutorial_no, "neutral")
+	tutorial_no.pressed.connect(_start_pending_tutorial_choice.bind(false))
+	prompt_buttons.add_child(tutorial_no)
+
 	var slots_wrap = HFlowContainer.new()
 	slots_wrap.add_theme_constant_override("separation", 14)
 	slots_wrap.add_theme_constant_override("h_separation", 14)
@@ -469,7 +505,7 @@ func _build_title_overlay() -> void:
 		var new_button = Button.new()
 		new_button.text = "このスロットで開始"
 		_style_button(new_button, "memory")
-		new_button.pressed.connect(_start_slot.bind(slot_id, false))
+		new_button.pressed.connect(_show_tutorial_prompt.bind(slot_id))
 		button_box.add_child(new_button)
 
 		var delete_button = Button.new()
@@ -883,6 +919,8 @@ func _show_title_overlay(allow_resume: bool) -> void:
 	if session_active and director != null:
 		director.save_run()
 	title_overlay.visible = true
+	if tutorial_prompt_panel != null:
+		tutorial_prompt_panel.visible = false
 	title_resume_button.visible = allow_resume and session_active
 	title_status_label.text = "現在のプレイ: SLOT %d" % selected_slot if session_active else "保存スロットを選ぶとここから開始する。"
 	_refresh_title_overlay()
@@ -948,6 +986,20 @@ func _format_timestamp(unix_time: int) -> String:
 	return "%04d-%02d-%02d %02d:%02d" % [int(dt.year), int(dt.month), int(dt.day), int(dt.hour), int(dt.minute)]
 
 func _start_slot(slot_id: int, continue_existing: bool) -> void:
+	_start_slot_with_tutorial(slot_id, continue_existing, true)
+
+func _show_tutorial_prompt(slot_id: int) -> void:
+	pending_tutorial_slot = slot_id
+	if tutorial_prompt_panel == null:
+		_start_slot_with_tutorial(slot_id, false, true)
+		return
+	tutorial_prompt_label.text = "SLOT %d で新しく始めます。\nチュートリアルをプレイしますか。" % slot_id
+	tutorial_prompt_panel.visible = true
+
+func _start_pending_tutorial_choice(play_tutorial: bool) -> void:
+	_start_slot_with_tutorial(pending_tutorial_slot, false, play_tutorial)
+
+func _start_slot_with_tutorial(slot_id: int, continue_existing: bool, play_tutorial: bool) -> void:
 	selected_slot = slot_id
 	state = RunState.new()
 	director = RunDirector.new()
@@ -956,8 +1008,10 @@ func _start_slot(slot_id: int, continue_existing: bool) -> void:
 	else:
 		director.setup(state, slot_id, false)
 		director.delete_saved_run(slot_id)
-		director.begin_new_run()
+		director.begin_new_run(play_tutorial)
 	session_active = true
+	if tutorial_prompt_panel != null:
+		tutorial_prompt_panel.visible = false
 	title_overlay.visible = false
 	game_root.visible = true
 	_refresh_ui()
@@ -1263,10 +1317,12 @@ func _render_actions() -> void:
 			var item = current_actions[i]
 			button.visible = true
 			button.text = str(item.get("label", "Action"))
+			button.tooltip_text = str(item.get("tooltip", ""))
 			button.disabled = bool(item.get("disabled", false))
 			_style_button(button, str(item.get("tone", "neutral")))
 		else:
 			button.visible = false
+			button.tooltip_text = ""
 
 func _build_actions() -> Array:
 	if not session_active:
@@ -1276,7 +1332,7 @@ func _build_actions() -> Array:
 			var event_actions = []
 			for i in range(state.current_event.get("choices", []).size()):
 				var choice = state.current_event.get("choices", [])[i]
-				event_actions.append(_action(_event_choice_label(choice), "event_choice", str(i), false, "event"))
+				event_actions.append(_action(_event_choice_label(choice), "event_choice", str(i), false, "event", _event_choice_tooltip(choice)))
 			return event_actions
 		"day":
 			var walk_copy = _day_action_copy("walk")
@@ -1306,7 +1362,7 @@ func _build_actions() -> Array:
 				var card_disabled = card.is_empty()
 				var card_label = "売り切れ" if card_disabled else _shop_card_label(card)
 				var card_tone = "neutral" if card_disabled else _tone_for_rarity(str(card.get("rarity", "common")))
-				shop_actions.append(_action(card_label, "shop", "buy_card_%d" % i, card_disabled, card_tone))
+				shop_actions.append(_action(card_label, "shop", "buy_card_%d" % i, card_disabled, card_tone, "" if card_disabled else _card_tooltip(card)))
 			for i in range(3):
 				var relic = _shop_relic_offer(i)
 				var disabled = relic.is_empty()
@@ -1352,7 +1408,7 @@ func _build_actions() -> Array:
 			var reward_actions = []
 			for i in range(state.pending_card_choices.size()):
 				var card = state.pending_card_choices[i]
-				reward_actions.append(_action(_reward_card_label(card), "pick_card", str(i), false, _tone_for_rarity(str(card.get("rarity", "common")))))
+				reward_actions.append(_action(_reward_card_label(card), "pick_card", str(i), false, _tone_for_rarity(str(card.get("rarity", "common"))), _card_tooltip(card)))
 			reward_actions.append(_action("見送る", "skip_card", "", false, "neutral"))
 			return reward_actions
 		"relic_reward":
@@ -1384,17 +1440,59 @@ func _build_actions() -> Array:
 		_:
 			return []
 
-func _action(label: String, cmd: String, arg: String, disabled: bool = false, tone: String = "neutral") -> Dictionary:
-	return {"label": label, "cmd": cmd, "arg": arg, "disabled": disabled, "tone": tone}
+func _action(label: String, cmd: String, arg: String, disabled: bool = false, tone: String = "neutral", tooltip: String = "") -> Dictionary:
+	return {"label": label, "cmd": cmd, "arg": arg, "disabled": disabled, "tone": tone, "tooltip": tooltip}
 
 func _event_choice_label(choice: Dictionary) -> String:
 	var label = str(choice.get("label", "選択"))
-	var summary = _effects_summary(choice.get("effects", []))
+	var summary = _effects_summary(choice.get("effects", []), true)
 	if summary == "":
 		return label
 	return "%s\n%s" % [label, summary]
 
-func _effects_summary(effects_value) -> String:
+func _event_choice_tooltip(choice: Dictionary) -> String:
+	var card_lines = []
+	for effect_variant in choice.get("effects", []):
+		if typeof(effect_variant) != TYPE_DICTIONARY:
+			continue
+		var effect = effect_variant
+		if str(effect.get("op", "")) != "card_add":
+			continue
+		var card = director.data.get_card(str(effect.get("card_id", ""))) if director != null else {}
+		if card.is_empty():
+			continue
+		card_lines.append(_card_tooltip(card))
+	if card_lines.is_empty():
+		return ""
+	return "獲得カード\n\n%s" % "\n\n".join(card_lines)
+
+func _card_tooltip(card: Dictionary) -> String:
+	var lines = [
+		str(card.get("name", "Unknown")),
+		"Rarity: %s / Cost: %s / Type: %s" % [
+			str(card.get("rarity", "common")),
+			_card_cost_label(card),
+			str(card.get("type", "card"))
+		]
+	]
+	var text = str(card.get("text", ""))
+	if text != "":
+		lines.append(text)
+	var effect_text = _effects_summary(card.get("effects", []))
+	if effect_text != "":
+		lines.append("使用時: %s" % effect_text)
+	var start_text = _effects_summary(card.get("battle_start_effects", []))
+	if start_text != "":
+		lines.append("戦闘開始時: %s" % start_text)
+	var draw_text = _effects_summary(card.get("on_draw_effects", []))
+	if draw_text != "":
+		lines.append("ドロー時: %s" % draw_text)
+	var end_text = _effects_summary(card.get("end_turn_effects", []))
+	if end_text != "":
+		lines.append("ターン終了時: %s" % end_text)
+	return "\n".join(lines)
+
+func _effects_summary(effects_value, include_empty: bool = false) -> String:
 	if typeof(effects_value) != TYPE_ARRAY:
 		return ""
 	var parts = []
@@ -1402,7 +1500,7 @@ func _effects_summary(effects_value) -> String:
 		var text = _effect_summary(effect_variant)
 		if text != "":
 			parts.append(text)
-	if parts.is_empty():
+	if parts.is_empty() and include_empty:
 		return "効果なし"
 	return " / ".join(parts)
 
@@ -1416,6 +1514,12 @@ func _effect_summary(effect_value) -> String:
 			return "HP -%d" % amount
 		"hp_heal":
 			return "HP +%d" % amount
+		"block_add":
+			return "Block +%d" % amount
+		"draw":
+			return "ドロー +%d" % amount
+		"energy_add":
+			return "Energy +%d" % amount
 		"mp_add":
 			return "MP %s%d" % ["+" if amount >= 0 else "", amount]
 		"st_add", "pressure_add":
@@ -1431,6 +1535,12 @@ func _effect_summary(effect_value) -> String:
 			return "カード +%s" % str(card.get("name", effect.get("card_id", "")))
 		"card_upgrade":
 			return "カード強化 +%d" % int(effect.get("count", 1))
+		"status_add":
+			return "%s +%d" % [str(effect.get("status", effect.get("status_id", "状態"))), amount]
+		"status_remove":
+			return "%s -%d" % [str(effect.get("status", effect.get("status_id", "状態"))), amount]
+		"hand_discard_random":
+			return "手札破棄 +%d" % amount
 		"queue_backflow_roll":
 			return "逆流判定"
 		"buff_add":
@@ -1749,7 +1859,7 @@ func _day_action_copy(action: String) -> Dictionary:
 			"shop":
 				return {"title": "記録ノート", "detail": "メモ帳を開いて記憶とデッキを整理する", "tone": "shop"}
 			"book":
-				return {"title": "談話室の本棚", "detail": "眠りや鍵に関する本を読む", "tone": "memory"}
+				return {"title": "談話室の本棚", "detail": _reading_action_detail(), "tone": "memory"}
 	match action:
 		"walk":
 			return {"title": "散歩", "detail": "駅前や通学路を歩く", "tone": "day"}
@@ -1760,8 +1870,20 @@ func _day_action_copy(action: String) -> Dictionary:
 		"shop":
 			return {"title": "夢日記", "detail": "店でデッキを整える", "tone": "shop"}
 		"book":
-			return {"title": "読書", "detail": "静かなページを開く", "tone": "memory"}
+			return {"title": "読書", "detail": _reading_action_detail(), "tone": "memory"}
 	return {"title": action, "detail": "", "tone": "neutral"}
+
+func _reading_action_detail() -> String:
+	if state == null:
+		return "静かなページを開く"
+	var parts = []
+	for book_id in ["book_sleep", "book_key", "book_mirror"]:
+		var progress = int(state.book_progress.get(book_id, 0))
+		if state.completed_books.has(book_id) or progress >= 3:
+			parts.append("%s 読了" % _book_title_for_ui(book_id))
+		else:
+			parts.append("%s あと%d回" % [_book_title_for_ui(book_id), 3 - progress])
+	return "\n".join(parts)
 
 func _tone_for_node(kind: String) -> String:
 	match kind:

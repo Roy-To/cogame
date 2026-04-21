@@ -12,6 +12,7 @@ func _init() -> void:
 	_test_memory_choice_effects()
 	_test_final_route_thresholds()
 	_test_save_migration_shape()
+	_test_tutorial_skip_start()
 	if not failures.is_empty():
 		for failure in failures:
 			push_error(str(failure))
@@ -133,6 +134,14 @@ func _test_save_migration_shape() -> void:
 	_expect(int(migrated.get("profile", {}).get("loop_index", 0)) == 2, "legacy loop index migrates to profile")
 	_expect(bool(migrated.get("profile", {}).get("persistent_memory_flags", {}).get("mf_test", false)), "legacy persistent flags migrate to profile")
 	_expect(str(migrated.get("meta", {}).get("phase", "")) == "night_map", "legacy state summary migrates to meta")
+
+func _test_tutorial_skip_start() -> void:
+	var state = RunState.new()
+	var director = RunDirector.new()
+	director.setup(state, 1, false)
+	director.begin_new_run(false)
+	_expect(state.loop_index == 2, "tutorial skip starts from loop 2 rules")
+	_expect(state.phase == "event", "tutorial skip still opens fixed day event")
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
