@@ -234,6 +234,8 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - purpose:
   - GPT が `03_Enemies` の採否・役割・調整案を埋めるための現状整理。
   - JSON 変更はまだ行わず、まず `desired_role`, `keep_or_change`, `tuning`, `intended_pressure` を埋める。
+- reference:
+  - `docs/BATTLE_TURN_REPORT.md`
 - enemies:
   - `enm_small_shadow` / 小さな影: common, HP 36, pattern `a_swipe -> a_swipe -> a_glare`, pressure: 6 damage / weak 1
   - `enm_whisper` / ささやき: common, HP 32, pattern `a_sink -> a_prick -> a_prick`, pressure: vulnerable 1 / 5 damage
@@ -265,6 +267,8 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - purpose:
   - GPT が `04_Bosses` の採否・ギミック役割・調整案を埋めるための現状整理。
   - JSON 変更はまだ行わず、まず `desired_role`, `main_threat`, `expected_counterplay`, `memory_choice_impact` を埋める。
+- reference:
+  - `docs/BATTLE_TURN_REPORT.md`
 - bosses:
   - `boss1_alley_shadow` / 路地の影: Day2, HP 140, pattern `small_hit -> barrier -> combo -> big_hit`, specials: `pursuit_on_many_cards`, pressure: pursuit / weak / multi-hit
   - `boss2_night_nurse` / 夜の看護師: Day2, HP 160, pattern `inject -> drip -> check -> pulse -> white_lamp`, specials: none, pressure: sedate / heal+block / weak+vulnerable / curse
