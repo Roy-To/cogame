@@ -27,6 +27,11 @@ echo "== Data references =="
 echo "== Spec regression =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/spec_regression.gd
 
+echo "== Save reload simulation =="
+COGAME_SIM_SEED=1337 \
+COGAME_SIM_SLOT=1 \
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/simulate_run.gd
+
 echo "== Multi-seed simulation =="
 summary_file="$(mktemp)"
 trap 'rm -f "$summary_file"' EXIT
@@ -36,6 +41,7 @@ for seed in $SEEDS; do
   output="$(
     COGAME_SIM_SEED="$seed" \
     COGAME_SIM_SLOT=1 \
+    COGAME_SIM_VERIFY_RELOAD=0 \
     "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/simulate_run.gd
   )"
   echo "$output"

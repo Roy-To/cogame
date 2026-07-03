@@ -7,14 +7,7 @@ var statuses = {}
 var failures = []
 var warnings = []
 
-var allowed_missing_relics = {
-	"rel_soft_shoes": true,
-	"rel_bandage": true,
-	"rel_student_badge": true,
-	"rel_door_chain": true,
-	"rel_keyring": true,
-	"rel_mirror_tape": true
-}
+var allowed_missing_relics = {}
 
 var pseudo_statuses = {
 	"debuff": true,

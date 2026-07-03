@@ -408,17 +408,34 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `scripts/dev/check.sh`
 - result:
   - JSON syntax: ok
-  - Data reference checks: ok with known warnings
+  - Data reference checks: ok
   - Spec regression checks: ok
+  - Save reload simulation: ok
   - Multi-seed simulation: 5 seeds passed
-  - aggregate: `runs=5 avg_steps=310.20 avg_battles=10.00 avg_battle_turns=4.41 max_battle_turns=21 avg_hp=52.60 avg_mp=128.00 avg_st=36.40`
+  - aggregate: `runs=5 avg_steps=318.40 avg_battles=10.20 avg_battle_turns=4.69 max_battle_turns=20 avg_hp=58.40 avg_mp=110.60 avg_st=43.00`
 - known_warnings:
-  - `bosses[0].victory_memory_choice.write.relic_id`: `rel_soft_shoes`
-  - `bosses[1].victory_memory_choice.write.relic_id`: `rel_bandage`
-  - `bosses[2].victory_memory_choice.write.relic_id`: `rel_student_badge`
-  - `bosses[3].victory_memory_choice.write.relic_id`: `rel_door_chain`
-  - `bosses[4].victory_memory_choice.write.relic_id`: `rel_keyring`
-  - `bosses[5].victory_memory_choice.write.relic_id`: `rel_mirror_tape`
+  - none
 - follow_up_for_gpt:
-  - 上記6件の `write` 報酬を、既存レリックへ置換するか、レリックを復活追加するか、別報酬に変えるか決める。
-  - 決まったら `data_reference_check.gd` の `allowed_missing_relics` から対象IDを削除する。
+  - 2026-07-03 に既存レリックへ置換して解消済み。詳細は `DONE-2026-07-03: Boss write relic references` を参照。
+
+### DONE-2026-07-03: Boss write relic references
+
+- status: done
+- source: Codex
+- changed_files:
+  - `data/bosses.json`
+  - `scripts/dev/data_reference_check.gd`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - ボス勝利後の `write` 報酬が存在しない `rel_*` レリックを参照していた6件を、既存の boss レリックへ置換した。
+  - `boss1_alley_shadow`: `rel_soft_shoes` -> `boss3_scarlet_ring`
+  - `boss2_night_nurse`: `rel_bandage` -> `boss2_white_sheet`
+  - `boss3_sand_classroom`: `rel_student_badge` -> `boss4_attendance_pin`
+  - `boss4_endless_corridor`: `rel_door_chain` -> `boss4_corridor_lantern`
+  - `boss5_keyring_shadow`: `rel_keyring` -> `boss6_void_watch`
+  - `boss6_mirror_room`: `rel_mirror_tape` -> `boss6_cracked_handmirror`
+  - `data_reference_check.gd` の `allowed_missing_relics` を空にし、今後の missing relic 参照は失敗扱いにした。
+- verification:
+  - `scripts/dev/check.sh`
+- result:
+  - Data reference checks: ok without warnings

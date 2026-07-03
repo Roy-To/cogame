@@ -86,10 +86,10 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-      "write": {
-        "relic_id": "rel_soft_shoes",
-        "st_add": 15
-      }
+    "write": {
+      "relic_id": "boss3_scarlet_ring",
+      "st_add": 15
+    }
     }
   },
   {
@@ -196,10 +196,10 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-      "write": {
-        "relic_id": "rel_bandage",
-        "st_add": 15
-      }
+    "write": {
+      "relic_id": "boss2_white_sheet",
+      "st_add": 15
+    }
     }
   },
   {
@@ -303,10 +303,10 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-      "write": {
-        "relic_id": "rel_student_badge",
-        "st_add": 15
-      }
+    "write": {
+      "relic_id": "boss4_attendance_pin",
+      "st_add": 15
+    }
     }
   },
   {
@@ -382,10 +382,10 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-      "write": {
-        "relic_id": "rel_door_chain",
-        "st_add": 15
-      }
+    "write": {
+      "relic_id": "boss4_corridor_lantern",
+      "st_add": 15
+    }
     }
   },
   {
@@ -471,10 +471,10 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-      "write": {
-        "relic_id": "rel_keyring",
-        "st_add": 15
-      }
+    "write": {
+      "relic_id": "boss6_void_watch",
+      "st_add": 15
+    }
     }
   },
   {
@@ -572,10 +572,10 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-      "write": {
-        "relic_id": "rel_mirror_tape",
-        "st_add": 15
-      }
+    "write": {
+      "relic_id": "boss6_cracked_handmirror",
+      "st_add": 15
+    }
     }
   },
   {
