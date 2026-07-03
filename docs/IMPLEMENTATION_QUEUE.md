@@ -287,6 +287,996 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - Final boss は route ごとの役割として見る。
   - 新 special を足す案は `status: draft` のままにする。
 
+### GPT Fill Targets 回答: Enemies / Bosses 方針
+
+- status: ready
+- priority: high
+- source: ChatGPT + `docs/BATTLE_TURN_REPORT.md`
+- target_files:
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- decision:
+  - full-run common は常時 3-6 turns を厳守しない。
+  - isolated common は 3-6 turns、full-run common はデッキ/レリック成長後なら 2-4 turns 程度まで短縮を許容する。
+  - 理由: 後半の通常敵まで毎回長いとテンポが重くなる。通常敵は「役割を見せる」「HPを削る」「状態異常を試す」戦闘であり、後半は処理速度が上がってよい。
+  - `elv_white_order` は追加 bump しない。5.67 turns は目標下限に近く、sedate + vulnerable + multi-hit の役割が既に強い。
+  - `boss3_sand_classroom` は維持。isolated では上限寄りだが、full-run では許容範囲。プレイテストで Day4 が長い場合のみ再検討。
+  - Final boss は draft 扱いで別レビューする。isolated final はルート別デッキ/レリック/HP到達状況を反映しないため、現時点でHPや火力を確定変更しない。
+
+---
+
+### QUEUE-001B: Enemies 役割・採否・調整方針
+
+#### ENEMY-enm_small_shadow: 小さな影
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_small_shadow`
+- current_snapshot:
+  - tier: common
+  - max_hp: 40
+  - pattern: `a_swipe -> a_swipe -> a_glare`
+  - actions:
+    - `a_swipe`: 6 damage
+    - `a_glare`: weak 1
+- desired_role:
+  - Day1-2 基準敵。攻撃と弱体の基本を見せる。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 最初に「攻撃を受ける / weakを受ける」を理解させる役として必要。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 12 damage / 3 actions
+  - status_pressure: weak
+  - target_battle_turns: isolated 3-4 / full-run 2-3
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - Day1 common で事故らないこと。
+  - weak 表示が理解できること。
+- notes:
+  - full-run で短く終わってよい基準敵。
+
+#### ENEMY-enm_whisper: ささやき
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_whisper`
+- current_snapshot:
+  - tier: common
+  - max_hp: 40
+  - pattern: `a_sink -> a_prick -> a_prick`
+  - actions:
+    - `a_sink`: vulnerable 1
+    - `a_prick`: 5 damage
+- desired_role:
+  - vulnerable 入門敵。次ターン被ダメ増加を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 低火力だが、vulnerable後の小攻撃で「受ける順番」を学ばせられる。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 10 damage / 3 actions
+  - status_pressure: vulnerable
+  - target_battle_turns: isolated 3-4 / full-run 2-3
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - vulnerableが理不尽に感じないこと。
+  - 防御カードの価値が見えること。
+- notes:
+  - 後半では早く倒されてよい。
+
+#### ENEMY-enm_paper_doll: 紙人形
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_paper_doll`
+- current_snapshot:
+  - tier: common
+  - max_hp: 40
+  - pattern: `a_fold -> a_poke -> a_poke`
+  - actions:
+    - `a_fold`: block 8
+    - `a_poke`: 7 damage
+- desired_role:
+  - 防御敵。Blockを張る敵を早めに殴る判断を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 通常敵の中で「火力を出すターン」を要求できる。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 14 damage / 3 actions
+  - status_pressure: none
+  - target_battle_turns: isolated 3-4 / full-run 2-4
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - Blockで長引きすぎないこと。
+  - 攻撃札追加後に処理速度が上がること。
+- notes:
+  - HPではなくBlockで硬さを出す役。
+
+#### ENEMY-enm_fluorescent: 蛍光灯
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_fluorescent`
+- current_snapshot:
+  - tier: common
+  - max_hp: 42
+  - pattern: `a_flicker -> a_buzz`
+  - actions:
+    - `a_flicker`: 4 damage + `curse_noise`
+    - `a_buzz`: weak 1
+- desired_role:
+  - 呪い入門敵。低火力だがデッキ汚染を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: HPや火力ではなく、戦闘後の不快感とデッキ管理を担当する。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 4 damage / 2 actions
+  - status_pressure: curse / weak
+  - target_battle_turns: isolated 3 / full-run 2-3
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - `curse_noise` が増えすぎないこと。
+  - 呪い付与前に倒す選択が成立すること。
+- notes:
+  - 火力を上げない。役割はHP削りではなくデッキ圧。
+
+#### ENEMY-enm_key_piece: 鍵の欠片
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_key_piece`
+- current_snapshot:
+  - tier: common
+  - max_hp: 42
+  - pattern: `a_ping -> a_shine -> a_ping`
+  - actions:
+    - `a_ping`: 4 damage
+    - `a_shine`: block 6
+- desired_role:
+  - 軽量テンポ敵。低火力・小Blockで安全な通常戦を作る。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 重い敵ばかりにしないための息抜き枠。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 8 damage / 3 actions
+  - status_pressure: none
+  - target_battle_turns: isolated 3-4 / full-run 2-3
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - 報酬戦として軽すぎても許容。
+  - 後半のテンポを壊さないこと。
+- notes:
+  - これ以上HPを盛らない。
+
+#### ENEMY-enm_mirror_shard: 鏡の破片
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_mirror_shard`
+- current_snapshot:
+  - tier: common
+  - max_hp: 42
+  - pattern: `a_charge -> a_cut -> a_cut`
+  - actions:
+    - `a_charge`: reflect 2
+    - `a_cut`: 8 damage
+- desired_role:
+  - reflect 入門敵。攻撃連打への軽いブレーキ。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 反射を通常敵で一度見せ、Day6 / Final の鏡系へ接続する。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 16 damage / 3 actions
+  - status_pressure: reflect
+  - target_battle_turns: isolated 3 / full-run 2-3
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - reflectが攻撃デッキを殺しすぎないこと。
+  - intent上で反射が理解できること。
+- notes:
+  - 反射値は上げない。
+
+#### ENEMY-enm_curtain_breath: カーテンの息
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_curtain_breath`
+- current_snapshot:
+  - tier: common
+  - max_hp: 40
+  - pattern: `a_brush -> a_wrap -> a_press`
+  - actions:
+    - `a_brush`: 7 damage
+    - `a_wrap`: block 7
+    - `a_press`: vulnerable 1
+- desired_role:
+  - 複合基準敵。攻撃・防御・vulnerableを一巡で見せる。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 短く終わるが、通常敵の基本要素が揃っている。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 7 damage / 3 actions
+  - status_pressure: vulnerable
+  - target_battle_turns: isolated 3 / full-run 2-3
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - full-runで短すぎても問題なし。
+  - vulnerable後に次ループへ入った時の圧を見る。
+- notes:
+  - commonの「軽い複合練習」枠。
+
+#### ENEMY-enm_rollcall_mark: 点呼の印
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `enm_rollcall_mark`
+- current_snapshot:
+  - tier: common
+  - max_hp: 44
+  - pattern: `a_tap -> a_mark -> a_hide`
+  - actions:
+    - `a_tap`: 5x2 damage
+    - `a_mark`: weak 1
+    - `a_hide`: block 8
+- desired_role:
+  - 多段攻撃 + 弱体 + 防御の中盤寄りcommon。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: Blockのタイミングとmulti-hitの受け方を試せる。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 10 damage / 3 actions
+  - status_pressure: weak
+  - target_battle_turns: isolated 3 / full-run 2-4
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - multi-hitがBlock計算上わかりやすいこと。
+  - weak後の火力低下が体感できること。
+- notes:
+  - 中盤以降のcommon抽選に寄せたい候補。
+
+#### ENEMY-elv_corridor_guard: 廊下の番
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `elv_corridor_guard`
+- current_snapshot:
+  - tier: elite
+  - max_hp: 90
+  - pattern: `a_hit -> a_plate -> a_shove`
+  - actions:
+    - `a_hit`: 12 damage
+    - `a_plate`: block 14
+    - `a_shove`: 9 damage + weak 1
+- desired_role:
+  - エリート基準敵。火力・防御・弱体の総合チェック。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: isolated 8Tでエリート目標内。基準として優秀。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 21 damage / 3 actions
+  - status_pressure: weak
+  - target_battle_turns: 7-9
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - 報酬に見合う被弾圧があること。
+  - 防御ターンに火力を合わせられること。
+- notes:
+  - 他elite調整の基準にする。
+
+#### ENEMY-elv_white_order: 白い規則
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `elv_white_order`
+- current_snapshot:
+  - tier: elite
+  - max_hp: 100
+  - pattern: `a_check -> a_inject -> a_pulse`
+  - actions:
+    - `a_check`: vulnerable 2
+    - `a_inject`: 10 damage + sedate 1
+    - `a_pulse`: 7x2 damage
+- desired_role:
+  - 行動阻害エリート。vulnerable / sedate 下での防御計画を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: isolated 5.67Tで下限に近いが、sedateの体感リスクが高いため追加強化しない。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 24 damage / 3 actions
+  - status_pressure: vulnerable / sedate
+  - target_battle_turns: 6-8
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - sedateが不快すぎないこと。
+  - 5-6T撃破でも被弾リスクが残ること。
+- notes:
+  - 追加bumpはしない。プレイテストで弱い場合のみ HP +4〜+8 を draft 再検討。
+
+#### ENEMY-elv_keyring: 鍵束
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `elv_keyring`
+- current_snapshot:
+  - tier: elite
+  - max_hp: 96
+  - pattern: `a_rattle -> a_jam -> a_lock`
+  - actions:
+    - `a_rattle`: weak 2
+    - `a_jam`: 14 damage
+    - `a_lock`: special lock
+- desired_role:
+  - カードロック入門エリート。Day6ボスの前段練習。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: isolated 8Tで良好。特殊ギミックの予習として必要。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 14 damage + lock / 3 actions
+  - status_pressure: weak / lock
+  - target_battle_turns: 7-9
+- implementation_notes:
+  - 既存special前提。追加ランタイム変更なし。
+- test:
+  - lockの解除条件がUI/ログで理解できること。
+  - Day6ボスの学習になっていること。
+- notes:
+  - lock数や解除条件は現状維持。
+
+#### ENEMY-elv_mirror_roomlet: 小さな鏡の部屋
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `elv_mirror_roomlet`
+- current_snapshot:
+  - tier: elite
+  - max_hp: 92
+  - pattern: `a_peek -> a_crack -> a_release`
+  - actions:
+    - `a_peek`: weak 1
+    - `a_crack`: 13 damage + `curse_grit`
+    - `a_release`: special release
+- desired_role:
+  - 鏡系エリート。curseと特殊解放行動で長期デッキ圧を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: isolated 6.33Tで目標内。Day6鏡ボスへの導線になる。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 13 damage + curse / 3 actions
+  - status_pressure: weak / curse / special
+  - target_battle_turns: 6-8
+- implementation_notes:
+  - 既存special前提。追加ランタイム変更なし。
+- test:
+  - curse付与が過剰でないこと。
+  - special releaseの意味がログで追えること。
+- notes:
+  - HPではなくcurse圧で重さを出す。
+
+#### ENEMY-elv_stair_echo: 階段の残響
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-001A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/enemies.json`
+- target_ids:
+  - `elv_stair_echo`
+- current_snapshot:
+  - tier: elite
+  - max_hp: 88
+  - pattern: `a_drop -> a_wait -> a_ring -> a_punish`
+  - actions:
+    - `a_drop`: 12 damage
+    - `a_wait`: block 14
+    - `a_ring`: sedate 1
+    - `a_punish`: 16 damage + vulnerable 1
+- desired_role:
+  - 予告大技エリート。溜め後の防御・バースト判断を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: isolated 6Tで下限だが、4手周期の大技が役割として明確。
+- tuning:
+  - max_hp: 維持
+  - pattern: 維持
+  - action_changes:
+    - none
+- intended_pressure:
+  - player_damage_per_cycle: 28 damage / 4 actions
+  - status_pressure: sedate / vulnerable
+  - target_battle_turns: 6-8
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - `a_punish` 前に防御準備できること。
+  - 6T撃破でも大技を一度見る可能性があること。
+- notes:
+  - HP追加より、プレイログで大技到達率を見る。
+
+---
+
+### QUEUE-002B: Bosses 役割・採否・調整方針
+
+#### BOSS-boss1_alley_shadow: 路地の影
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss1_alley_shadow`
+- current_snapshot:
+  - boss_day_pool: 2
+  - max_hp: 140
+  - pattern_or_phases:
+    - `small_hit -> barrier -> combo -> big_hit`
+  - specials:
+    - `pursuit_on_many_cards`
+  - victory_memory_choice:
+    - touch / seal / write: 維持
+- desired_role:
+  - Day2 基準ボス。カードを使いすぎると追撃されることを試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: full-run / isolatedともに目標内。Day2で最初の「敵ギミック」を見せる役。
+- tuning:
+  - max_hp: 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - `pursuit_on_many_cards`: 維持
+- memory_choice_impact:
+  - touch_reward: 維持
+  - seal_reward: 維持
+  - write_reward: 維持
+  - route_pressure: 初回記憶選択で TRUE / fiction / safety の方向を作る。
+- intended_pressure:
+  - target_battle_turns: 9-12
+  - main_threat: damage / pursuit
+  - expected_counterplay: block / 手札使用枚数の抑制 / burst
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - pursuitがログとintentで理解できること。
+  - Day2到達時に理不尽な敗北率にならないこと。
+- notes:
+  - 追撃値の追加強化はしない。
+
+#### BOSS-boss2_night_nurse: 夜の看護師
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss2_night_nurse`
+- current_snapshot:
+  - boss_day_pool: 2
+  - max_hp: 150
+  - pattern_or_phases:
+    - `inject -> drip -> check -> pulse -> white_lamp`
+  - specials:
+    - none
+  - victory_memory_choice:
+    - touch / seal / write: 維持
+- desired_role:
+  - Day2 デバフ理解ボス。sedate / weak / vulnerable / curse を総合的に見せる。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 直近調整で長すぎ問題は緩和済み。Day2候補としては重めだが役割が明確。
+- tuning:
+  - max_hp: 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - none
+- memory_choice_impact:
+  - touch_reward: 維持
+  - seal_reward: 維持
+  - write_reward: 維持
+  - route_pressure: デバフ/呪い後に、記憶選択でさらにリスクを取るかを問う。
+- intended_pressure:
+  - target_battle_turns: 10-13
+  - main_threat: debuff / curse
+  - expected_counterplay: cleanse / block / 短期火力
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - sedate + curse がDay2で重すぎないこと。
+  - `drip` の回復/Blockが長期化しすぎないこと。
+- notes:
+  - 追加HP減少は不要。長く感じる場合はHPではなく回復/Blockを見る。
+
+#### BOSS-boss3_sand_classroom: 砂の教室
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss3_sand_classroom`
+- current_snapshot:
+  - boss_day_pool: 4
+  - max_hp: 175
+  - pattern_or_phases:
+    - `attack -> defend -> debuff -> double`
+  - specials:
+    - `task_deadline`
+  - victory_memory_choice:
+    - touch / seal / write: 維持
+- desired_role:
+  - Day4 deadlineボス。制限時間・タスク圧の中で火力計画を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: isolatedでは上限寄りだが、full-run平均は許容。現データでは即変更不要。
+- tuning:
+  - max_hp: 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - `task_deadline`: 維持
+- memory_choice_impact:
+  - touch_reward: 維持
+  - seal_reward: 維持
+  - write_reward: 維持
+  - route_pressure: Day4時点でST/Distortion管理を強く意識させる。
+- intended_pressure:
+  - target_battle_turns: 10-14
+  - main_threat: deadline / debuff
+  - expected_counterplay: burst / deck control / 防御しすぎない判断
+- implementation_notes:
+  - JSON だけで可能。現時点では変更不要。
+- test:
+  - Day4実プレイで長く感じるか。
+  - deadlineが理解でき、納得できる負け方になるか。
+- notes:
+  - プレイテストで長い場合のみ `max_hp -10` または deadline猶予調整を draft 化。
+
+#### BOSS-boss4_endless_corridor: 終わらない廊下
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss4_endless_corridor`
+- current_snapshot:
+  - boss_day_pool: 4
+  - max_hp: 195
+  - pattern_or_phases:
+    - `hit -> guard -> big`
+  - specials:
+    - `corridor_loop`
+  - victory_memory_choice:
+    - touch / seal / write: 維持
+- desired_role:
+  - Day4 防御・重打点ボス。ループする廊下の圧と、守るターンの判断を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: full-run 11.33T / isolated 11Tで安定。Day4候補として良い。
+- tuning:
+  - max_hp: 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - `corridor_loop`: 維持
+- memory_choice_impact:
+  - touch_reward: 維持
+  - seal_reward: 維持
+  - write_reward: 維持
+  - route_pressure: 長めの戦闘後に、ST安全化か報酬/歪みを選ばせる。
+- intended_pressure:
+  - target_battle_turns: 10-12
+  - main_threat: damage / block / loop
+  - expected_counterplay: block / big hit予告への対応 / burst
+- implementation_notes:
+  - 既存special前提。追加ランタイム変更なし。
+- test:
+  - `corridor_loop` の効果がログで理解できること。
+  - heavy hit前の防御判断が成立すること。
+- notes:
+  - HPは高めだがターン数は安定。維持。
+
+#### BOSS-boss5_keyring_shadow: 鍵束の影
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss5_keyring_shadow`
+- current_snapshot:
+  - boss_day_pool: 6
+  - max_hp: 170
+  - pattern_or_phases:
+    - `probe -> creak -> keysound -> lockdown`
+  - specials:
+    - `card_locking`
+  - victory_memory_choice:
+    - touch / seal / write: 維持
+- desired_role:
+  - Day6 カードロックボス。完成しかけたデッキの依存カードを止められた時の対応を試す。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: 直近調整後、full-run 8Tで良好。isolatedは長めだがギミック上許容。
+- tuning:
+  - max_hp: 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - `card_locking`: 維持
+- memory_choice_impact:
+  - touch_reward: 維持
+  - seal_reward: 維持
+  - write_reward: 維持
+  - route_pressure: Day6の最後に、リスクを取ってTRUE条件へ寄せるかの圧を作る。
+- intended_pressure:
+  - target_battle_turns: 8-12
+  - main_threat: lock / debuff
+  - expected_counterplay: deck control / 代替火力 / block
+- implementation_notes:
+  - 既存special前提。追加ランタイム変更なし。
+- test:
+  - lock_count 1で十分に体感できること。
+  - lock解除条件がUI/ログで理解できること。
+- notes:
+  - これ以上の弱体化はギミックを薄めるため不要。
+
+#### BOSS-boss6_mirror_room: 鏡の部屋
+
+- status: ready
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss6_mirror_room`
+- current_snapshot:
+  - boss_day_pool: 6
+  - max_hp: 230
+  - pattern_or_phases:
+    - `peek -> crack -> release -> still -> close_voice`
+  - specials:
+    - `reflect_charge`
+  - victory_memory_choice:
+    - touch / seal / write: 維持
+- desired_role:
+  - Day6 反射・呪いボス。攻撃偏重デッキに一度立ち止まらせる。
+- keep_or_change:
+  - 採否: 維持
+  - 理由: HPは高いが isolated 8T / full-run 7.17Tで短め。反射と呪いが主役。
+- tuning:
+  - max_hp: 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - `reflect_charge`: 維持
+- memory_choice_impact:
+  - touch_reward: 維持
+  - seal_reward: 維持
+  - write_reward: 維持
+  - route_pressure: Day6時点の最終的な記憶選択を迫る。
+- intended_pressure:
+  - target_battle_turns: 8-11
+  - main_threat: reflect / curse / debuff
+  - expected_counterplay: 攻撃タイミング調整 / cleanse / block
+- implementation_notes:
+  - 既存special前提。追加ランタイム変更なし。
+- test:
+  - reflect releaseが唐突に見えないこと。
+  - curseが最終日前に重すぎないこと。
+- notes:
+  - 数値上は短めだが、Day6の役割として維持。
+
+#### BOSS-boss7_true_core: 記憶の本体
+
+- status: draft
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss7_true_core`
+- current_snapshot:
+  - boss_day_pool: final
+  - max_hp: 250
+  - pattern_or_phases:
+    - phases: 3
+  - specials:
+    - none
+  - victory_memory_choice:
+    - none
+- desired_role:
+  - Final TRUE 総合試験。Touchを重ねたプレイヤーに、弱体・脆弱・火力上昇を総合的に受けさせる。
+- keep_or_change:
+  - 採否: 要判断
+  - 理由: isolatedでは10Tだが avg_hp_after 0.00。route-specific状態なしでは危険度を確定できない。
+- tuning:
+  - max_hp: tentative 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - none
+- memory_choice_impact:
+  - touch_reward: Finalの到達条件側で評価
+  - seal_reward: none
+  - write_reward: none
+  - route_pressure: TRUE到達に必要なtouch選択の代償が、最終戦のリスクとして返る。
+- intended_pressure:
+  - target_battle_turns: route-state込みで 9-12
+  - main_threat: damage / vulnerable / weak / fury
+  - expected_counterplay: block / cleanse / memory cards / 完成デッキの総合力
+- implementation_notes:
+  - draft。現時点でJSON変更しない。
+  - route-specific final benchmarkが必要。
+- test:
+  - TRUE到達想定デッキ/レリック/HPで勝率を見る。
+  - TRUE FAILが理不尽でなく納得できること。
+- notes:
+  - 先に `simulate_run.gd` でfinal到達時の実デッキを保存して評価する。
+
+#### BOSS-boss7_normal_self: 曖昧な自分
+
+- status: draft
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss7_normal_self`
+- current_snapshot:
+  - boss_day_pool: final
+  - max_hp: 170
+  - pattern_or_phases:
+    - `slash -> guard -> burst -> focus`
+  - specials:
+    - `mirror_self`
+  - victory_memory_choice:
+    - none
+- desired_role:
+  - Final NORMAL 自己確認戦。強すぎないが、守りと火力のバランスを最後に確認する。
+- keep_or_change:
+  - 採否: 要判断
+  - 理由: isolated 13.67Tで上限寄り、avg_hp_after 3.67で危険度高め。NORMAL到達時の実デッキで再評価する。
+- tuning:
+  - max_hp: tentative 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - `mirror_self`: 維持。ただし既存ランタイム挙動確認が必要。
+- memory_choice_impact:
+  - touch_reward: none
+  - seal_reward: none
+  - write_reward: none
+  - route_pressure: touch不足/Distortion低〜中のルートで、構築の素直さを試す。
+- intended_pressure:
+  - target_battle_turns: route-state込みで 8-11
+  - main_threat: block / multi-hit / fury
+  - expected_counterplay: block / burst / 自己強化前に削る
+- implementation_notes:
+  - draft。現時点でJSON変更しない。
+  - `mirror_self` が既存specialとして安定しているか確認。
+- test:
+  - NORMAL到達時の平均HPで勝てること。
+  - TRUE/fictionより理不尽に難しくならないこと。
+- notes:
+  - 必要なら後で HP -10〜-20 を検討。ただし今は保留。
+
+#### BOSS-boss7_fiction_world: 理想の世界
+
+- status: draft
+- priority: high
+- source: ChatGPT / `QUEUE-002A` / `BATTLE_TURN_REPORT`
+- target_files:
+  - `data/bosses.json`
+- target_ids:
+  - `boss7_fiction_world`
+- current_snapshot:
+  - boss_day_pool: final
+  - max_hp: 270
+  - pattern_or_phases:
+    - phases: 2
+  - specials:
+    - none
+  - victory_memory_choice:
+    - none
+- desired_role:
+  - Final FICTION 歪み完成戦。高HP・反射・furyで、理想世界に閉じる重さを出す。
+- keep_or_change:
+  - 採否: 要判断
+  - 理由: isolated 9.33Tだが avg_hp_after 0.00。ターン数だけではなく敗北リスクが高い。
+- tuning:
+  - max_hp: tentative 維持
+  - pattern_or_phase_changes:
+    - none
+  - action_changes:
+    - none
+  - special_changes:
+    - none
+- memory_choice_impact:
+  - touch_reward: none
+  - seal_reward: none
+  - write_reward: none
+  - route_pressure: write/Distortion寄りの代償が、最終戦の反射・fury圧として返る。
+- intended_pressure:
+  - target_battle_turns: route-state込みで 9-12
+  - main_threat: reflect / vulnerable / fury
+  - expected_counterplay: 攻撃タイミング調整 / block / deck control
+- implementation_notes:
+  - draft。現時点でJSON変更しない。
+  - route-specific final benchmarkが必要。
+- test:
+  - fiction到達時の実デッキで、勝利ED/崩壊EDの比率を見る。
+  - reflectで攻撃寄りデッキが即死しないこと。
+- notes:
+  - HP 270は重いが、fiction routeの到達感として一旦保留。
+
+---
+
+### QUEUE-002C: Final Boss route-state benchmark を追加する
+
+- status: draft
+- priority: high
+- source: ChatGPT / `BATTLE_TURN_REPORT`
+- target_files:
+  - `scripts/dev/simulate_run.gd`
+  - `scripts/dev/battle_benchmark.sh`
+  - `docs/BATTLE_TURN_REPORT.md`
+- target_ids:
+  - `boss7_true_core`
+  - `boss7_normal_self`
+  - `boss7_fiction_world`
+- current:
+  - Final boss は isolated benchmark のみ。
+  - isolated final は route-specific deck / relic / current HP / memory choice history を反映していない。
+- change:
+  - まだ実装しない。
+  - まず仕様案として、final到達時の run state を保存し、その状態から各Finalを再戦できる benchmark を検討する。
+- reason:
+  - Finalはターン数だけでなく、到達時HP・デッキ完成度・Touch/Distortion経路で難度が大きく変わる。
+- test:
+  - TRUE / NORMAL / FICTION それぞれの到達サンプルを 5 seed 以上保存。
+  - final勝率、平均残HP、平均ターン、敗北ED比率を見る。
+- notes:
+  - 新しいspecialやAI変更はまだ入れない。
+  - FinalのHP/火力調整はこの結果後に行う。
+
 ### QUEUE-003: Relics の既存 42 件だけを整理する
 
 - status: ready
@@ -622,3 +1612,18 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - notes:
   - `boss5_keyring_shadow` can still be slightly long in isolated benchmark, but further changes would materially alter the card-locking gimmick; wait for GPT/playtest direction.
   - full-run common battles remain generally short because deck/relic growth compresses late common fights. Avoid raising all common HP blindly until target turn policy is confirmed.
+
+### DONE-2026-07-04: GPT handoff battle report refresh
+
+- status: done
+- source: Codex, `scripts/dev/battle_balance_summary.sh`
+- changed_files:
+  - `docs/BATTLE_TURN_REPORT.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - 2026-07-04 の small enemy/boss outlier tuning 後のデータで `docs/BATTLE_TURN_REPORT.md` を再生成した。
+  - full-run aggregate、isolated benchmark aggregate、balance findings、GPT fill targets を現行値に更新した。
+- verification:
+  - `scripts/dev/battle_balance_summary.sh`
+- result:
+  - Latest full-run / isolated / balance findings reflected in `docs/BATTLE_TURN_REPORT.md`.
