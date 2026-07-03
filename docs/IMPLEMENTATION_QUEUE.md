@@ -523,3 +523,25 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - result:
   - All checks passed.
   - 並行 simulation で `WARNING` / `Failed` 行なし。
+
+### DONE-2026-07-03: Battle turn report tooling
+
+- status: done
+- source: Codex
+- changed_files:
+  - `scripts/dev/simulate_run.gd`
+  - `scripts/dev/battle_turn_report.sh`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - `simulate_run.gd` に敵ID/ボスIDごとの戦闘ターン集計 `battle_turns_by_enemy` を追加した。
+  - `COGAME_SIM_BATTLE_LOG=1` のとき、戦闘ごとの TSV 行 `battle_row` を出力するようにした。
+  - 複数seedを回して、敵/ボスごとの `count`, `avg_turns`, `max_turns`, `avg_hp_after` を集計する `scripts/dev/battle_turn_report.sh` を追加した。
+- usage:
+  - `scripts/dev/battle_turn_report.sh`
+  - `COGAME_BATTLE_REPORT_SEEDS="101 202 303" scripts/dev/battle_turn_report.sh`
+- verification:
+  - `COGAME_BATTLE_REPORT_SEEDS="101 202 303" scripts/dev/battle_turn_report.sh`
+  - `scripts/dev/check.sh`
+- result:
+  - Battle turn rows/aggregate output: ok
+  - All checks passed.

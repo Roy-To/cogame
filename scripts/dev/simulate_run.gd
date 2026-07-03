@@ -15,16 +15,20 @@ var battle_turn_total = 0
 var battle_turn_max = 0
 var in_battle = false
 var current_battle_peak_turn = 0
+var current_battle_info = {}
+var battle_turns_by_enemy = {}
 var battle_kinds = {}
 var boss_names = []
 var sim_seed = 1337
 var sim_slot = 1
 var verify_reload = true
+var print_battle_log = false
 
 func _init() -> void:
 	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
 	sim_slot = int(OS.get_environment("COGAME_SIM_SLOT")) if OS.has_environment("COGAME_SIM_SLOT") else 1
 	verify_reload = OS.get_environment("COGAME_SIM_VERIFY_RELOAD") != "0" if OS.has_environment("COGAME_SIM_VERIFY_RELOAD") else true
+	print_battle_log = OS.get_environment("COGAME_SIM_BATTLE_LOG") == "1" if OS.has_environment("COGAME_SIM_BATTLE_LOG") else false
 	save_manager.delete_save(sim_slot)
 	_boot_fresh(sim_seed)
 	_run()
@@ -452,6 +456,13 @@ func _track_battle_phase(final_pass: bool = false) -> void:
 			var kind = str(state.battle.get("kind", "unknown"))
 			battle_kinds[kind] = int(battle_kinds.get(kind, 0)) + 1
 			var enemy = state.battle.get("enemy", {})
+			current_battle_info = {
+				"day": state.day,
+				"kind": kind,
+				"id": str(enemy.get("id", str(enemy.get("name", kind)))),
+				"name": str(enemy.get("name", kind)),
+				"max_hp": int(state.battle.get("enemy_max_hp", enemy.get("max_hp", 0)))
+			}
 			if kind == "boss" or kind == "final":
 				boss_names.append(str(enemy.get("name", kind)))
 		current_battle_peak_turn = max(current_battle_peak_turn, int(state.battle.get("turn", 1)))
@@ -460,7 +471,36 @@ func _track_battle_phase(final_pass: bool = false) -> void:
 			if in_battle:
 				battle_turn_total += current_battle_peak_turn
 				battle_turn_max = max(battle_turn_max, current_battle_peak_turn)
+				_record_battle_turns()
 				in_battle = false
+				current_battle_info = {}
+
+func _record_battle_turns() -> void:
+	var enemy_id = str(current_battle_info.get("id", "unknown"))
+	if enemy_id == "":
+		enemy_id = "unknown"
+	var item = battle_turns_by_enemy.get(enemy_id, {
+		"id": enemy_id,
+		"name": str(current_battle_info.get("name", enemy_id)),
+		"kind": str(current_battle_info.get("kind", "unknown")),
+		"count": 0,
+		"turn_total": 0,
+		"turn_max": 0
+	})
+	item["count"] = int(item.get("count", 0)) + 1
+	item["turn_total"] = int(item.get("turn_total", 0)) + current_battle_peak_turn
+	item["turn_max"] = max(int(item.get("turn_max", 0)), current_battle_peak_turn)
+	battle_turns_by_enemy[enemy_id] = item
+	if print_battle_log:
+		print("battle_row\t%d\t%s\t%s\t%s\t%d\t%d\t%d" % [
+			sim_seed,
+			str(current_battle_info.get("kind", "unknown")),
+			enemy_id,
+			str(current_battle_info.get("name", enemy_id)),
+			current_battle_peak_turn,
+			int(current_battle_info.get("day", 0)),
+			state.hp
+		])
 
 func _print_summary() -> void:
 	var avg_turns = float(battle_turn_total) / max(1, battle_count)
@@ -475,7 +515,25 @@ func _print_summary() -> void:
 	print("max_battle_turns %d" % battle_turn_max)
 	print("battle_kinds %s" % JSON.stringify(battle_kinds))
 	print("bosses %s" % JSON.stringify(boss_names))
+	print("battle_turns_by_enemy %s" % JSON.stringify(_battle_turn_summary()))
 	print("day %d loop %d hp %d mp %d touch %d distortion %d st %d" % [state.day, state.loop_index, state.hp, state.mp, state.touch_count, state.distortion, state.st])
+
+func _battle_turn_summary() -> Array:
+	var result = []
+	var keys = battle_turns_by_enemy.keys()
+	keys.sort()
+	for key_variant in keys:
+		var item = battle_turns_by_enemy[key_variant]
+		var count = int(item.get("count", 0))
+		result.append({
+			"id": str(item.get("id", key_variant)),
+			"name": str(item.get("name", key_variant)),
+			"kind": str(item.get("kind", "unknown")),
+			"count": count,
+			"avg_turns": float(item.get("turn_total", 0)) / max(1, count),
+			"max_turns": int(item.get("turn_max", 0))
+		})
+	return result
 
 func _pressure_to_st(amount: int) -> int:
 	return amount * max(1, int(director.data.backflow_events.get("pressure_to_st_multiplier", 6)))
