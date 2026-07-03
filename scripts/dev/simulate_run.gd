@@ -23,12 +23,14 @@ var sim_seed = 1337
 var sim_slot = 1
 var verify_reload = true
 var print_battle_log = false
+var battle_only_id = ""
 
 func _init() -> void:
 	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
 	sim_slot = int(OS.get_environment("COGAME_SIM_SLOT")) if OS.has_environment("COGAME_SIM_SLOT") else 1
 	verify_reload = OS.get_environment("COGAME_SIM_VERIFY_RELOAD") != "0" if OS.has_environment("COGAME_SIM_VERIFY_RELOAD") else true
 	print_battle_log = OS.get_environment("COGAME_SIM_BATTLE_LOG") == "1" if OS.has_environment("COGAME_SIM_BATTLE_LOG") else false
+	battle_only_id = OS.get_environment("COGAME_SIM_BATTLE_ONLY_ID") if OS.has_environment("COGAME_SIM_BATTLE_ONLY_ID") else ""
 	save_manager.delete_save(sim_slot)
 	_boot_fresh(sim_seed)
 	_run()
@@ -39,9 +41,14 @@ func _boot_fresh(seed: int) -> void:
 	director.setup(state, sim_slot, false)
 	director.rng.seed = seed
 	director.begin_new_run()
+	if battle_only_id != "":
+		_start_battle_only()
 	director.save_run()
 
 func _run() -> void:
+	if battle_only_id != "":
+		_run_battle_only()
+		return
 	while state.phase != "ended" and steps < 5000:
 		steps += 1
 		_track_battle_phase()
@@ -55,6 +62,56 @@ func _run() -> void:
 		quit(1)
 	_print_summary()
 	quit()
+
+func _run_battle_only() -> void:
+	while state.phase == "battle" and steps < 2000:
+		steps += 1
+		_track_battle_phase()
+		var choice = _choose_battle_action()
+		if choice["cmd"] == "card":
+			director.play_battle_card(choice["index"])
+		else:
+			director.end_battle_turn()
+	_track_battle_phase(true)
+	if state.phase == "battle":
+		push_error("Battle-only simulation did not finish within step budget: %s" % battle_only_id)
+		quit(1)
+	_print_summary()
+	quit()
+
+func _start_battle_only() -> void:
+	var enemy = _find_battle_only_enemy(battle_only_id)
+	if enemy.is_empty():
+		push_error("Battle-only enemy not found: %s" % battle_only_id)
+		quit(1)
+	var kind = _battle_only_kind(enemy)
+	state.day = _battle_only_day(enemy, kind)
+	state.hp = state.max_hp
+	director._start_battle(kind, enemy)
+
+func _find_battle_only_enemy(enemy_id: String) -> Dictionary:
+	for enemy_variant in director.data.enemies:
+		var enemy = _ensure_dict(enemy_variant)
+		if str(enemy.get("id", "")) == enemy_id:
+			return enemy.duplicate(true)
+	if director.data.bosses_by_id.has(enemy_id):
+		return _ensure_dict(director.data.bosses_by_id[enemy_id]).duplicate(true)
+	return {}
+
+func _battle_only_kind(enemy: Dictionary) -> String:
+	var enemy_id = str(enemy.get("id", ""))
+	if enemy_id.begins_with("boss7_") or str(enemy.get("final_route", "")) != "":
+		return "final"
+	if str(enemy.get("tier", "")) == "boss" or int(enemy.get("boss_day_pool", 0)) > 0:
+		return "boss"
+	return str(enemy.get("tier", "common"))
+
+func _battle_only_day(enemy: Dictionary, kind: String) -> int:
+	if kind == "final":
+		return 7
+	if kind == "boss":
+		return int(enemy.get("boss_day_pool", 2))
+	return 7 if kind == "elite" else 1
 
 func _match_phase() -> void:
 	match state.phase:
@@ -537,3 +594,6 @@ func _battle_turn_summary() -> Array:
 
 func _pressure_to_st(amount: int) -> int:
 	return amount * max(1, int(director.data.backflow_events.get("pressure_to_st_multiplier", 6)))
+
+func _ensure_dict(value) -> Dictionary:
+	return value if typeof(value) == TYPE_DICTIONARY else {}

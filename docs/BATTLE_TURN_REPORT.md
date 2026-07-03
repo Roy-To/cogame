@@ -56,3 +56,52 @@ elite	elv_white_order	白い規則	3	2.00	2	76.67
 - Review `boss2_night_nurse` first if Day2 boss length feels too high.
 - Review `boss1_alley_shadow` after `boss2_night_nurse`; it may be acceptable if Day2 should have one long boss and one medium boss.
 - Use this report together with `docs/IMPLEMENTATION_QUEUE.md` `QUEUE-001A` / `QUEUE-002A`.
+
+## Isolated Battle Benchmark
+
+Command:
+
+```bash
+scripts/dev/battle_benchmark.sh
+```
+
+Default seeds:
+
+```text
+101 202 303
+```
+
+This benchmark forces one enemy/boss ID at a time against the current simulation deck/AI. It is useful for coverage because every enemy and boss appears, but it does not include full-run deck growth, relic timing, route state, or HP attrition.
+
+```tsv
+kind	id	name	count	avg_turns	max_turns	avg_hp_after
+boss	boss5_keyring_shadow	鍵束の影	3	18.00	22	70.00
+boss	boss2_night_nurse	夜の看護師	3	15.67	16	47.00
+boss	boss3_sand_classroom	砂の教室	3	14.00	15	34.67
+boss	boss1_alley_shadow	路地の影	3	10.33	11	20.00
+boss	boss4_endless_corridor	終わらない廊下	3	9.67	10	70.00
+boss	boss6_mirror_room	鏡の部屋	3	8.00	8	70.00
+common	enm_curtain_breath	カーテンの息	3	3.00	4	67.00
+common	enm_paper_doll	紙人形	3	3.00	3	64.33
+common	enm_rollcall_mark	点呼の印	3	3.00	4	61.33
+common	enm_fluorescent	蛍光灯	3	2.33	3	70.00
+common	enm_small_shadow	小さな影	3	2.33	3	68.67
+common	enm_key_piece	鍵の欠片	3	2.00	2	68.67
+common	enm_mirror_shard	鏡の破片	3	2.00	2	70.00
+common	enm_whisper	ささやき	3	2.00	2	70.00
+elite	elv_corridor_guard	廊下の番	3	8.00	8	37.67
+elite	elv_keyring	鍵束	3	8.00	9	44.67
+elite	elv_mirror_roomlet	小さな鏡の部屋	3	6.33	7	26.00
+elite	elv_stair_echo	階段の残響	3	6.00	6	38.00
+elite	elv_white_order	白い規則	3	4.67	5	42.33
+final	boss7_normal_self	曖昧な自分	3	13.00	13	5.33
+final	boss7_true_core	記憶の本体	3	9.67	10	0.00
+final	boss7_fiction_world	理想の世界	3	9.33	10	0.00
+```
+
+Benchmark read notes:
+
+- Isolated common enemies land closer to 2-3 turns than the full-run report. `enm_curtain_breath`, `enm_paper_doll`, and `enm_rollcall_mark` are the longest common group.
+- Isolated elites mostly hit the 6-8 turn range. `elv_white_order` is the short outlier at 4.67 turns.
+- Isolated boss pressure is not the same as full-run pressure. `boss5_keyring_shadow` becomes very long in isolation, while it was moderate in the full-run sample.
+- Final bosses are beatable/near-lethal for the current simulation AI in isolation; `avg_hp_after` at 0.00 means the benchmark ended with the player at 0 HP in those samples and should be interpreted as high risk, not just turn length.

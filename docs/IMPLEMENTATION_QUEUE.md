@@ -549,3 +549,26 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - result:
   - Battle turn rows/aggregate output: ok
   - All checks passed.
+
+### DONE-2026-07-03: Isolated battle benchmark tooling
+
+- status: done
+- source: Codex
+- changed_files:
+  - `scripts/dev/simulate_run.gd`
+  - `scripts/dev/battle_benchmark.sh`
+  - `docs/BATTLE_TURN_REPORT.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - `COGAME_SIM_BATTLE_ONLY_ID` を追加し、任意の enemy/boss ID を単体戦闘として強制実行できるようにした。
+  - 全 enemy/boss を複数seedで個別実行し、`count`, `avg_turns`, `max_turns`, `avg_hp_after` を出す `scripts/dev/battle_benchmark.sh` を追加した。
+  - `docs/BATTLE_TURN_REPORT.md` に isolated benchmark の集計結果と読み取りメモを追記した。
+- usage:
+  - `scripts/dev/battle_benchmark.sh`
+  - `COGAME_BATTLE_BENCH_IDS="enm_small_shadow boss2_night_nurse" COGAME_BATTLE_BENCH_SEEDS="101 202 303" scripts/dev/battle_benchmark.sh`
+- verification:
+  - `scripts/dev/battle_benchmark.sh`
+  - `scripts/dev/check.sh`
+- result:
+  - Isolated benchmark rows/aggregate output: ok
+  - All checks passed.
