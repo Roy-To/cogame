@@ -26,29 +26,23 @@ func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 	_ensure_save_dir()
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	var path = _slot_path(resolved_slot)
-	var temp_path = "%s.tmp" % path
+	var temp_path = _temp_slot_path(resolved_slot)
 	var wrapped = normalize_payload(payload, resolved_slot)
 	var updated_at = int(Time.get_unix_time_from_system())
 	wrapped["updated_at_unix"] = updated_at
 	var meta = _ensure_dict(wrapped.get("meta", {}))
 	meta["updated_at_unix"] = updated_at
 	wrapped["meta"] = meta
-	if FileAccess.file_exists(temp_path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	var save_text = JSON.stringify(wrapped)
+	_remove_stale_temp_files(resolved_slot)
 	var file = FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
 		push_warning("Failed to open save file for write: %s" % temp_path)
-		return false
-	file.store_string(JSON.stringify(wrapped))
+		return _write_save_direct(path, save_text)
+	file.store_string(save_text)
 	file.flush()
 	file = null
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var rename_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(path))
-	if rename_error != OK:
-		push_warning("Failed to move temp save file into place: %s" % path)
-		return false
-	return true
+	return _commit_temp_save(temp_path, path, save_text)
 
 func load_game(slot_id: int = -1) -> Dictionary:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
@@ -66,9 +60,7 @@ func delete_save(slot_id: int = -1) -> void:
 	var path = _slot_path(resolved_slot)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var temp_path = "%s.tmp" % path
-	if FileAccess.file_exists(temp_path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	_remove_stale_temp_files(resolved_slot)
 
 func list_slots() -> Array:
 	var results = []
@@ -190,11 +182,56 @@ func _slot_path(slot_id: int = -1) -> String:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	return "%s/slot_%d.json" % [SAVE_DIR, resolved_slot]
 
+func _temp_slot_path(slot_id: int) -> String:
+	return "%s.%d.%d.tmp" % [_slot_path(slot_id), Time.get_ticks_usec(), get_instance_id()]
+
 func _sanitize_slot(slot_id: int) -> int:
 	return clampi(slot_id, 1, SLOT_COUNT)
 
 func _ensure_save_dir() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
+
+func _commit_temp_save(temp_path: String, path: String, save_text: String) -> bool:
+	if FileAccess.file_exists(path):
+		var remove_error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		if remove_error != OK:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+			if _write_save_direct(path, save_text):
+				return true
+			push_warning("Failed to remove old save before replace: %s" % path)
+			return false
+	var rename_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(path))
+	if rename_error == OK:
+		return true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	if _write_save_direct(path, save_text):
+		return true
+	push_warning("Failed to move temp save file into place: %s" % path)
+	return false
+
+func _write_save_direct(path: String, save_text: String) -> bool:
+	var file = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_warning("Failed to open save file for direct write: %s" % path)
+		return false
+	file.store_string(save_text)
+	file.flush()
+	file = null
+	return true
+
+func _remove_stale_temp_files(slot_id: int) -> void:
+	var dir = DirAccess.open(SAVE_DIR)
+	if dir == null:
+		return
+	var prefix = "slot_%d.json." % _sanitize_slot(slot_id)
+	var legacy_temp_name = "slot_%d.json.tmp" % _sanitize_slot(slot_id)
+	dir.list_dir_begin()
+	var file_name = dir.get_next()
+	while file_name != "":
+		if file_name == legacy_temp_name or (file_name.begins_with(prefix) and file_name.ends_with(".tmp")):
+			dir.remove(file_name)
+		file_name = dir.get_next()
+	dir.list_dir_end()
 
 func _migrate_legacy_save_if_needed() -> void:
 	if not FileAccess.file_exists(LEGACY_SAVE_PATH):

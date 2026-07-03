@@ -439,3 +439,26 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `scripts/dev/check.sh`
 - result:
   - Data reference checks: ok without warnings
+
+### DONE-2026-07-03: SaveManager 保存警告対策
+
+- status: done
+- source: Codex
+- changed_files:
+  - `scripts/core/save_manager.gd`
+  - `scripts/dev/spec_regression.gd`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - 保存時の一時ファイル名を `slot_N.json.tmp` 固定から、tick と instance id を含む一意名へ変更した。
+  - 旧形式と新形式の stale temp を保存前/削除時に掃除するようにした。
+  - 一時ファイルの置換に失敗しても、直書きフォールバックが成功した場合は警告を出さないようにした。
+  - 直書きフォールバックまで失敗した場合だけ、保存失敗として警告する。
+  - SaveManager の連続保存回帰テストを追加し、最新 payload が残ることと temp が残らないことを確認するようにした。
+- verification:
+  - `scripts/dev/check.sh`
+  - same-slot parallel simulation smoke:
+    - seed 101 / slot 1
+    - seed 202 / slot 1
+- result:
+  - All checks passed.
+  - 並行 simulation で `WARNING` / `Failed` 行なし。

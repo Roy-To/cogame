@@ -12,6 +12,7 @@ func _init() -> void:
 	_test_memory_choice_effects()
 	_test_final_route_thresholds()
 	_test_save_migration_shape()
+	_test_save_manager_repeated_writes()
 	_test_tutorial_skip_start()
 	_test_ending_profile_persistence()
 	_test_relic_pools_do_not_include_legacy_boss()
@@ -140,6 +141,35 @@ func _test_save_migration_shape() -> void:
 	_expect(migrated.get("profile", {}).has("statistics"), "legacy profile gets statistics")
 	_expect(str(migrated.get("meta", {}).get("phase", "")) == "night_map", "legacy state summary migrates to meta")
 
+func _test_save_manager_repeated_writes() -> void:
+	var manager = SaveManager.new()
+	manager.delete_save(2)
+	for i in range(8):
+		var ok = manager.save_game({
+			"profile": {
+				"loop_index": 1,
+				"persistent_memory_flags": {},
+				"tutorial_cleared": false,
+				"seen_endings": [],
+				"statistics": {}
+			},
+			"run": {
+				"day": i + 1,
+				"phase": "day",
+				"loop_index": 1,
+				"hp": 70 - i,
+				"max_hp": 70,
+				"mp": 10 + i,
+				"st": i
+			},
+			"meta": {}
+		}, 2)
+		_expect(ok, "save manager repeated write succeeds")
+	var payload = manager.load_game(2)
+	_expect(int(payload.get("run", {}).get("day", 0)) == 8, "save manager keeps latest repeated write")
+	_expect(not _slot_has_temp_files(2), "save manager cleans temp files")
+	manager.delete_save(2)
+
 func _test_tutorial_skip_start() -> void:
 	var state = RunState.new()
 	var director = RunDirector.new()
@@ -192,6 +222,22 @@ func _array_count(items, value: String) -> int:
 		if str(item) == value:
 			count += 1
 	return count
+
+func _slot_has_temp_files(slot_id: int) -> bool:
+	var dir = DirAccess.open("user://saves")
+	if dir == null:
+		return false
+	var prefix = "slot_%d.json." % slot_id
+	var legacy_temp_name = "slot_%d.json.tmp" % slot_id
+	dir.list_dir_begin()
+	var file_name = dir.get_next()
+	while file_name != "":
+		if file_name == legacy_temp_name or (file_name.begins_with(prefix) and file_name.ends_with(".tmp")):
+			dir.list_dir_end()
+			return true
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	return false
 
 func _expect(condition: bool, message: String) -> void:
 	if not condition:
