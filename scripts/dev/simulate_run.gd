@@ -401,6 +401,7 @@ func _score_relic(relic: Dictionary) -> int:
 	score += int(passive.get("attack_damage_add", 0)) * 9
 	score += int(passive.get("block_card_block_add", 0)) * 7
 	score += int(passive.get("skill_play_heal_add", 0)) * 8
+	score += int(passive.get("turn_start_enemy_damage", 0)) * 8
 	score += int(passive.get("turn_start_random_enemy_damage", 0)) * 8
 	score += int(passive.get("turn_start_random_hand_cost_down", 0)) * 12
 	score += int(passive.get("first_hit_damage_reduction", 0)) * 8
@@ -408,6 +409,8 @@ func _score_relic(relic: Dictionary) -> int:
 	score += int(passive.get("question_bonus_positive_choices", 0)) * 8
 	score += int(round(float(passive.get("rest_heal_ratio_add", 0.0)) * 60.0))
 	score += int(passive.get("shop_remove_free", 0)) * 5
+	if passive.has("shop_remove_cost_mul"):
+		score += int(round((1.0 - float(passive.get("shop_remove_cost_mul", 1.0))) * 10.0))
 	score += int(passive.get("shop_remove_extra", 0)) * 5
 	score += int(passive.get("turn_start_block_roll_amount", 0) * float(passive.get("turn_start_block_roll_chance", 0.0)) * 3.0)
 	score += _status_bundle_score(passive.get("battle_start_enemy_statuses", []))

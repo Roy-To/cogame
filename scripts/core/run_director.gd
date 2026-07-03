@@ -232,7 +232,13 @@ func shop_remove_cost() -> int:
 	if _shop_has_free_remove():
 		return 0
 	var shop = _ensure_dict(data.run_config.get("shop", {}))
-	return int(shop.get("remove_cost_mp", 2))
+	var base_cost = int(shop.get("remove_cost_mp", 2))
+	var multiplier = 1.0
+	for relic_id_variant in state.relics:
+		var passive = _ensure_dict(data.get_relic(str(relic_id_variant)).get("passive", {}))
+		if passive.has("shop_remove_cost_mul"):
+			multiplier *= float(passive.get("shop_remove_cost_mul", 1.0))
+	return maxi(1, int(ceil(float(base_cost) * multiplier)))
 
 func shop_remove_remaining() -> int:
 	return maxi(0, shop_remove_limit() - state.shop_remove_used)
@@ -1372,10 +1378,12 @@ func _apply_battle_effect(effect: Dictionary, actor_side: String, default_target
 func _deal_damage(attacker_side: String, target_side: String, amount: int, times: int) -> void:
 	for _i in range(times):
 		var dmg = amount
+		var consume_pursuit = false
 		if _status_value(attacker_side, "weak") > 0:
 			dmg = int(floor(dmg * 0.75))
 		if attacker_side == "enemy":
 			dmg += _enemy_attack_bonus()
+			consume_pursuit = _status_value("enemy", "pursuit") > 0
 		if _status_value(target_side, "vulnerable") > 0:
 			dmg = int(round(dmg * 1.5))
 		if target_side == "enemy":
@@ -1384,6 +1392,8 @@ func _deal_damage(attacker_side: String, target_side: String, amount: int, times
 			dmg = _apply_player_damage_modifiers(dmg)
 		dmg = maxi(0, dmg)
 		var dealt = _apply_damage_to_side(target_side, dmg)
+		if consume_pursuit:
+			_remove_status("enemy", "pursuit")
 		if attacker_side == "player":
 			_battle()["turn_player_damage"] = int(_battle().get("turn_player_damage", 0)) + dealt
 		if target_side == "enemy" and int(_battle().get("enemy_hp", 0)) <= 0:
@@ -1432,6 +1442,9 @@ func _add_status(side: String, status_id: String, amount: int) -> void:
 	_set_status_map(side, statuses)
 
 func _remove_status(side: String, status_id: String, amount: int = -1) -> void:
+	if status_id == "debuff":
+		_remove_debuffs(side, amount)
+		return
 	var statuses = _status_map(side)
 	if not statuses.has(status_id):
 		return
@@ -1441,6 +1454,19 @@ func _remove_status(side: String, status_id: String, amount: int = -1) -> void:
 		statuses[status_id] = int(statuses.get(status_id, 0)) - amount
 		if int(statuses[status_id]) <= 0:
 			statuses.erase(status_id)
+	_set_status_map(side, statuses)
+
+func _remove_debuffs(side: String, amount: int = -1) -> void:
+	var statuses = _status_map(side)
+	for status_id in ["weak", "vulnerable", "sedate"]:
+		if not statuses.has(status_id):
+			continue
+		if amount < 0:
+			statuses.erase(status_id)
+		else:
+			statuses[status_id] = int(statuses.get(status_id, 0)) - amount
+			if int(statuses[status_id]) <= 0:
+				statuses.erase(status_id)
 	_set_status_map(side, statuses)
 
 func _status_value(side: String, status_id: String) -> int:
@@ -2343,7 +2369,7 @@ func _apply_relic_turn_start_effects() -> void:
 		var roll_chance = float(passive.get("turn_start_block_roll_chance", 0.0))
 		if roll_amount > 0 and roll_chance > 0.0 and rng.randf() <= roll_chance:
 			roll_block += roll_amount
-	var poke_damage = _relic_bonus_total("turn_start_random_enemy_damage")
+	var poke_damage = _relic_bonus_total("turn_start_enemy_damage") + _relic_bonus_total("turn_start_random_enemy_damage")
 	if poke_damage > 0 and state.phase == "battle":
 		state.log_event("レリック効果が先に走る。")
 		_deal_damage("player", "enemy", poke_damage, 1)

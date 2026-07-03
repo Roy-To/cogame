@@ -1538,7 +1538,9 @@ func _effect_summary(effect_value) -> String:
 		"status_add":
 			return "%s +%d" % [str(effect.get("status", effect.get("status_id", "状態"))), amount]
 		"status_remove":
-			return "%s -%d" % [str(effect.get("status", effect.get("status_id", "状態"))), amount]
+			var status_id = str(effect.get("status", effect.get("status_id", "状態")))
+			var status_label = "全デバフ" if status_id == "debuff" else status_id
+			return "%s -%d" % [status_label, amount]
 		"hand_discard_random":
 			return "手札破棄 +%d" % amount
 		"queue_backflow_roll":

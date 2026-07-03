@@ -79,12 +79,12 @@
     "name": "虚ろな瞳の仮面",
     "pool": "elite",
     "rarity": "uncommon",
-    "desc": "戦闘開始時、敵全体に虚弱1T。",
+    "desc": "戦闘開始時、敵単体に脆弱2T。",
     "passive": {
       "battle_start_enemy_statuses": [
         {
           "status": "vulnerable",
-          "stacks": 1
+          "stacks": 2
         }
       ]
     }
@@ -115,9 +115,9 @@
     "name": "永劫の砂時計",
     "pool": "elite",
     "rarity": "rare",
-    "desc": "ターン開始時、ランダムな敵に3ダメージ。",
+    "desc": "ターン開始時、敵単体に3ダメージ。",
     "passive": {
-      "turn_start_random_enemy_damage": 3
+      "turn_start_enemy_damage": 3
     }
   },
   {
@@ -176,9 +176,9 @@
     "name": "銀の鈴",
     "pool": "shop",
     "rarity": "uncommon",
-    "desc": "ショップでカード削除が1回無料。",
+    "desc": "ショップのカード削除費用が半額になる。",
     "passive": {
-      "shop_remove_free": 1
+      "shop_remove_cost_mul": 0.5
     }
   },
   {
@@ -186,9 +186,9 @@
     "name": "霧のランタン",
     "pool": "shop",
     "rarity": "uncommon",
-    "desc": "休憩マスHP回復量+10%。",
+    "desc": "休憩マスHP回復量+30%。",
     "passive": {
-      "rest_heal_ratio_add": 0.1
+      "rest_heal_ratio_add": 0.3
     }
   },
   {
@@ -206,12 +206,12 @@
     "name": "血錆の護符",
     "pool": "shop",
     "rarity": "uncommon",
-    "desc": "戦闘開始時、敵全体に弱体+1。",
+    "desc": "戦闘開始時、敵単体に弱体2T。",
     "passive": {
       "battle_start_enemy_statuses": [
         {
           "status": "weak",
-          "stacks": 1
+          "stacks": 2
         }
       ]
     }
@@ -342,9 +342,9 @@
     "name": "病棟の時計盤",
     "pool": "boss_day2",
     "rarity": "boss",
-    "desc": "エナジー+1、毎ターン最初に受けるダメージ-3。",
+    "desc": "エナジー+1、戦闘中に最初に受けるダメージ-2。",
     "passive": {
-      "first_hit_damage_reduction": 3
+      "first_hit_damage_reduction": 2
     },
     "on_gain_effects": [
       {
@@ -390,9 +390,9 @@
     "name": "狂気の指輪",
     "pool": "boss_day4",
     "rarity": "boss",
-    "desc": "エナジー+1、攻撃カード与ダメ+2。",
+    "desc": "エナジー+1、攻撃カード与ダメ+1。",
     "passive": {
-      "attack_damage_add": 2
+      "attack_damage_add": 1
     },
     "on_gain_effects": [
       {
@@ -422,9 +422,9 @@
     "name": "廊下灯の欠片",
     "pool": "boss_day4",
     "rarity": "boss",
-    "desc": "エナジー+1、ターン開始時ランダムな敵に2ダメージ。",
+    "desc": "エナジー+1、ターン開始時、敵単体に2ダメージ。",
     "passive": {
-      "turn_start_random_enemy_damage": 2
+      "turn_start_enemy_damage": 2
     },
     "on_gain_effects": [
       {
@@ -470,12 +470,12 @@
     "name": "欠けた手鏡",
     "pool": "boss_day6",
     "rarity": "boss",
-    "desc": "エナジー+1、戦闘開始時、敵全体に脆弱+1。",
+    "desc": "エナジー+1、戦闘開始時、敵単体に脆弱2T。",
     "passive": {
       "battle_start_enemy_statuses": [
         {
           "status": "vulnerable",
-          "stacks": 1
+          "stacks": 2
         }
       ]
     },

@@ -155,7 +155,7 @@
   },
   {
     "id": "atk_double_tap",
-    "name": "二度見る",
+    "name": "ダブルストライク",
     "type": "attack",
     "rarity": "common",
     "cost": 1,
@@ -215,15 +215,15 @@
     "id": "skl_clear_mind",
     "name": "意識を戻す",
     "type": "skill",
-    "rarity": "common",
+    "rarity": "uncommon",
     "cost": 1,
     "target": "actor",
     "tags": [],
-    "text": "弱体を2除去。カードを1枚引く。",
+    "text": "全デバフを2ずつ除去。カードを1枚引く。",
     "effects": [
       {
         "op": "status_remove",
-        "status": "weak",
+        "status": "debuff",
         "stacks": 2,
         "target": "actor"
       },
@@ -238,8 +238,8 @@
       "effects": [
         {
           "op": "status_remove",
-          "status": "weak",
-          "stacks": 99,
+          "status": "debuff",
+          "stacks": -1,
           "target": "actor"
         },
         {
@@ -437,14 +437,14 @@
     "type": "attack",
     "rarity": "uncommon",
     "cost": 2,
-    "target": "all_enemies",
+    "target": "target",
     "tags": [],
-    "text": "敵全体に9ダメージ。",
+    "text": "敵単体に14ダメージ。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 9,
-        "target": "all_enemies"
+        "amount": 14,
+        "target": "target"
       }
     ],
     "upgrade": {
@@ -453,8 +453,8 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 12,
-          "target": "all_enemies"
+          "amount": 18,
+          "target": "target"
         }
       ]
     }
@@ -663,20 +663,20 @@
     "type": "attack",
     "rarity": "rare",
     "cost": 2,
-    "target": "all_enemies",
+    "target": "target",
     "tags": [],
-    "text": "敵全体に14ダメージ。弱体1。",
+    "text": "敵単体に22ダメージ。弱体1。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 14,
-        "target": "all_enemies"
+        "amount": 22,
+        "target": "target"
       },
       {
         "op": "status_add",
         "status": "weak",
         "stacks": 1,
-        "target": "all_enemies"
+        "target": "target"
       }
     ],
     "upgrade": {
@@ -685,14 +685,14 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 18,
-          "target": "all_enemies"
+          "amount": 28,
+          "target": "target"
         },
         {
           "op": "status_add",
           "status": "weak",
           "stacks": 1,
-          "target": "all_enemies"
+          "target": "target"
         }
       ]
     }
@@ -791,16 +791,16 @@
     "type": "memory",
     "rarity": "memory",
     "cost": 2,
-    "target": "all_enemies",
+    "target": "target",
     "tags": [
       "memory"
     ],
-    "text": "【記憶】敵全体に15ダメージ。戦闘後、逆流+1。",
+    "text": "【記憶】敵単体に30ダメージ。戦闘後、逆流+1。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 15,
-        "target": "all_enemies"
+        "amount": 30,
+        "target": "target"
       }
     ],
     "after_combat_effects": [
@@ -819,8 +819,8 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 19,
-          "target": "all_enemies"
+          "amount": 38,
+          "target": "target"
         }
       ],
       "after_combat_effects": [
@@ -973,22 +973,22 @@
     "type": "memory",
     "rarity": "memory",
     "cost": 1,
-    "target": "all_enemies",
+    "target": "target",
     "tags": [
       "memory"
     ],
-    "text": "【記憶】敵全体に12ダメージ。弱体2。戦闘後、逆流+1。",
+    "text": "【記憶】敵単体に24ダメージ。弱体2。戦闘後、逆流+1。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 12,
-        "target": "all_enemies"
+        "amount": 24,
+        "target": "target"
       },
       {
         "op": "status_add",
         "status": "weak",
         "stacks": 2,
-        "target": "all_enemies"
+        "target": "target"
       }
     ],
     "after_combat_effects": [
@@ -1007,14 +1007,14 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 15,
-          "target": "all_enemies"
+          "amount": 30,
+          "target": "target"
         },
         {
           "op": "status_add",
           "status": "weak",
           "stacks": 2,
-          "target": "all_enemies"
+          "target": "target"
         }
       ],
       "after_combat_effects": [
@@ -1481,16 +1481,16 @@
     "type": "memory",
     "rarity": "memory",
     "cost": 1,
-    "target": "all_enemies",
+    "target": "target",
     "tags": [
       "memory"
     ],
-    "text": "【記憶】敵全体に8ダメージ。カードを1枚引く。戦闘後、逆流+1。",
+    "text": "【記憶】敵単体に14ダメージ。カードを1枚引く。戦闘後、逆流+1。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 8,
-        "target": "all_enemies"
+        "amount": 14,
+        "target": "target"
       },
       {
         "op": "draw",
@@ -1513,8 +1513,8 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 11,
-          "target": "all_enemies"
+          "amount": 18,
+          "target": "target"
         },
         {
           "op": "draw",
