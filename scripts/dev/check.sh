@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT_DIR"
+
+GODOT_BIN="${GODOT_BIN:-/Applications/Godot.app/Contents/MacOS/Godot}"
+SEEDS="${COGAME_CHECK_SEEDS:-101 202 303 404 505}"
+
+if [[ ! -x "$GODOT_BIN" ]]; then
+  echo "Godot executable not found: $GODOT_BIN" >&2
+  echo "Set GODOT_BIN=/path/to/Godot to override." >&2
+  exit 1
+fi
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq is required for JSON validation." >&2
+  exit 1
+fi
+
+echo "== JSON syntax =="
+jq empty data/*.json
+
+echo "== Data references =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/data_reference_check.gd
+
+echo "== Spec regression =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/spec_regression.gd
+
+echo "== Multi-seed simulation =="
+summary_file="$(mktemp)"
+trap 'rm -f "$summary_file"' EXIT
+
+for seed in $SEEDS; do
+  echo "-- seed $seed --"
+  output="$(
+    COGAME_SIM_SEED="$seed" \
+    COGAME_SIM_SLOT=1 \
+    "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/simulate_run.gd
+  )"
+  echo "$output"
+
+  ending="$(awk '/^ending /{print substr($0, 8)}' <<<"$output" | tail -n 1)"
+  steps="$(awk '/^steps/{print $2}' <<<"$output" | tail -n 1)"
+  battles="$(awk '/^battles/{print $2}' <<<"$output" | tail -n 1)"
+  avg_turns="$(awk '/^avg_battle_turns/{print $2}' <<<"$output" | tail -n 1)"
+  max_turns="$(awk '/^max_battle_turns/{print $2}' <<<"$output" | tail -n 1)"
+  hp="$(awk '/^day/{for (i=1;i<=NF;i++) if ($i=="hp") print $(i+1)}' <<<"$output" | tail -n 1)"
+  mp="$(awk '/^day/{for (i=1;i<=NF;i++) if ($i=="mp") print $(i+1)}' <<<"$output" | tail -n 1)"
+  st="$(awk '/^day/{for (i=1;i<=NF;i++) if ($i=="st") print $(i+1)}' <<<"$output" | tail -n 1)"
+
+  if [[ -z "$steps" || -z "$battles" || -z "$avg_turns" || -z "$max_turns" ]]; then
+    echo "Failed to parse simulation output for seed $seed" >&2
+    exit 1
+  fi
+  printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" "$seed" "$steps" "$battles" "$avg_turns" "$max_turns" "${hp:-0}" "${mp:-0}" "${st:-0}" >> "$summary_file"
+  echo "summary seed=$seed ending=${ending:-unknown} steps=$steps battles=$battles avg_turns=$avg_turns max_turns=$max_turns hp=${hp:-?} mp=${mp:-?} st=${st:-?}"
+done
+
+echo "== Multi-seed aggregate =="
+awk -F '\t' '
+  {
+    count += 1
+    steps += $2
+    battles += $3
+    avg_turns += $4
+    if ($5 > max_turns) max_turns = $5
+    hp += $6
+    mp += $7
+    st += $8
+  }
+  END {
+    if (count == 0) {
+      print "No simulation rows"
+      exit 1
+    }
+    printf "runs=%d avg_steps=%.2f avg_battles=%.2f avg_battle_turns=%.2f max_battle_turns=%d avg_hp=%.2f avg_mp=%.2f avg_st=%.2f\n", count, steps / count, battles / count, avg_turns / count, max_turns, hp / count, mp / count, st / count
+  }
+' "$summary_file"
+
+echo "All checks passed."

@@ -17,25 +17,31 @@ var in_battle = false
 var current_battle_peak_turn = 0
 var battle_kinds = {}
 var boss_names = []
+var sim_seed = 1337
+var sim_slot = 1
+var verify_reload = true
 
 func _init() -> void:
-	save_manager.delete_save(1)
-	_boot_fresh(1337)
+	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
+	sim_slot = int(OS.get_environment("COGAME_SIM_SLOT")) if OS.has_environment("COGAME_SIM_SLOT") else 1
+	verify_reload = OS.get_environment("COGAME_SIM_VERIFY_RELOAD") != "0" if OS.has_environment("COGAME_SIM_VERIFY_RELOAD") else true
+	save_manager.delete_save(sim_slot)
+	_boot_fresh(sim_seed)
 	_run()
 
 func _boot_fresh(seed: int) -> void:
 	state = RunState.new()
 	director = RunDirector.new()
-	director.setup(state, 1, false)
-	director.begin_new_run()
+	director.setup(state, sim_slot, false)
 	director.rng.seed = seed
+	director.begin_new_run()
 	director.save_run()
 
 func _run() -> void:
 	while state.phase != "ended" and steps < 5000:
 		steps += 1
 		_track_battle_phase()
-		if not did_reload and (steps > 40 and (state.phase == "battle" or state.day >= 3)):
+		if verify_reload and not did_reload and (steps > 40 and (state.phase == "battle" or state.day >= 3)):
 			_verify_save_reload()
 		_match_phase()
 		director.save_run()
@@ -92,7 +98,7 @@ func _verify_save_reload() -> void:
 	}
 	var reloaded_state = RunState.new()
 	var reloaded_director = RunDirector.new()
-	reloaded_director.setup(reloaded_state, 1, true)
+	reloaded_director.setup(reloaded_state, sim_slot, true)
 	if reloaded_state.day != snapshot["day"] or reloaded_state.phase != snapshot["phase"] or reloaded_state.loop_index != snapshot["loop_index"] or reloaded_state.hp != snapshot["hp"] or reloaded_state.deck.size() != snapshot["deck_size"]:
 		push_error("Save reload mismatch")
 		quit(1)
@@ -459,15 +465,17 @@ func _track_battle_phase(final_pass: bool = false) -> void:
 func _print_summary() -> void:
 	var avg_turns = float(battle_turn_total) / max(1, battle_count)
 	print("Simulation finished")
-	print("ending", state.ending_id, state.ending_title)
-	print("steps", steps)
-	print("reload_ok", did_reload)
-	print("battles", battle_count)
-	print("avg_battle_turns", avg_turns)
-	print("max_battle_turns", battle_turn_max)
-	print("battle_kinds", JSON.stringify(battle_kinds))
-	print("bosses", JSON.stringify(boss_names))
-	print("day", state.day, "loop", state.loop_index, "hp", state.hp, "mp", state.mp, "touch", state.touch_count, "dist?", state.distortion, "st", state.st)
+	print("seed %d" % sim_seed)
+	print("slot %d" % sim_slot)
+	print("ending %s %s" % [state.ending_id, state.ending_title])
+	print("steps %d" % steps)
+	print("reload_ok %s" % str(did_reload))
+	print("battles %d" % battle_count)
+	print("avg_battle_turns %s" % str(avg_turns))
+	print("max_battle_turns %d" % battle_turn_max)
+	print("battle_kinds %s" % JSON.stringify(battle_kinds))
+	print("bosses %s" % JSON.stringify(boss_names))
+	print("day %d loop %d hp %d mp %d touch %d distortion %d st %d" % [state.day, state.loop_index, state.hp, state.mp, state.touch_count, state.distortion, state.st])
 
 func _pressure_to_st(amount: int) -> int:
 	return amount * max(1, int(director.data.backflow_events.get("pressure_to_st_multiplier", 6)))

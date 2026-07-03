@@ -389,3 +389,36 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - MP 獲得系レリックの数値を再調整するか決める。
   - 未使用 passive の `question_no_enemy` / `question_bonus_positive_choices` を実装するか、効果置換するか決める。
   - `boss6_shadow_tablet` を削除候補にする場合、boss_day4 報酬プールの代替を決める。
+
+### DONE-2026-07-03: Dev verification tooling
+
+- status: done
+- source: Codex
+- changed_files:
+  - `scripts/dev/check.sh`
+  - `scripts/dev/data_reference_check.gd`
+  - `scripts/dev/simulate_run.gd`
+- summary:
+  - `scripts/dev/check.sh` を追加し、JSON構文、データ参照、仕様回帰、複数seedシミュレーションを一括実行できるようにした。
+  - `scripts/dev/data_reference_check.gd` を追加し、カード、レリック、ボス、イベント、ステータスの参照切れを検出できるようにした。
+  - `scripts/dev/simulate_run.gd` が `COGAME_SIM_SEED`, `COGAME_SIM_SLOT`, `COGAME_SIM_VERIFY_RELOAD` を読むようにした。
+  - `simulate_run.gd` のサマリ出力を `key value` 形式に揃え、shell から集計しやすくした。
+  - `simulate_run.gd` の seed 設定を run 開始前に移し、指定 seed の再現性を上げた。
+- verification:
+  - `scripts/dev/check.sh`
+- result:
+  - JSON syntax: ok
+  - Data reference checks: ok with known warnings
+  - Spec regression checks: ok
+  - Multi-seed simulation: 5 seeds passed
+  - aggregate: `runs=5 avg_steps=310.20 avg_battles=10.00 avg_battle_turns=4.41 max_battle_turns=21 avg_hp=52.60 avg_mp=128.00 avg_st=36.40`
+- known_warnings:
+  - `bosses[0].victory_memory_choice.write.relic_id`: `rel_soft_shoes`
+  - `bosses[1].victory_memory_choice.write.relic_id`: `rel_bandage`
+  - `bosses[2].victory_memory_choice.write.relic_id`: `rel_student_badge`
+  - `bosses[3].victory_memory_choice.write.relic_id`: `rel_door_chain`
+  - `bosses[4].victory_memory_choice.write.relic_id`: `rel_keyring`
+  - `bosses[5].victory_memory_choice.write.relic_id`: `rel_mirror_tape`
+- follow_up_for_gpt:
+  - 上記6件の `write` 報酬を、既存レリックへ置換するか、レリックを復活追加するか、別報酬に変えるか決める。
+  - 決まったら `data_reference_check.gd` の `allowed_missing_relics` から対象IDを削除する。
