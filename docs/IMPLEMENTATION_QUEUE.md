@@ -1627,3 +1627,26 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `scripts/dev/battle_balance_summary.sh`
 - result:
   - Latest full-run / isolated / balance findings reflected in `docs/BATTLE_TURN_REPORT.md`.
+
+### DONE-2026-07-04: Final route-state observation tooling
+
+- status: done
+- source: Codex, `QUEUE-002C`
+- changed_files:
+  - `scripts/dev/simulate_run.gd`
+  - `scripts/dev/final_route_report.sh`
+  - `docs/BATTLE_TURN_REPORT.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - `COGAME_SIM_SKIP_TUTORIAL=1` を追加し、loop1 tutorial ending を飛ばした simulation を実行できるようにした。
+  - `COGAME_SIM_FINAL_LOG=1` を追加し、Final entry 時点の route候補、boss_id、HP/MP/ST/Touch/Distortion、deck/relic数をTSV出力できるようにした。
+  - 複数seedで Final entry 状態と ending を集計する `scripts/dev/final_route_report.sh` を追加した。
+  - `docs/BATTLE_TURN_REPORT.md` に Final route-state observation を追記した。
+- verification:
+  - `COGAME_FINAL_REPORT_SEEDS="101 202 303" scripts/dev/final_route_report.sh`
+  - `scripts/dev/final_route_report.sh`
+- result:
+  - 10 seed sample はすべて NORMAL route / `boss7_normal_self` に到達。
+  - NORMAL final は 10/10 clear、avg Final-entry HP 64.00。
+- notes:
+  - TRUE/FICTION は現AIではサンプルが出ていない。Final boss tuning には、TRUE/FICTION を狙う route-specific setup かAI方針変更が必要。

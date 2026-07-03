@@ -24,6 +24,8 @@ var sim_slot = 1
 var verify_reload = true
 var print_battle_log = false
 var battle_only_id = ""
+var skip_tutorial = false
+var print_final_log = false
 
 func _init() -> void:
 	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
@@ -31,6 +33,8 @@ func _init() -> void:
 	verify_reload = OS.get_environment("COGAME_SIM_VERIFY_RELOAD") != "0" if OS.has_environment("COGAME_SIM_VERIFY_RELOAD") else true
 	print_battle_log = OS.get_environment("COGAME_SIM_BATTLE_LOG") == "1" if OS.has_environment("COGAME_SIM_BATTLE_LOG") else false
 	battle_only_id = OS.get_environment("COGAME_SIM_BATTLE_ONLY_ID") if OS.has_environment("COGAME_SIM_BATTLE_ONLY_ID") else ""
+	skip_tutorial = OS.get_environment("COGAME_SIM_SKIP_TUTORIAL") == "1" if OS.has_environment("COGAME_SIM_SKIP_TUTORIAL") else false
+	print_final_log = OS.get_environment("COGAME_SIM_FINAL_LOG") == "1" if OS.has_environment("COGAME_SIM_FINAL_LOG") else false
 	save_manager.delete_save(sim_slot)
 	_boot_fresh(sim_seed)
 	_run()
@@ -40,7 +44,7 @@ func _boot_fresh(seed: int) -> void:
 	director = RunDirector.new()
 	director.setup(state, sim_slot, false)
 	director.rng.seed = seed
-	director.begin_new_run()
+	director.begin_new_run(not skip_tutorial)
 	if battle_only_id != "":
 		_start_battle_only()
 	director.save_run()
@@ -122,10 +126,15 @@ func _match_phase() -> void:
 		"shop":
 			director.resolve_shop(_choose_shop_action())
 		"night_map":
-			director.enter_night_node(_choose_night_node())
+			var night_index = _choose_night_node()
+			if print_final_log and _night_node_kind(night_index) == "final":
+				_print_final_choice_row()
+			director.enter_night_node(night_index)
 		"rest":
 			director.resolve_rest(_choose_rest_action())
 		"final_choice":
+			if print_final_log:
+				_print_final_choice_row()
 			director.resolve_final_choice(true)
 		"battle":
 			var choice = _choose_battle_action()
@@ -264,6 +273,11 @@ func _available_night_nodes() -> Array:
 	if result.is_empty() and state.current_node_index >= 0 and state.current_node_index < state.night_nodes.size():
 		result.append(state.current_node_index)
 	return result
+
+func _night_node_kind(index: int) -> String:
+	if index < 0 or index >= state.night_nodes.size():
+		return ""
+	return str(state.night_nodes[index].get("kind", ""))
 
 func _score_night_node(node: Dictionary) -> int:
 	var hp_ratio = float(state.hp) / float(max(1, state.max_hp))
@@ -573,7 +587,27 @@ func _print_summary() -> void:
 	print("battle_kinds %s" % JSON.stringify(battle_kinds))
 	print("bosses %s" % JSON.stringify(boss_names))
 	print("battle_turns_by_enemy %s" % JSON.stringify(_battle_turn_summary()))
+	print("final_route %s" % str(state.final_route_id))
 	print("day %d loop %d hp %d mp %d touch %d distortion %d st %d" % [state.day, state.loop_index, state.hp, state.mp, state.touch_count, state.distortion, state.st])
+
+func _print_final_choice_row() -> void:
+	var plan = director._resolve_final_route_plan()
+	print("final_choice_row\t%d\t%d\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d" % [
+		sim_seed,
+		state.day,
+		state.loop_index,
+		str(plan.get("route_id", "")),
+		str(plan.get("boss_id", "")),
+		str(plan.get("label", "")),
+		state.hp,
+		state.max_hp,
+		state.mp,
+		state.st,
+		state.touch_count,
+		state.distortion,
+		state.deck.size(),
+		state.relics.size()
+	])
 
 func _battle_turn_summary() -> Array:
 	var result = []

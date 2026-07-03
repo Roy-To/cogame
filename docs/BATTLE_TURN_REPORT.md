@@ -142,3 +142,46 @@ isolated	warn	elite	elv_white_order	白い規則	3	5.67	6	below target 6-10 turn
 - Review `boss3_sand_classroom` only if Day4 boss length feels high in playtest; current data does not force an immediate change.
 - Review final boss risk separately from this report, because isolated final benchmark lacks route-specific deck/relic state.
 - Use this report together with `docs/IMPLEMENTATION_QUEUE.md` `QUEUE-001A` / `QUEUE-002A`.
+
+## Final Route-State Observation
+
+Command:
+
+```bash
+scripts/dev/final_route_report.sh
+```
+
+This report skips the loop1 tutorial route and runs loop2-style simulations with the current simulation AI. It records the state at Final entry, then lets the run finish.
+
+Default seeds:
+
+```text
+101 202 303 404 505 606 707 808 909 1001
+```
+
+```tsv
+seed	day	loop	route_id	boss_id	label	hp	max_hp	mp	st	touch	distortion	deck_size	relic_count	ending_id
+101	7	2	normal	boss7_normal_self	曖昧な自分	60	70	98	38	2	0	20	3	ed_normal_clear
+202	7	2	normal	boss7_normal_self	曖昧な自分	66	70	160	48	2	2	27	5	ed_normal_clear
+303	7	2	normal	boss7_normal_self	曖昧な自分	70	70	102	50	2	1	22	3	ed_normal_clear
+404	7	2	normal	boss7_normal_self	曖昧な自分	70	70	155	20	2	2	30	5	ed_normal_clear
+505	7	2	normal	boss7_normal_self	曖昧な自分	70	70	127	56	2	0	30	3	ed_normal_clear
+606	7	2	normal	boss7_normal_self	曖昧な自分	80	80	157	62	2	3	31	5	ed_normal_clear
+707	7	2	normal	boss7_normal_self	曖昧な自分	60	70	171	0	2	2	31	5	ed_normal_clear
+808	7	2	normal	boss7_normal_self	曖昧な自分	37	70	119	73	2	1	31	2	ed_normal_clear
+909	7	2	normal	boss7_normal_self	曖昧な自分	70	70	171	43	2	2	28	5	ed_normal_clear
+1001	7	2	normal	boss7_normal_self	曖昧な自分	57	70	145	50	2	2	29	5	ed_normal_clear
+```
+
+```tsv
+route_id	boss_id	count	avg_hp	avg_mp	avg_st	avg_touch	avg_distortion	avg_deck_size	avg_relic_count	wins	losses_or_instant
+normal	boss7_normal_self	10	64.00	140.50	44.00	2.00	1.50	27.90	4.10	10	0
+```
+
+Final route read notes:
+
+- Current simulation AI reaches only NORMAL route in this 10-seed sample.
+- TRUE is blocked mainly by route conditions, not final combat data. The AI reaches Touch 2 and high MP, but does not satisfy the TRUE route condition set in this sample.
+- FICTION is not represented because distortion stays low on these runs.
+- NORMAL final appears safe for this AI sample: 10/10 clear, avg Final-entry HP 64.00, avg relic count 4.10.
+- TRUE/FICTION final boss tuning still needs route-specific setup or AI changes that intentionally target those routes.
