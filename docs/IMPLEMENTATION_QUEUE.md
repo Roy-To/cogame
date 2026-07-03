@@ -222,6 +222,67 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - notes:
   - HP 数値だけを先に動かすより、ギミックの役割説明を先に固める。
 
+### QUEUE-001A: Enemies 現状スナップショット
+
+- status: ready
+- priority: high
+- source: Codex data snapshot from `data/enemies.json`
+- target_files:
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- target_ids:
+  - all enemies
+- purpose:
+  - GPT が `03_Enemies` の採否・役割・調整案を埋めるための現状整理。
+  - JSON 変更はまだ行わず、まず `desired_role`, `keep_or_change`, `tuning`, `intended_pressure` を埋める。
+- enemies:
+  - `enm_small_shadow` / 小さな影: common, HP 36, pattern `a_swipe -> a_swipe -> a_glare`, pressure: 6 damage / weak 1
+  - `enm_whisper` / ささやき: common, HP 32, pattern `a_sink -> a_prick -> a_prick`, pressure: vulnerable 1 / 5 damage
+  - `enm_paper_doll` / 紙人形: common, HP 40, pattern `a_fold -> a_poke -> a_poke`, pressure: block 8 / 7 damage
+  - `enm_fluorescent` / 蛍光灯: common, HP 34, pattern `a_flicker -> a_buzz`, pressure: 4 damage + `curse_noise` / weak 1
+  - `enm_key_piece` / 鍵の欠片: common, HP 28, pattern `a_ping -> a_shine -> a_ping`, pressure: 4 damage / block 6
+  - `enm_mirror_shard` / 鏡の破片: common, HP 38, pattern `a_charge -> a_cut -> a_cut`, pressure: reflect 2 / 8 damage
+  - `enm_curtain_breath` / カーテンの息: common, HP 40, pattern `a_brush -> a_wrap -> a_press`, pressure: 7 damage / block 7 / vulnerable 1
+  - `enm_rollcall_mark` / 点呼の印: common, HP 44, pattern `a_tap -> a_mark -> a_hide`, pressure: 5x2 damage / weak 1 / block 8
+  - `elv_corridor_guard` / 廊下の番: elite, HP 90, pattern `a_hit -> a_plate -> a_shove`, pressure: 12 damage / block 14 / 9 damage + weak 1
+  - `elv_white_order` / 白い規則: elite, HP 84, pattern `a_check -> a_inject -> a_pulse`, pressure: vulnerable 2 / 10 damage + sedate 1 / 7x2 damage
+  - `elv_keyring` / 鍵束: elite, HP 96, pattern `a_rattle -> a_jam -> a_lock`, pressure: weak 2 / 14 damage / special lock
+  - `elv_mirror_roomlet` / 小さな鏡の部屋: elite, HP 92, pattern `a_peek -> a_crack -> a_release`, pressure: weak 1 / 13 damage + `curse_grit` / special release
+  - `elv_stair_echo` / 階段の残響: elite, HP 88, pattern `a_drop -> a_wait -> a_ring -> a_punish`, pressure: 12 damage / block 14 / sedate 1 / 16 damage + vulnerable 1
+- next_for_gpt:
+  - 各 enemy に `desired_role` を 1 つ付ける。
+  - common は target 3-6 turns、elite は target 6-10 turns を目安にする。
+  - 採否・調整案が確定した enemy だけ、別項目として `status: ready` にする。
+
+### QUEUE-002A: Bosses 現状スナップショット
+
+- status: ready
+- priority: high
+- source: Codex data snapshot from `data/bosses.json`
+- target_files:
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- target_ids:
+  - all bosses
+- purpose:
+  - GPT が `04_Bosses` の採否・ギミック役割・調整案を埋めるための現状整理。
+  - JSON 変更はまだ行わず、まず `desired_role`, `main_threat`, `expected_counterplay`, `memory_choice_impact` を埋める。
+- bosses:
+  - `boss1_alley_shadow` / 路地の影: Day2, HP 140, pattern `small_hit -> barrier -> combo -> big_hit`, specials: `pursuit_on_many_cards`, pressure: pursuit / weak / multi-hit
+  - `boss2_night_nurse` / 夜の看護師: Day2, HP 160, pattern `inject -> drip -> check -> pulse -> white_lamp`, specials: none, pressure: sedate / heal+block / weak+vulnerable / curse
+  - `boss3_sand_classroom` / 砂の教室: Day4, HP 175, pattern `attack -> defend -> debuff -> double`, specials: `task_deadline`, pressure: deadline punish / weak / vulnerable
+  - `boss4_endless_corridor` / 終わらない廊下: Day4, HP 195, pattern `hit -> guard -> big`, specials: `corridor_loop`, pressure: weak / block / heavy hit
+  - `boss5_keyring_shadow` / 鍵束の影: Day6, HP 210, pattern `probe -> creak -> keysound -> lockdown`, specials: `card_locking`, pressure: weak / vulnerable / card lock / block
+  - `boss6_mirror_room` / 鏡の部屋: Day6, HP 230, pattern `peek -> crack -> release -> still -> close_voice`, specials: `reflect_charge`, pressure: weak / curse / reflect release / vulnerable
+  - `boss7_true_core` / 記憶の本体: Final TRUE, HP 250, phases: 3, specials: none, pressure: escalating damage / vulnerable / weak / fury
+  - `boss7_normal_self` / 曖昧な自分: Final NORMAL, HP 170, pattern `slash -> guard -> burst -> focus`, specials: `mirror_self`, pressure: block / multi-hit / fury
+  - `boss7_fiction_world` / 理想の世界: Final FICTION, HP 270, phases: 2, specials: none, pressure: weak / fury / vulnerable / reflect
+- victory_memory_choice_snapshot:
+  - Day bosses share `touch: flag + memory card + ST +45 + curse`, `seal: ST -20 + upgrade 1`, `write: boss relic + ST +15`.
+  - Final bosses do not define `victory_memory_choice`.
+- next_for_gpt:
+  - 各 boss に `desired_role`, `main_threat`, `expected_counterplay` を必ず付ける。
+  - Final boss は route ごとの役割として見る。
+  - 新 special を足す案は `status: draft` のままにする。
+
 ### QUEUE-003: Relics の既存 42 件だけを整理する
 
 - status: ready
