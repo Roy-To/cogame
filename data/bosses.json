@@ -95,7 +95,7 @@
   {
     "id": "boss2_night_nurse",
     "name": "夜の看護師",
-    "max_hp": 160,
+    "max_hp": 150,
     "tier": "boss",
     "boss_day_pool": 2,
     "actions": {
@@ -120,12 +120,12 @@
         "effects": [
           {
             "op": "hp_heal",
-            "amount": 12,
+            "amount": 6,
             "target": "actor"
           },
           {
             "op": "block_add",
-            "amount": 8,
+            "amount": 4,
             "target": "actor"
           }
         ]
@@ -391,7 +391,7 @@
   {
     "id": "boss5_keyring_shadow",
     "name": "鍵束の影",
-    "max_hp": 210,
+    "max_hp": 170,
     "tier": "boss",
     "boss_day_pool": 6,
     "actions": {
@@ -438,7 +438,7 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 20,
+            "amount": 12,
             "target": "actor"
           }
         ]
@@ -454,8 +454,8 @@
       {
         "id": "card_locking",
         "lock_every": 2,
-        "lock_count": 2,
-        "unlock_block_req": 14,
+        "lock_count": 1,
+        "unlock_block_req": 10,
         "unlock_count": 1
       }
     ],

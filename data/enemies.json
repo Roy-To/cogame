@@ -3,7 +3,7 @@
     "id": "enm_small_shadow",
     "name": "小さな影",
     "tier": "common",
-    "max_hp": 36,
+    "max_hp": 40,
     "actions": {
       "a_swipe": {
         "intent": "attack",
@@ -37,7 +37,7 @@
     "id": "enm_whisper",
     "name": "ささやき",
     "tier": "common",
-    "max_hp": 32,
+    "max_hp": 40,
     "actions": {
       "a_prick": {
         "intent": "attack",
@@ -104,7 +104,7 @@
     "id": "enm_fluorescent",
     "name": "蛍光灯",
     "tier": "common",
-    "max_hp": 34,
+    "max_hp": 42,
     "actions": {
       "a_flicker": {
         "intent": "attack",
@@ -144,7 +144,7 @@
     "id": "enm_key_piece",
     "name": "鍵の欠片",
     "tier": "common",
-    "max_hp": 28,
+    "max_hp": 42,
     "actions": {
       "a_ping": {
         "intent": "attack",
@@ -177,7 +177,7 @@
     "id": "enm_mirror_shard",
     "name": "鏡の破片",
     "tier": "common",
-    "max_hp": 38,
+    "max_hp": 42,
     "actions": {
       "a_cut": {
         "intent": "attack",
@@ -262,7 +262,7 @@
     "id": "elv_white_order",
     "name": "白い規則",
     "tier": "elite",
-    "max_hp": 84,
+    "max_hp": 100,
     "actions": {
       "a_check": {
         "intent": "debuff",

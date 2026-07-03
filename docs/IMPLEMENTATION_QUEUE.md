@@ -591,3 +591,34 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `scripts/dev/battle_balance_summary.sh`
 - result:
   - Balance summary output: ok
+
+### DONE-2026-07-03: Small enemy/boss outlier tuning
+
+- status: done
+- source: Codex, `scripts/dev/battle_balance_summary.sh`
+- changed_files:
+  - `data/enemies.json`
+  - `data/bosses.json`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - 短すぎる common 下位グループを小幅にHP増加した。
+    - `enm_small_shadow`: HP 36 -> 40
+    - `enm_whisper`: HP 32 -> 40
+    - `enm_fluorescent`: HP 34 -> 42
+    - `enm_key_piece`: HP 28 -> 42
+    - `enm_mirror_shard`: HP 38 -> 42
+  - 短めだった elite の `elv_white_order` を HP 84 -> 100 に調整した。
+  - 長めだった `boss2_night_nurse` は HP 160 -> 150、`b2_drip` の heal 12 -> 6 / block 8 -> 4 に調整した。
+  - 長めだった `boss5_keyring_shadow` は HP 210 -> 170、`b5_lockdown` block 20 -> 12、`card_locking.lock_count` 2 -> 1、`unlock_block_req` 14 -> 10 に調整した。
+- verification:
+  - targeted isolated benchmark:
+    - `COGAME_BATTLE_BENCH_IDS="enm_small_shadow enm_whisper enm_fluorescent enm_key_piece enm_mirror_shard elv_white_order boss2_night_nurse boss5_keyring_shadow" COGAME_BATTLE_BENCH_SEEDS="101 202 303" scripts/dev/battle_benchmark.sh`
+  - `scripts/dev/battle_balance_summary.sh`
+  - `scripts/dev/check.sh`
+- result:
+  - targeted benchmark: `boss2_night_nurse` improved to avg 13.00 turns; `boss5_keyring_shadow` improved to avg 14.67 turns.
+  - selected common enemies moved closer to 3 turns in isolated benchmark.
+  - `scripts/dev/check.sh`: All checks passed.
+- notes:
+  - `boss5_keyring_shadow` can still be slightly long in isolated benchmark, but further changes would materially alter the card-locking gimmick; wait for GPT/playtest direction.
+  - full-run common battles remain generally short because deck/relic growth compresses late common fights. Avoid raising all common HP blindly until target turn policy is confirmed.
