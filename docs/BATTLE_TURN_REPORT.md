@@ -105,3 +105,32 @@ Benchmark read notes:
 - Isolated elites mostly hit the 6-8 turn range. `elv_white_order` is the short outlier at 4.67 turns.
 - Isolated boss pressure is not the same as full-run pressure. `boss5_keyring_shadow` becomes very long in isolation, while it was moderate in the full-run sample.
 - Final bosses are beatable/near-lethal for the current simulation AI in isolation; `avg_hp_after` at 0.00 means the benchmark ended with the player at 0 HP in those samples and should be interpreted as high risk, not just turn length.
+
+## Balance Summary Tool
+
+Command:
+
+```bash
+scripts/dev/battle_balance_summary.sh
+```
+
+This command runs both the full-run battle report and isolated benchmark, then prints aggregate TSV plus a `Balance Findings` section.
+
+Current threshold notes:
+
+- full-run common target: 3-6 turns
+- full-run elite target: 6-10 turns
+- full-run boss target: 6-14 turns
+- isolated common target: 3-6 turns
+- isolated elite target: 6-10 turns
+- isolated boss target: 7-14 turns
+- isolated final target: 8-14 turns
+
+Use the findings as triage, not as final balance truth. Full-run results reflect route/deck/relic state but may miss IDs; isolated results cover every ID but do not include deck growth or HP attrition.
+
+Latest tendency from the summary:
+
+- Common enemies are repeatedly flagged as below the 3-6 turn target.
+- Full-run elite rows are usually low sample count; isolated elite rows are more reliable for per-ID comparison.
+- `elv_white_order` is the main short elite outlier.
+- `boss2_night_nurse` and `boss5_keyring_shadow` are frequent long-boss candidates, especially in isolated benchmark.

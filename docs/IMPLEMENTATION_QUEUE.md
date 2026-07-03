@@ -572,3 +572,22 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - result:
   - Isolated benchmark rows/aggregate output: ok
   - All checks passed.
+
+### DONE-2026-07-03: Battle balance summary tooling
+
+- status: done
+- source: Codex
+- changed_files:
+  - `scripts/dev/battle_balance_summary.sh`
+  - `docs/BATTLE_TURN_REPORT.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - full-run report と isolated benchmark を連続実行し、aggregate と `Balance Findings` を出す `scripts/dev/battle_balance_summary.sh` を追加した。
+  - kind ごとのターン数目安を超過/不足した enemy/boss を `warn` として抽出するようにした。
+  - full-run でサンプル数が少ない行は `info` として表示するようにした。
+- usage:
+  - `scripts/dev/battle_balance_summary.sh`
+- verification:
+  - `scripts/dev/battle_balance_summary.sh`
+- result:
+  - Balance summary output: ok
