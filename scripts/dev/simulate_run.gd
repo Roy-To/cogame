@@ -26,6 +26,8 @@ var print_battle_log = false
 var battle_only_id = ""
 var skip_tutorial = false
 var print_final_log = false
+var route_target = ""
+var print_battle_trace = false
 
 func _init() -> void:
 	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
@@ -35,6 +37,8 @@ func _init() -> void:
 	battle_only_id = OS.get_environment("COGAME_SIM_BATTLE_ONLY_ID") if OS.has_environment("COGAME_SIM_BATTLE_ONLY_ID") else ""
 	skip_tutorial = OS.get_environment("COGAME_SIM_SKIP_TUTORIAL") == "1" if OS.has_environment("COGAME_SIM_SKIP_TUTORIAL") else false
 	print_final_log = OS.get_environment("COGAME_SIM_FINAL_LOG") == "1" if OS.has_environment("COGAME_SIM_FINAL_LOG") else false
+	route_target = OS.get_environment("COGAME_SIM_ROUTE_TARGET").strip_edges().to_lower() if OS.has_environment("COGAME_SIM_ROUTE_TARGET") else ""
+	print_battle_trace = OS.get_environment("COGAME_SIM_BATTLE_TRACE") == "1" if OS.has_environment("COGAME_SIM_BATTLE_TRACE") else false
 	save_manager.delete_save(sim_slot)
 	_boot_fresh(sim_seed)
 	_run()
@@ -137,10 +141,13 @@ func _match_phase() -> void:
 				_print_final_choice_row()
 			director.resolve_final_choice(true)
 		"battle":
+			_print_battle_trace("before")
 			var choice = _choose_battle_action()
 			if choice["cmd"] == "card":
+				_print_battle_trace("play", choice)
 				director.play_battle_card(choice["index"])
 			else:
+				_print_battle_trace("end", choice)
 				director.end_battle_turn()
 		"card_reward":
 			director.choose_card_reward(_choose_card_reward())
@@ -181,6 +188,10 @@ func _verify_save_reload() -> void:
 	print("Reload check: ok at step %d day %d phase %s" % [steps, state.day, state.phase])
 
 func _choose_day_action() -> String:
+	if route_target == "true" and not bool(state.flags.get("run_book_key_complete", false)) and not _tutorial_day_action_locked("book") and not state.day_actions_used.has("book"):
+		return "book"
+	if route_target == "fiction" and not bool(state.flags.get("run_book_mirror_complete", false)) and not _tutorial_day_action_locked("book") and not state.day_actions_used.has("book"):
+		return "book"
 	var options = ["book", "chores", "walk", "nap", "shop"]
 	for action in options:
 		if not state.day_actions_used.has(action):
@@ -281,21 +292,36 @@ func _night_node_kind(index: int) -> String:
 
 func _score_night_node(node: Dictionary) -> int:
 	var hp_ratio = float(state.hp) / float(max(1, state.max_hp))
-	match str(node.get("kind", "event")):
+	var kind = str(node.get("kind", "event"))
+	var score = 40
+	match kind:
 		"final":
-			return 300
+			score = 300
 		"boss":
-			return 220
+			score = 220
 		"elite", "elite_option":
-			return 90 if hp_ratio >= 0.68 else -20
+			score = 90 if hp_ratio >= 0.68 else -20
 		"rest":
-			return 120 if hp_ratio <= 0.55 else 35
+			score = 120 if hp_ratio <= 0.55 else 35
 		"event":
-			return 75 if hp_ratio < 0.7 else 65
+			score = 75 if hp_ratio < 0.7 else 65
 		"combat":
-			return 60 if hp_ratio >= 0.4 else 20
-		_:
-			return 40
+			score = 60 if hp_ratio >= 0.4 else 20
+	if route_target == "true":
+		if kind == "rest":
+			score += 80 if hp_ratio <= 0.8 else 30
+		elif kind == "event":
+			score += 10
+		elif kind == "elite" or kind == "elite_option":
+			score -= 35
+	elif route_target == "fiction":
+		if kind == "event":
+			score += 20
+		elif kind == "elite" or kind == "elite_option":
+			score -= 10
+		elif kind == "rest":
+			score += 25 if hp_ratio <= 0.55 else -10
+	return score
 
 func _choose_rest_action() -> String:
 	var removable_curses = 0
@@ -328,17 +354,31 @@ func _score_effects(effects: Array) -> int:
 			"mp_add":
 				score += int(effect.get("amount", 0)) * 5
 			"distortion_add":
-				score -= int(effect.get("amount", 0)) * 6
+				var amount = int(effect.get("amount", 0))
+				if route_target == "fiction":
+					score += amount * 14
+				elif route_target == "true":
+					score -= amount * 14
+				else:
+					score -= amount * 6
 			"distortion_sub":
-				score += int(effect.get("amount", 0)) * 6
+				var amount = int(effect.get("amount", 0))
+				if route_target == "fiction":
+					score -= amount * 10
+				elif route_target == "true":
+					score += amount * 10
+				else:
+					score += amount * 6
 			"st_sub":
 				score += int(effect.get("amount", 0)) * 3
 			"st_add":
-				score -= int(effect.get("amount", 0)) * 2
+				var amount = int(effect.get("amount", 0))
+				score += amount if route_target == "fiction" else -amount * 2
 			"pressure_add":
-				score -= _pressure_to_st(int(effect.get("amount", 0))) * 2
+				var pressure_st = _pressure_to_st(int(effect.get("amount", 0)))
+				score += pressure_st if route_target == "fiction" else -pressure_st * 2
 			"flag_add":
-				score += 10
+				score += _score_route_flag(str(effect.get("flag_id", "")))
 			"buff_add":
 				score += 8
 			"card_add":
@@ -348,6 +388,19 @@ func _score_effects(effects: Array) -> int:
 			"queue_backflow_roll":
 				score -= 12
 	return score
+
+func _score_route_flag(flag_id: String) -> int:
+	if route_target == "true":
+		if flag_id == "book_key":
+			return 1000
+		if flag_id == "book_mirror":
+			return -100
+	if route_target == "fiction":
+		if flag_id == "book_mirror":
+			return 1000
+		if flag_id == "book_key":
+			return -20
+	return 10
 
 func _choose_card_reward() -> int:
 	var best_index = 0
@@ -389,6 +442,12 @@ func _choose_relic_reward() -> int:
 	return best_index
 
 func _choose_memory_choice() -> String:
+	if route_target == "true":
+		if state.touch_count < 2 and state.distortion <= 4:
+			return "touch"
+		return "seal"
+	if route_target == "fiction":
+		return "write"
 	if state.distortion >= 8:
 		return "seal"
 	if state.touch_count < 2 and state.distortion <= 4:
@@ -425,9 +484,11 @@ func _battle_card_score(card: Dictionary, need_block: bool) -> int:
 	for effect in card.get("effects", []):
 		match str(effect.get("op", "")):
 			"hp_damage":
-				score += int(effect.get("amount", 0)) * int(effect.get("times", 1)) * (3 if not need_block else 2)
+				var amount = int(effect.get("amount", 0)) * int(effect.get("times", 1))
+				score += amount * (3 if not need_block else (1 if route_target == "true" else 2))
 			"block_add":
-				score += int(effect.get("amount", 0)) * (4 if need_block else 2)
+				var amount = int(effect.get("amount", 0))
+				score += amount * (6 if route_target == "true" and need_block else (4 if need_block else 2))
 			"draw":
 				score += int(effect.get("amount", 0)) * 5
 			"energy_add":
@@ -588,11 +649,11 @@ func _print_summary() -> void:
 	print("bosses %s" % JSON.stringify(boss_names))
 	print("battle_turns_by_enemy %s" % JSON.stringify(_battle_turn_summary()))
 	print("final_route %s" % str(state.final_route_id))
-	print("day %d loop %d hp %d mp %d touch %d distortion %d st %d" % [state.day, state.loop_index, state.hp, state.mp, state.touch_count, state.distortion, state.st])
+	print("day %d loop %d hp %d mp %d touch %d distortion %d st %d retire_count %d" % [state.day, state.loop_index, state.hp, state.mp, state.touch_count, state.distortion, state.st, state.retire_count])
 
 func _print_final_choice_row() -> void:
 	var plan = director._resolve_final_route_plan()
-	print("final_choice_row\t%d\t%d\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d" % [
+	print("final_choice_row\t%d\t%d\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d" % [
 		sim_seed,
 		state.day,
 		state.loop_index,
@@ -606,8 +667,59 @@ func _print_final_choice_row() -> void:
 		state.touch_count,
 		state.distortion,
 		state.deck.size(),
-		state.relics.size()
+		state.relics.size(),
+		state.retire_count
 	])
+
+func _print_battle_trace(label: String, choice: Dictionary = {}) -> void:
+	if not print_battle_trace or state.phase != "battle":
+		return
+	var battle = state.battle
+	if str(battle.get("kind", "")) != "final":
+		return
+	var choice_label = ""
+	if not choice.is_empty():
+		if str(choice.get("cmd", "")) == "card":
+			var hand = _ensure_array(battle.get("hand", []))
+			var index = int(choice.get("index", -1))
+			if index >= 0 and index < hand.size():
+				var card = _ensure_dict(hand[index])
+				choice_label = "%s:%s" % [str(choice.get("cmd", "")), str(card.get("id", card.get("name", index)))]
+		else:
+			choice_label = str(choice.get("cmd", ""))
+	print("battle_trace\t%s\t%d\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s" % [
+		label,
+		sim_seed,
+		route_target,
+		str(_ensure_dict(battle.get("enemy", {})).get("id", "")),
+		int(battle.get("turn", 0)),
+		state.hp,
+		int(battle.get("player_block", 0)),
+		int(battle.get("energy", 0)),
+		int(battle.get("enemy_hp", 0)),
+		int(battle.get("enemy_block", 0)),
+		str(battle.get("next_intent", "")),
+		_status_summary(_ensure_dict(battle.get("player_statuses", {}))),
+		_status_summary(_ensure_dict(battle.get("enemy_statuses", {}))),
+		_hand_summary(_ensure_array(battle.get("hand", []))),
+		choice_label
+	])
+
+func _status_summary(statuses: Dictionary) -> String:
+	if statuses.is_empty():
+		return "-"
+	var parts = []
+	for key in statuses.keys():
+		parts.append("%s:%d" % [str(key), int(statuses[key])])
+	parts.sort()
+	return ",".join(parts)
+
+func _hand_summary(hand: Array) -> String:
+	var parts = []
+	for card_variant in hand:
+		var card = _ensure_dict(card_variant)
+		parts.append("%s:%d" % [str(card.get("id", card.get("name", "card"))), int(card.get("cost", 0))])
+	return ",".join(parts)
 
 func _battle_turn_summary() -> Array:
 	var result = []
@@ -631,3 +743,6 @@ func _pressure_to_st(amount: int) -> int:
 
 func _ensure_dict(value) -> Dictionary:
 	return value if typeof(value) == TYPE_DICTIONARY else {}
+
+func _ensure_array(value) -> Array:
+	return value if typeof(value) == TYPE_ARRAY else []

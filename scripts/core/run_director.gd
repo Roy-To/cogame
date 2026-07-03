@@ -1539,7 +1539,7 @@ func _reshuffle_discard_into_draw() -> void:
 	var discard = _ensure_array(battle.get("discard_pile", []))
 	if discard.is_empty():
 		return
-	discard.shuffle()
+	_shuffle_with_rng(discard)
 	battle["draw_pile"] = discard
 	battle["discard_pile"] = []
 
@@ -3010,8 +3010,15 @@ func _shuffled_battle_deck() -> Array:
 	var cards = []
 	for card in state.deck:
 		cards.append(_ensure_dict(card).duplicate(true))
-	cards.shuffle()
+	_shuffle_with_rng(cards)
 	return cards
+
+func _shuffle_with_rng(items: Array) -> void:
+	for i in range(items.size() - 1, 0, -1):
+		var j = rng.randi_range(0, i)
+		var item = items[i]
+		items[i] = items[j]
+		items[j] = item
 
 func _load_saved_run() -> bool:
 	var payload = save_manager.load_game()

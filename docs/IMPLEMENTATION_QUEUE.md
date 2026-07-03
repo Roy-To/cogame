@@ -1633,6 +1633,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - status: done
 - source: Codex, `QUEUE-002C`
 - changed_files:
+  - `scripts/core/run_director.gd`
   - `scripts/dev/simulate_run.gd`
   - `scripts/dev/final_route_report.sh`
   - `docs/BATTLE_TURN_REPORT.md`
@@ -1650,3 +1651,65 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - NORMAL final は 10/10 clear、avg Final-entry HP 64.00。
 - notes:
   - TRUE/FICTION は現AIではサンプルが出ていない。Final boss tuning には、TRUE/FICTION を狙う route-specific setup かAI方針変更が必要。
+
+### DONE-2026-07-04: TRUE/FICTION route-targeted simulation policy
+
+- status: done
+- source: Codex, follow-up from Final route-state observation
+- changed_files:
+  - `scripts/dev/simulate_run.gd`
+  - `scripts/dev/final_route_report.sh`
+  - `docs/BATTLE_TURN_REPORT.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - `COGAME_SIM_ROUTE_TARGET` を追加し、`normal` / `true` / `fiction` の route-targeted simulation AI を切り替えられるようにした。
+  - `true` target は `book_key`、Touch 2、低 distortion、no-retire survival を優先する。
+  - `fiction` target は `book_mirror`、distortion gain、FICTION route entry を優先しつつ、低HP時は休憩を許容する。
+  - `scripts/dev/final_route_report.sh` を target 別実行・集計に変更し、`retire_count` も出力するようにした。
+  - Final 前に instant ending へ落ちたケースも `instant` 行として集計できるようにした。
+  - battle deck / discard shuffle を `RunDirector.rng` ベースに寄せ、`COGAME_SIM_SEED` の再現性を改善した。
+- verification:
+  - `COGAME_FINAL_REPORT_SEEDS="101 202 303" COGAME_FINAL_REPORT_TARGETS="normal true fiction" scripts/dev/final_route_report.sh`
+  - `COGAME_FINAL_REPORT_SEEDS="101 202 303" COGAME_FINAL_REPORT_TARGETS="true fiction" scripts/dev/final_route_report.sh`
+  - two-run deterministic diff:
+    - `COGAME_FINAL_REPORT_SEEDS="101 202 303" COGAME_FINAL_REPORT_TARGETS="normal true fiction" scripts/dev/final_route_report.sh`
+  - `scripts/dev/final_route_report.sh`
+- result:
+  - default 10 seed sample:
+    - `normal`: NORMAL 10/10、clear 10/10。
+    - `true`: TRUE 10/10、clear 9/10。
+    - `fiction`: FICTION 9/10、FICTION samples clear 8/9。1件は pre-Final instant。
+- notes:
+  - `COGAME_SIM_ROUTE_TARGET` はルートを強制するものではなく、方針を寄せる simulation AI。失敗サンプルも route condition / survival pressure の材料として残す。
+  - report は同じ `COGAME_SIM_SEED` set なら再現する。判断を強める場合は target ごとに seed 数を増やす。
+  - 次の仕様検討では `boss7_true_core` と `boss7_fiction_world` を Final-entry状態つきで見られる。優先度は FICTION 側がやや高い。
+
+### DONE-2026-07-04: TRUE/FICTION final swing observation
+
+- status: done
+- source: Codex, route-targeted final report + battle trace
+- changed_files:
+  - `scripts/dev/simulate_run.gd`
+  - `scripts/dev/final_route_report.sh`
+  - `docs/BATTLE_TURN_REPORT.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+- summary:
+  - `COGAME_SIM_BATTLE_TRACE=1` を追加し、Final戦だけ turn / HP / block / energy / enemy HP / status / hand / choice を追えるようにした。
+  - `scripts/dev/final_route_report.sh` に `final_turns` と `final_hp_after` を追加した。
+  - `boss7_true_core` の1敗と `boss7_fiction_world` のswingを該当seedで確認した。
+- verification:
+  - `scripts/dev/final_route_report.sh`
+  - targeted traces:
+    - `COGAME_SIM_ROUTE_TARGET=true COGAME_SIM_SEED=1001 COGAME_SIM_BATTLE_TRACE=1 ... simulate_run.gd`
+    - `COGAME_SIM_ROUTE_TARGET=fiction COGAME_SIM_SEED=404 COGAME_SIM_BATTLE_TRACE=1 ... simulate_run.gd`
+    - `COGAME_SIM_ROUTE_TARGET=fiction COGAME_SIM_SEED=505 COGAME_SIM_BATTLE_TRACE=1 ... simulate_run.gd`
+- result:
+  - TRUE target: TRUE 10/10, clear 9/10, avg final turns 8.80, avg final HP after 35.60.
+  - TRUE failure seed `1001`: Final entry HP 31/80、turn 7 death、enemy HP 40 remaining。低HP入場 + draw/deck shape の影響が大きく、即nerf判断は不要。
+  - FICTION target: FICTION 9/10, FICTION clear 8/9, avg final turns 11.67, avg final HP after 30.56。
+  - FICTION failure seed `404`: Final entry HP 70/70、turn 9 death、enemy HP 39 remaining。phase 2 の `fiction_cleanse` + `reflect_charge` + `d2_crown` reflect + vulnerable/fury が負け筋。
+  - FICTION instant seed `505`: Final未到達、day 6 `retire_count=3`。これは `boss7_fiction_world` ではなく route-target/survival pressure の問題。
+- notes:
+  - TRUE は現時点では保留でよい。
+  - FICTION を触るなら大きなHP nerfではなく、phase 2 の反射/追加block/ダメージのどれかを小さく滑らせるのが候補。
+  - 判断を固めるなら `COGAME_FINAL_REPORT_TARGETS=fiction` で seed 数を増やしてから小幅調整する。

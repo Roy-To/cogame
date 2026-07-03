@@ -151,7 +151,13 @@ Command:
 scripts/dev/final_route_report.sh
 ```
 
-This report skips the loop1 tutorial route and runs loop2-style simulations with the current simulation AI. It records the state at Final entry, then lets the run finish.
+This report skips the loop1 tutorial route and runs loop2-style simulations with route-targeted simulation AI. It records the state at Final entry, then lets the run finish.
+
+Targets:
+
+- `normal`: baseline safety-oriented simulation AI.
+- `true`: prioritizes `book_key`, Touch 2, low distortion, and no-retire survival.
+- `fiction`: prioritizes `book_mirror`, distortion gain, and FICTION route entry while still avoiding instant collapse.
 
 Default seeds:
 
@@ -159,29 +165,34 @@ Default seeds:
 101 202 303 404 505 606 707 808 909 1001
 ```
 
-```tsv
-seed	day	loop	route_id	boss_id	label	hp	max_hp	mp	st	touch	distortion	deck_size	relic_count	ending_id
-101	7	2	normal	boss7_normal_self	曖昧な自分	60	70	98	38	2	0	20	3	ed_normal_clear
-202	7	2	normal	boss7_normal_self	曖昧な自分	66	70	160	48	2	2	27	5	ed_normal_clear
-303	7	2	normal	boss7_normal_self	曖昧な自分	70	70	102	50	2	1	22	3	ed_normal_clear
-404	7	2	normal	boss7_normal_self	曖昧な自分	70	70	155	20	2	2	30	5	ed_normal_clear
-505	7	2	normal	boss7_normal_self	曖昧な自分	70	70	127	56	2	0	30	3	ed_normal_clear
-606	7	2	normal	boss7_normal_self	曖昧な自分	80	80	157	62	2	3	31	5	ed_normal_clear
-707	7	2	normal	boss7_normal_self	曖昧な自分	60	70	171	0	2	2	31	5	ed_normal_clear
-808	7	2	normal	boss7_normal_self	曖昧な自分	37	70	119	73	2	1	31	2	ed_normal_clear
-909	7	2	normal	boss7_normal_self	曖昧な自分	70	70	171	43	2	2	28	5	ed_normal_clear
-1001	7	2	normal	boss7_normal_self	曖昧な自分	57	70	145	50	2	2	29	5	ed_normal_clear
-```
+The command prints per-seed rows with this schema:
 
 ```tsv
-route_id	boss_id	count	avg_hp	avg_mp	avg_st	avg_touch	avg_distortion	avg_deck_size	avg_relic_count	wins	losses_or_instant
-normal	boss7_normal_self	10	64.00	140.50	44.00	2.00	1.50	27.90	4.10	10	0
+target	seed	day	loop	route_id	boss_id	label	hp	max_hp	mp	st	touch	distortion	deck_size	relic_count	retire_count	final_turns	final_hp_after	ending_id
+```
+
+If the run reaches an instant ending before Final entry, `route_id` is reported as `instant` and missing Final-only fields are left blank.
+
+```tsv
+target	route_id	boss_id	count	avg_hp	avg_mp	avg_st	avg_touch	avg_distortion	avg_deck_size	avg_relic_count	avg_retire_count	avg_final_turns	avg_final_hp_after	wins	losses_or_instant
+fiction	fiction	boss7_fiction_world	9	71.56	147.67	51.89	0.00	15.56	41.33	6.11	0.11	11.67	30.56	8	1
+fiction	instant		1	70.00	29.00	25.00	0.00	6.00	0.00	0.00	3.00	0.00	0.00	0	1
+normal	normal	boss7_normal_self	10	45.50	129.90	32.30	1.90	2.50	26.20	3.70	0.40	7.40	38.60	10	0
+true	true	boss7_true_core	10	50.80	118.40	42.10	2.00	0.60	15.40	3.00	0.00	8.80	35.60	9	1
 ```
 
 Final route read notes:
 
-- Current simulation AI reaches only NORMAL route in this 10-seed sample.
-- TRUE is blocked mainly by route conditions, not final combat data. The AI reaches Touch 2 and high MP, but does not satisfy the TRUE route condition set in this sample.
-- FICTION is not represented because distortion stays low on these runs.
-- NORMAL final appears safe for this AI sample: 10/10 clear, avg Final-entry HP 64.00, avg relic count 4.10.
-- TRUE/FICTION final boss tuning still needs route-specific setup or AI changes that intentionally target those routes.
+- The report is now deterministic for the same `COGAME_SIM_SEED` set.
+- `normal` target reaches NORMAL 10/10 and clears 10/10.
+- `true` target reaches TRUE 10/10. TRUE final samples are 9/10 clear; the single failure is a real final-boss/survival signal, not a route miss.
+- `fiction` target reaches FICTION 9/10. FICTION final samples are 8/9 clear, with one Final-before instant ending in the target set.
+- FICTION still deserves review because it carries high distortion / larger decks and can still hit pre-Final collapse. TRUE now has enough route-specific samples to review `boss7_true_core` directly if playtest says it feels too soft or too harsh.
+
+Final swing read:
+
+- TRUE fail sample is `seed=1001`: Final entry HP 31/80, deck 15, relic 3, `boss7_true_core` loses on turn 7 with enemy HP 40 remaining. This looks like low-entry-HP plus weak draw/deck shape rather than a universal TRUE boss wall.
+- TRUE clear samples include low-entry-HP wins, but they usually survive by stacking enemy weak/block over a longer fight. Current TRUE does not need an immediate nerf from this 10-seed set.
+- FICTION fail sample is `seed=404`: Final entry HP 70/70, deck 43, relic 6, `boss7_fiction_world` loses on turn 9 with enemy HP 39 remaining. The danger point is phase 2: `fiction_cleanse` block, `reflect_charge`, `d2_crown` reflect, and repeated vulnerable/fury pressure.
+- FICTION instant sample is `seed=505`: it never reaches Final, ending at day 6 with `retire_count=3`. Treat this as route-target/survival pressure, not `boss7_fiction_world` tuning evidence.
+- Recommended next tuning stance: do not change TRUE yet; if tuning now, make only a small FICTION smoothing change or collect a larger FICTION-only seed sample first.
