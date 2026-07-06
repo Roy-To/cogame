@@ -253,8 +253,8 @@ func _build_game_root() -> void:
 	hp_metric = _make_metric_row(player_panel["body"], "HP", RED, true, 70)
 	st_metric = _make_metric_row(player_panel["body"], "ST", Color("d98cc6"), true, 100)
 	mp_value = _make_value_row(player_panel["body"], "MP", TEAL)
-	touch_value = _make_value_row(player_panel["body"], "Touch", GOLD)
-	energy_value = _make_value_row(player_panel["body"], "Base Energy", BLUE)
+	touch_value = _make_value_row(player_panel["body"], "記憶接触", GOLD)
+	energy_value = _make_value_row(player_panel["body"], "基礎Energy", BLUE)
 
 	var route_panel = _make_panel(left_col, "Night Route", BLUE, 220)
 	route_flow = HFlowContainer.new()
@@ -962,7 +962,7 @@ func _slot_meta_text(summary: Dictionary) -> String:
 		return "このスロットは未使用。"
 	var updated = int(summary.get("updated_at_unix", 0))
 	var updated_text = _format_timestamp(updated)
-	return "HP %d/%d  MP %d  Touch %d  ST %d\n更新: %s" % [
+		return "HP %d/%d  MP %d  記憶接触 %d  ST %d\n更新: %s" % [
 		int(summary.get("hp", 0)),
 		int(summary.get("max_hp", 0)),
 		int(summary.get("mp", 0)),
@@ -1516,12 +1516,12 @@ func _effect_summary(effect_value) -> String:
 			return "HP -%d" % amount
 		"hp_heal":
 			return "HP +%d" % amount
-		"block_add":
-			return "Block +%d" % amount
+			"block_add":
+				return "防御 +%d" % amount
 		"draw":
 			return "ドロー +%d" % amount
-		"energy_add":
-			return "Energy +%d" % amount
+			"energy_add":
+				return "Energy +%d" % amount
 		"mp_add":
 			return "MP %s%d" % ["+" if amount >= 0 else "", amount]
 		"st_add", "pressure_add":
@@ -1537,12 +1537,12 @@ func _effect_summary(effect_value) -> String:
 			return "カード +%s" % str(card.get("name", effect.get("card_id", "")))
 		"card_upgrade":
 			return "カード強化 +%d" % int(effect.get("count", 1))
-		"status_add":
-			return "%s +%d" % [str(effect.get("status", effect.get("status_id", "状態"))), amount]
-		"status_remove":
-			var status_id = str(effect.get("status", effect.get("status_id", "状態")))
-			var status_label = "全デバフ" if status_id == "debuff" else status_id
-			return "%s -%d" % [status_label, amount]
+			"status_add":
+				return "%s +%d" % [_status_label_for_ui(str(effect.get("status", effect.get("status_id", "状態")))), amount]
+			"status_remove":
+				var status_id = str(effect.get("status", effect.get("status_id", "状態")))
+				var status_label = "全デバフ" if status_id == "debuff" else _status_label_for_ui(status_id)
+				return "%s -%d" % [status_label, amount]
 		"hand_discard_random":
 			return "手札破棄 +%d" % amount
 		"queue_backflow_roll":
@@ -1559,8 +1559,8 @@ func _buff_effect_summary(effect: Dictionary) -> String:
 		meta = {}
 	var amount = int(meta.get("amount", 1))
 	match str(effect.get("buff_id", "")):
-		"next_night_block_start":
-			return "次戦 Block +%d" % amount
+			"next_night_block_start":
+				return "次戦 防御 +%d" % amount
 		"next_night_heal_start":
 			return "夜開始 HP +%d" % amount
 		"night_reward_extra_choice":
@@ -1662,6 +1662,30 @@ func _distortion_effect_label(amount: int) -> String:
 	if amount <= -2:
 		return "歪みが減少"
 	return ""
+
+func _status_label_for_ui(status_id: String) -> String:
+	match status_id:
+		"weak":
+			return "弱体"
+		"vulnerable":
+			return "脆弱"
+		"sedate":
+			return "鎮静"
+		"reflect":
+			return "反射"
+		"fury":
+			return "怒気"
+		"pursuit":
+			return "追撃"
+		"next_turn_energy_add":
+			return "次ターンEnergy"
+		"next_turn_draw_add":
+			return "次ターンドロー"
+		"hand_limit_add":
+			return "手札上限"
+		"enemy_damage_mul":
+			return "敵ダメージ倍率"
+	return status_id
 
 func _memory_touch_card_name() -> String:
 	if state == null or director == null:

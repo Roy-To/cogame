@@ -837,12 +837,12 @@ func narrative_text() -> String:
 func _battle_narrative_text() -> String:
 	var battle = _battle()
 	var enemy = _ensure_dict(battle.get("enemy", {}))
-	var player_status = _status_summary("player")
-	var enemy_status = _status_summary("enemy")
+	var player_status = _status_summary_for_ui("player")
+	var enemy_status = _status_summary_for_ui("enemy")
 	var special_text = _battle_special_summary()
-	return "%s\nKind: %s\nIntent: %s\n\nPlayer Status: %s\nEnemy Status: %s\nSpecial: %s\n\n%s" % [
+	return "%s\n種別: %s\n次の敵行動: %s\n\nプレイヤー状態: %s\n敵状態: %s\n特殊: %s\n\n%s" % [
 		str(enemy.get("name", "敵")),
-		str(battle.get("kind", "battle")),
+		_battle_kind_label(str(battle.get("kind", "battle"))),
 		str(battle.get("next_intent", "不明")),
 		player_status,
 		enemy_status,
@@ -1817,21 +1817,21 @@ func _update_enemy_intent() -> void:
 func _intent_text_for_action(action_id: String, action_data: Dictionary) -> String:
 	if action_id == "":
 		return "待機"
-	var intent = str(action_data.get("intent", "special"))
+	var intent = _intent_label_for_ui(str(action_data.get("intent", "special")))
 	var parts = []
 	for effect_variant in _ensure_array(action_data.get("effects", [])):
 		var effect = _ensure_dict(effect_variant)
 		match str(effect.get("op", "")):
 			"hp_damage":
-				parts.append("%d dmg" % (int(effect.get("amount", 0)) * int(effect.get("times", 1))))
+				parts.append("%dダメージ" % (int(effect.get("amount", 0)) * int(effect.get("times", 1))))
 			"block_add":
-				parts.append("Block %d" % int(effect.get("amount", 0)))
+				parts.append("防御 %d" % int(effect.get("amount", 0)))
 			"hp_heal":
-				parts.append("Heal %d" % int(effect.get("amount", 0)))
+				parts.append("回復 %d" % int(effect.get("amount", 0)))
 			"status_add":
-				parts.append("%s %d" % [str(effect.get("status", "status")), int(effect.get("stacks", 1))])
+				parts.append("%s %d" % [_status_label_for_ui(str(effect.get("status", "status"))), int(effect.get("stacks", 1))])
 			"card_add":
-				parts.append("Add %s" % str(effect.get("card_id", "card")))
+				parts.append("カード追加 %s" % str(effect.get("card_id", "card")))
 	for part in _special_intent_parts(action_id):
 		parts.append(part)
 	return "%s: %s" % [intent, ", ".join(parts)]
@@ -3045,11 +3045,11 @@ func _enemy_warp_text(warp: Dictionary) -> String:
 	var fury = int(warp.get("fury", 0))
 	var reflect = int(warp.get("reflect", 0))
 	if block > 0:
-		parts.append("Block +%d" % block)
+		parts.append("防御 +%d" % block)
 	if fury > 0:
-		parts.append("Fury +%d" % fury)
+		parts.append("怒気 +%d" % fury)
 	if reflect > 0:
-		parts.append("Reflect +%d" % reflect)
+		parts.append("反射 +%d" % reflect)
 	return "なし" if parts.is_empty() else ", ".join(parts)
 
 func _apply_pending_enemy_warp_to_battle(warp: Dictionary) -> void:
@@ -3161,6 +3161,34 @@ func _status_label_for_ui(status_id: String) -> String:
 		"enemy_damage_mul":
 			return "敵ダメージ倍率"
 	return status_id
+
+func _intent_label_for_ui(intent_id: String) -> String:
+	match intent_id:
+		"attack":
+			return "攻撃"
+		"defend":
+			return "防御"
+		"debuff":
+			return "妨害"
+		"special":
+			return "特殊"
+		"heal":
+			return "回復"
+		"mixed":
+			return "複合"
+	return intent_id
+
+func _battle_kind_label(kind: String) -> String:
+	match kind:
+		"common":
+			return "通常戦"
+		"elite":
+			return "エリート"
+		"boss":
+			return "ボス"
+		"final":
+			return "Final"
+	return kind
 
 func _shuffled_battle_deck() -> Array:
 	var cards = []

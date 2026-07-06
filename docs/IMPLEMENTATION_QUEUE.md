@@ -1985,7 +1985,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 
 ### PLAYTEST-UI-004: Status glossary and Japanese labels
 
-- status: ready
+- status: done
 - priority: medium
 - target_files:
   - `scripts/main.gd`
@@ -2003,6 +2003,13 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - acceptance_checks:
   - 戦闘中の raw status id が主要表示から消える。
   - 効果の意味を初見でも推測できる。
+- result:
+  - 戦闘本文と Battle Summary の主要 status 表示を日本語ラベルへ寄せた。
+  - カード / イベント効果サマリの `status_add` / `status_remove` も日本語ラベルを使うようにした。
+  - 敵の次行動表示を `攻撃` / `防御` / `妨害` / `特殊` などの日本語ラベルへ寄せた。
+  - `Block` / `Fury` / `Reflect` の主要UI表示を `防御` / `怒気` / `反射` へ寄せた。
+  - `Touch` のHUDラベルを `記憶接触` に変更した。内部カウントは変更していない。
+  - 内部ID、data JSON、戦闘ロジックは変更していない。
 
 ### PLAYTEST-UI-005: Route and memory information presentation
 
