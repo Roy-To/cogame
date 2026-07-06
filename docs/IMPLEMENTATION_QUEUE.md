@@ -2055,7 +2055,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 
 ### PLAYTEST-UI-007: First-run tester safety and controls
 
-- status: ready
+- status: done
 - priority: low
 - target_files:
   - `scripts/main.gd`
@@ -2070,10 +2070,16 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - Save shape は変更しない。
 - acceptance_checks:
   - テスターが既存スロットを誤って消しにくい。
+- result:
+  - タイトル画面の続きから、新規開始、上書き開始、削除の文言をプレイテスト向けに明確化した。
+  - 既存スロットを新規開始する場合、保存が消えることをチュートリアル選択前に明示するようにした。
+  - 保存削除は即時実行せず、戻せない操作であることを示す確認パネルを挟むようにした。
+  - 現在プレイ中のスロット削除は無効化し、理由を tooltip に出す。
+  - Save shape は変更していない。
 
 ### PLAYTEST-UI-008: Visual hierarchy and responsive cleanup
 
-- status: draft
+- status: done
 - priority: low
 - target_files:
   - `scripts/main.gd`
@@ -2086,3 +2092,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - acceptance_checks:
   - 13インチ程度の画面でも主要情報が重ならず読める。
   - ボタン内テキストが潰れない。
+- result:
+  - タイトル画面の外側余白を詰め、スロットカードに最小幅/高さを設定した。
+  - タイトル画面の主要ボタンに最小高さを設定し、長い日本語ラベルでも潰れにくくした。
+  - 本格的なビジュアル再設計や完成版アート追加は行っていない。

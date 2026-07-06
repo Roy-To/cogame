@@ -24,6 +24,7 @@ var director = null
 var session_active = false
 var selected_slot = SaveManagerClass.DEFAULT_SLOT
 var pending_tutorial_slot = SaveManagerClass.DEFAULT_SLOT
+var pending_delete_slot = -1
 
 var game_root
 var title_overlay
@@ -32,6 +33,8 @@ var title_status_label
 var title_emblem_rect
 var tutorial_prompt_panel
 var tutorial_prompt_label
+var delete_confirm_panel
+var delete_confirm_label
 var slot_cards = []
 var ambient_nodes = []
 var reveal_nodes = []
@@ -352,10 +355,10 @@ func _build_title_overlay() -> void:
 
 	var overlay_margin = MarginContainer.new()
 	overlay_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay_margin.add_theme_constant_override("margin_left", 42)
-	overlay_margin.add_theme_constant_override("margin_top", 42)
-	overlay_margin.add_theme_constant_override("margin_right", 42)
-	overlay_margin.add_theme_constant_override("margin_bottom", 42)
+	overlay_margin.add_theme_constant_override("margin_left", 28)
+	overlay_margin.add_theme_constant_override("margin_top", 28)
+	overlay_margin.add_theme_constant_override("margin_right", 28)
+	overlay_margin.add_theme_constant_override("margin_bottom", 28)
 	title_overlay.add_child(overlay_margin)
 
 	var overlay_scroll = ScrollContainer.new()
@@ -405,6 +408,7 @@ func _build_title_overlay() -> void:
 
 	title_resume_button = Button.new()
 	title_resume_button.text = "ゲームに戻る"
+	title_resume_button.custom_minimum_size = Vector2(0, 46)
 	_style_button(title_resume_button, "memory")
 	title_resume_button.pressed.connect(_resume_from_title)
 	hero_box.add_child(title_resume_button)
@@ -431,27 +435,64 @@ func _build_title_overlay() -> void:
 	prompt_box.add_child(prompt_buttons)
 
 	var tutorial_yes = Button.new()
-	tutorial_yes.text = "プレイする"
+	tutorial_yes.text = "チュートリアルありで開始"
+	tutorial_yes.custom_minimum_size = Vector2(180, 46)
 	_style_button(tutorial_yes, "memory")
 	tutorial_yes.pressed.connect(_start_pending_tutorial_choice.bind(true))
 	prompt_buttons.add_child(tutorial_yes)
 
 	var tutorial_no = Button.new()
-	tutorial_no.text = "スキップする"
+	tutorial_no.text = "チュートリアルなしで開始"
+	tutorial_no.custom_minimum_size = Vector2(180, 46)
 	_style_button(tutorial_no, "neutral")
 	tutorial_no.pressed.connect(_start_pending_tutorial_choice.bind(false))
 	prompt_buttons.add_child(tutorial_no)
+
+	delete_confirm_panel = PanelContainer.new()
+	_apply_panel_style(delete_confirm_panel, Color("1b1720"), RED, 14)
+	delete_confirm_panel.visible = false
+	hero_box.add_child(delete_confirm_panel)
+
+	var delete_box = VBoxContainer.new()
+	delete_box.add_theme_constant_override("separation", 10)
+	delete_confirm_panel.add_child(delete_box)
+
+	delete_confirm_label = Label.new()
+	delete_confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	delete_confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	delete_confirm_label.modulate = TEXT_MAIN
+	delete_box.add_child(delete_confirm_label)
+
+	var delete_buttons = HBoxContainer.new()
+	delete_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	delete_buttons.add_theme_constant_override("separation", 8)
+	delete_box.add_child(delete_buttons)
+
+	var delete_confirm_button = Button.new()
+	delete_confirm_button.text = "削除する"
+	delete_confirm_button.custom_minimum_size = Vector2(140, 46)
+	_style_button(delete_confirm_button, "danger")
+	delete_confirm_button.pressed.connect(_confirm_delete_slot)
+	delete_buttons.add_child(delete_confirm_button)
+
+	var delete_cancel_button = Button.new()
+	delete_cancel_button.text = "キャンセル"
+	delete_cancel_button.custom_minimum_size = Vector2(140, 46)
+	_style_button(delete_cancel_button, "neutral")
+	delete_cancel_button.pressed.connect(_cancel_delete_slot)
+	delete_buttons.add_child(delete_cancel_button)
 
 	var slots_wrap = HFlowContainer.new()
 	slots_wrap.add_theme_constant_override("separation", 14)
 	slots_wrap.add_theme_constant_override("h_separation", 14)
 	slots_wrap.add_theme_constant_override("v_separation", 14)
+	slots_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	overlay_shell.add_child(slots_wrap)
 
 	for slot_id in range(1, SaveManagerClass.SLOT_COUNT + 1):
 		var card = PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(0, 280)
+		card.custom_minimum_size = Vector2(300, 320)
 		_apply_panel_style(card, Color("101c2d"), SLOT_COLORS[slot_id - 1], 24)
 		slots_wrap.add_child(card)
 
@@ -497,19 +538,22 @@ func _build_title_overlay() -> void:
 		card_box.add_child(button_box)
 
 		var continue_button = Button.new()
-		continue_button.text = "続きから"
+		continue_button.text = "続きから再開"
+		continue_button.custom_minimum_size = Vector2(0, 46)
 		_style_button(continue_button, "slot_%d" % slot_id)
 		continue_button.pressed.connect(_start_slot.bind(slot_id, true))
 		button_box.add_child(continue_button)
 
 		var new_button = Button.new()
-		new_button.text = "このスロットで開始"
+		new_button.text = "新しく始める"
+		new_button.custom_minimum_size = Vector2(0, 46)
 		_style_button(new_button, "memory")
 		new_button.pressed.connect(_show_tutorial_prompt.bind(slot_id))
 		button_box.add_child(new_button)
 
 		var delete_button = Button.new()
-		delete_button.text = "保存を削除"
+		delete_button.text = "保存を削除..."
+		delete_button.custom_minimum_size = Vector2(0, 46)
 		_style_button(delete_button, "danger")
 		delete_button.pressed.connect(_delete_slot.bind(slot_id))
 		button_box.add_child(delete_button)
@@ -921,6 +965,9 @@ func _show_title_overlay(allow_resume: bool) -> void:
 	title_overlay.visible = true
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
+	if delete_confirm_panel != null:
+		delete_confirm_panel.visible = false
+	pending_delete_slot = -1
 	title_resume_button.visible = allow_resume and session_active
 	title_status_label.text = "現在のプレイ: SLOT %d" % selected_slot if session_active else "保存スロットを選ぶとここから開始する。"
 	_refresh_title_overlay()
@@ -945,9 +992,12 @@ func _refresh_title_overlay() -> void:
 		info["body"].text = _slot_body_text(summary)
 		info["continue"].visible = has_save
 		info["continue"].disabled = not has_save
-		info["new"].text = "上書きして開始" if has_save else "このスロットで開始"
+		info["continue"].tooltip_text = "SLOT %d の保存から再開する。" % slot_id if has_save else ""
+		info["new"].text = "上書きして新しく始める" if has_save else "新しく始める"
+		info["new"].tooltip_text = "既存の保存を消して Day 1 から始める。" if has_save else "Day 1 から新しいプレイを始める。"
 		info["delete"].visible = has_save
 		info["delete"].disabled = session_active and selected_slot == slot_id
+		info["delete"].tooltip_text = "現在プレイ中のスロットは削除できない。" if info["delete"].disabled else "SLOT %d の保存を削除する。" % slot_id
 
 func _slot_summary_text(summary: Dictionary) -> String:
 	if not bool(summary.get("has_save", false)):
@@ -962,7 +1012,7 @@ func _slot_meta_text(summary: Dictionary) -> String:
 		return "このスロットは未使用。"
 	var updated = int(summary.get("updated_at_unix", 0))
 	var updated_text = _format_timestamp(updated)
-		return "HP %d/%d  MP %d  記憶接触 %d  ST %d\n更新: %s" % [
+	return "HP %d/%d  MP %d  記憶接触 %d  ST %d\n更新: %s" % [
 		int(summary.get("hp", 0)),
 		int(summary.get("max_hp", 0)),
 		int(summary.get("mp", 0)),
@@ -990,10 +1040,16 @@ func _start_slot(slot_id: int, continue_existing: bool) -> void:
 
 func _show_tutorial_prompt(slot_id: int) -> void:
 	pending_tutorial_slot = slot_id
+	if delete_confirm_panel != null:
+		delete_confirm_panel.visible = false
+	pending_delete_slot = -1
 	if tutorial_prompt_panel == null:
 		_start_slot_with_tutorial(slot_id, false, true)
 		return
-	tutorial_prompt_label.text = "SLOT %d で新しく始めます。\nチュートリアルをプレイしますか。" % slot_id
+	if save_manager.has_save(slot_id):
+		tutorial_prompt_label.text = "SLOT %d の保存を上書きして新しく始めます。\n現在の続きは消えます。チュートリアルをプレイしますか。" % slot_id
+	else:
+		tutorial_prompt_label.text = "SLOT %d で新しく始めます。\nチュートリアルをプレイしますか。" % slot_id
 	tutorial_prompt_panel.visible = true
 
 func _start_pending_tutorial_choice(play_tutorial: bool) -> void:
@@ -1012,13 +1068,40 @@ func _start_slot_with_tutorial(slot_id: int, continue_existing: bool, play_tutor
 	session_active = true
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
+	if delete_confirm_panel != null:
+		delete_confirm_panel.visible = false
+	pending_delete_slot = -1
 	title_overlay.visible = false
 	game_root.visible = true
 	_refresh_ui()
 	_animate_reveal()
 
 func _delete_slot(slot_id: int) -> void:
-	save_manager.delete_save(slot_id)
+	if session_active and selected_slot == slot_id:
+		return
+	pending_delete_slot = slot_id
+	if tutorial_prompt_panel != null:
+		tutorial_prompt_panel.visible = false
+	if delete_confirm_panel == null:
+		save_manager.delete_save(slot_id)
+		_refresh_title_overlay()
+		return
+	delete_confirm_label.text = "SLOT %d の保存を削除します。\nこの操作は戻せません。" % slot_id
+	delete_confirm_panel.visible = true
+
+func _confirm_delete_slot() -> void:
+	if pending_delete_slot <= 0:
+		return
+	save_manager.delete_save(pending_delete_slot)
+	pending_delete_slot = -1
+	if delete_confirm_panel != null:
+		delete_confirm_panel.visible = false
+	_refresh_title_overlay()
+
+func _cancel_delete_slot() -> void:
+	pending_delete_slot = -1
+	if delete_confirm_panel != null:
+		delete_confirm_panel.visible = false
 	_refresh_title_overlay()
 
 func _animate_reveal() -> void:
