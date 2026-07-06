@@ -753,7 +753,43 @@ func _battle_hand_summary_line(index: int, card: Dictionary) -> String:
 	]
 
 func log_text() -> String:
-	return "\n".join(state.log)
+	var lines = []
+	for item in state.log:
+		lines.append(_log_line_for_ui(str(item)))
+	return "\n".join(lines)
+
+func _log_line_for_ui(raw_line: String) -> String:
+	var prefix = ""
+	var body = raw_line
+	var split_at = raw_line.find(": ")
+	if split_at >= 0:
+		prefix = raw_line.substr(0, split_at).replace("Loop ", "L").replace(" Day ", " D")
+		body = raw_line.substr(split_at + 2)
+	var tag = _log_tag_for_ui(body)
+	if prefix == "":
+		return "[%s] %s" % [tag, body]
+	return "%s | [%s] %s" % [prefix, tag, body]
+
+func _log_tag_for_ui(text: String) -> String:
+	if _log_text_has_any(text, ["Ending", "終幕", "クリア /", "敗北 /", "白い天井", "沈む前に"]):
+		return "結末"
+	if _log_text_has_any(text, ["戦開始", "敵の行動", "を使用", "HP -", "Block", "勝利", "敗北", "逃走", "反射", "封鎖", "位相"]):
+		return "戦闘"
+	if _log_text_has_any(text, ["カード『", "レリック", "報酬", "買った", "削除", "強化", "デッキに加えた", "得た"]):
+		return "獲得"
+	if _log_text_has_any(text, ["MP ", "ST ", "Touch", "逆流", "歪み", "Base Energy", "最大 HP", "Escape"]):
+		return "状態"
+	if _log_text_has_any(text, ["イベント:", ":", "選択", "記憶", "読んだ", "読了"]):
+		return "選択"
+	if _log_text_has_any(text, ["朝になった", "夜が来た", "Day", "Loop", "小休止", "昼寝", "夢日記を閉じた"]):
+		return "進行"
+	return "ログ"
+
+func _log_text_has_any(text: String, needles: Array) -> bool:
+	for needle_variant in needles:
+		if text.contains(str(needle_variant)):
+			return true
+	return false
 
 func narrative_text() -> String:
 	match state.phase:

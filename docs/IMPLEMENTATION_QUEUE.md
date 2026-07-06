@@ -1934,7 +1934,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 
 ### PLAYTEST-UI-002: Action button clarity and disabled reasons
 
-- status: ready
+- status: done
 - priority: high
 - target_files:
   - `scripts/main.gd`
@@ -1949,10 +1949,17 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - acceptance_checks:
   - テスターが「なぜ押せないか」をログを読まずに判断できる。
   - 長いボタン文言が潰れない。
+- result:
+  - 昼行動の使用済み / チュートリアルロック / 昼行動切れをボタン本文と tooltip に表示するようにした。
+  - 戦闘カードの `LOCK` / 使用不可 / Energy不足をボタン本文と tooltip に表示するようにした。
+  - ショップのカード / レリック / 削除 / 強化で、MP不足や使用済み理由を表示し、実行前に判断できるようにした。
+  - Action Deck ボタンの最小高を少し上げ、追加理由文が潰れにくいようにした。
+  - `scripts/dev/check.sh`: passed。
+  - `git diff --check`: passed。
 
 ### PLAYTEST-UI-003: Log readability pass
 
-- status: ready
+- status: done
 - priority: medium
 - target_files:
   - `scripts/main.gd`
@@ -1970,6 +1977,11 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - acceptance_checks:
   - 直近の選択結果と戦闘結果が Recent Log から説明できる。
   - Save / reload 後もログ表示が壊れない。
+- result:
+  - 保存ログの本文は維持しつつ、表示時に `戦闘` / `獲得` / `状態` / `選択` / `進行` / `結末` / `ログ` のタグを付けるようにした。
+  - Recent Log 表示を `Lx Dy | [タグ] 本文` 形式に整え、Loop / Day とイベント種別を同時に追えるようにした。
+  - ログ保持件数を 32 から 48 に増やした。
+  - RichText 色分けは未実装。plain text marker までを今回の範囲とした。
 
 ### PLAYTEST-UI-004: Status glossary and Japanese labels
 

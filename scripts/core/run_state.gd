@@ -129,7 +129,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 func log_event(text: String) -> void:
 	last_message = text
 	log.append("Loop %d Day %d: %s" % [loop_index, day, text])
-	if log.size() > 32:
+	if log.size() > 48:
 		log.remove_at(0)
 
 func to_dict() -> Dictionary:

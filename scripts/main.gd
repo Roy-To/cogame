@@ -309,9 +309,9 @@ func _build_game_root() -> void:
 
 	for i in range(18):
 		var button = Button.new()
-		button.visible = false
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.custom_minimum_size = Vector2(0, 74)
+			button.visible = false
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			button.custom_minimum_size = Vector2(0, 90)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_action_pressed.bind(i))
 		_style_button(button, "neutral")
@@ -1346,29 +1346,29 @@ func _build_actions() -> Array:
 			var shop_locked = _tutorial_day_action_locked_reason("shop")
 			var book_locked = _tutorial_day_action_locked_reason("book")
 			return [
-				_action(_day_action_button_label(walk_copy, walk_locked), "day_action", "walk", state.day_actions_used.has("walk") or walk_locked != "", str(walk_copy.get("tone", "day")) if walk_locked == "" else "locked"),
-				_action(_day_action_button_label(nap_copy, nap_locked), "day_action", "nap", state.day_actions_used.has("nap") or nap_locked != "", str(nap_copy.get("tone", "rest")) if nap_locked == "" else "locked"),
-				_action(_day_action_button_label(chores_copy, chores_locked), "day_action", "chores", state.day_actions_used.has("chores") or chores_locked != "", str(chores_copy.get("tone", "day")) if chores_locked == "" else "locked"),
-				_action(_day_action_button_label(shop_copy, shop_locked), "day_action", "shop", state.day_actions_used.has("shop") or shop_locked != "", str(shop_copy.get("tone", "shop")) if shop_locked == "" else "locked"),
-				_action(_day_action_button_label(book_copy, book_locked), "day_action", "book", state.day_actions_used.has("book") or book_locked != "", str(book_copy.get("tone", "memory")) if book_locked == "" else "locked")
+				_day_action_button("walk", walk_copy, walk_locked),
+				_day_action_button("nap", nap_copy, nap_locked),
+				_day_action_button("chores", chores_copy, chores_locked),
+				_day_action_button("shop", shop_copy, shop_locked),
+				_day_action_button("book", book_copy, book_locked)
 			]
 		"shop":
 			var shop_actions = [
-				_action(_shop_remove_label(), "shop", "remove", not director.can_use_shop_remove(), "danger"),
-				_action(_shop_upgrade_label(), "shop", "upgrade", false, "shop")
+				_action(_shop_remove_label(), "shop", "remove", _shop_remove_disabled(), "danger", _shop_remove_tooltip()),
+				_action(_shop_upgrade_label(), "shop", "upgrade", _shop_upgrade_disabled(), "shop", _shop_upgrade_tooltip())
 			]
 			for i in range(6):
 				var card = _shop_card_offer(i)
-				var card_disabled = card.is_empty()
-				var card_label = "売り切れ" if card_disabled else _shop_card_label(card)
+				var card_disabled = card.is_empty() or _shop_card_unavailable_reason(card) != ""
+				var card_label = "売り切れ" if card.is_empty() else _shop_card_label(card)
 				var card_tone = "neutral" if card_disabled else _tone_for_rarity(str(card.get("rarity", "common")))
-				shop_actions.append(_action(card_label, "shop", "buy_card_%d" % i, card_disabled, card_tone, "" if card_disabled else _card_tooltip(card)))
+				shop_actions.append(_action(card_label, "shop", "buy_card_%d" % i, card_disabled, card_tone, _shop_card_tooltip(card)))
 			for i in range(3):
 				var relic = _shop_relic_offer(i)
-				var disabled = relic.is_empty()
-				var label = "売り切れ" if disabled else _shop_relic_label(relic)
+				var disabled = relic.is_empty() or _shop_relic_unavailable_reason(relic) != ""
+				var label = "売り切れ" if relic.is_empty() else _shop_relic_label(relic)
 				var tone = "neutral" if disabled else _tone_for_rarity(str(relic.get("rarity", "common")))
-				shop_actions.append(_action(label, "shop", "buy_relic_%d" % i, disabled, tone))
+				shop_actions.append(_action(label, "shop", "buy_relic_%d" % i, disabled, tone, _shop_relic_tooltip(relic)))
 			shop_actions.append(_action("閉じる", "shop", "leave", false, "neutral"))
 			return shop_actions
 		"night_map":
@@ -1397,9 +1397,11 @@ func _build_actions() -> Array:
 				var card = state.battle.get("hand", [])[i]
 				var cost = int(card.get("cost", -1))
 				var locked = bool(card.get("locked", false))
-				var disabled = locked or cost < 0 or cost > int(state.battle.get("energy", 0))
+				var unavailable = _battle_card_unavailable_reason(card)
+				var disabled = unavailable != ""
 				var prefix = "LOCK " if locked else "X " if cost < 0 else "%dE " % cost
-				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")), "battle_card", str(i), disabled, _battle_card_tone(card)))
+				var label_suffix = "\n%s" % unavailable if unavailable != "" else ""
+				battle_actions.append(_action(prefix + str(card.get("name", "Card")) + "\n" + str(card.get("text", "")) + label_suffix, "battle_card", str(i), disabled, _battle_card_tone(card), _battle_card_tooltip(card)))
 			if _debug_tools_available() and debug_mode_enabled:
 				battle_actions.append(_action("DEBUG\n一撃で倒す", "debug_win_battle", "", false, "danger"))
 			battle_actions.append(_action("ターン終了\n敵の行動へ進む", "battle_end_turn", "", false, "neutral"))
@@ -1827,32 +1829,158 @@ func _shop_card_offer(index: int) -> Dictionary:
 		return {}
 	return state.shop_card_offers[index]
 
-func _shop_card_label(card: Dictionary) -> String:
-	return "[%s / %s / MP %d] %s\n%s" % [
-		str(card.get("rarity", "common")),
-		_card_cost_label(card),
-		director.shop_card_cost(card),
-		str(card.get("name", "Unknown")),
-		str(card.get("text", ""))
-	]
-
 func _shop_relic_label(relic: Dictionary) -> String:
+	var reason = _shop_relic_unavailable_reason(relic)
+	var suffix = "\n%s" % reason if reason != "" else ""
 	return "[%s / MP %d] %s\n%s" % [
 		str(relic.get("rarity", "common")),
 		director.shop_relic_cost(relic),
 		str(relic.get("name", "Unknown")),
 		str(relic.get("desc", ""))
-	]
+	] + suffix
 
 func _shop_remove_label() -> String:
 	var remaining = director.shop_remove_remaining()
 	var cost = director.shop_remove_cost()
 	var cost_text = "無料" if cost == 0 else "MP %d" % cost
-	return "カード削除\n%s / 残り %d" % [cost_text, remaining]
+	var reason = _shop_remove_unavailable_reason()
+	var suffix = "\n%s" % reason if reason != "" else ""
+	return "カード削除\n%s / 残り %d%s" % [cost_text, remaining, suffix]
 
 func _shop_upgrade_label() -> String:
 	var shop = director.data.run_config.get("shop", {})
-	return "ランダム強化\nMP %d" % int(shop.get("upgrade_cost_mp", 2))
+	var cost = int(shop.get("upgrade_cost_mp", 2))
+	var reason = _shop_upgrade_unavailable_reason()
+	var suffix = "\n%s" % reason if reason != "" else ""
+	return "ランダム強化\nMP %d%s" % [cost, suffix]
+
+func _day_action_button(action: String, copy: Dictionary, lock_reason: String) -> Dictionary:
+	var reason = _day_action_unavailable_reason(action, lock_reason)
+	var disabled = reason != ""
+	var tone = str(copy.get("tone", "day")) if not disabled else "locked"
+	return _action(_day_action_button_label(copy, reason), "day_action", action, disabled, tone, reason)
+
+func _day_action_unavailable_reason(action: String, lock_reason: String) -> String:
+	if lock_reason != "":
+		return lock_reason
+	if state.day_actions_used.has(action):
+		return "今日は選択済み"
+	if state.day_actions_left <= 0:
+		return "昼行動が残っていない"
+	return ""
+
+func _shop_card_label(card: Dictionary) -> String:
+	var reason = _shop_card_unavailable_reason(card)
+	var suffix = "\n%s" % reason if reason != "" else ""
+	return "[%s / %s / MP %d] %s\n%s%s" % [
+		str(card.get("rarity", "common")),
+		_card_cost_label(card),
+		director.shop_card_cost(card),
+		str(card.get("name", "Unknown")),
+		str(card.get("text", "")),
+		suffix
+	]
+
+func _shop_card_unavailable_reason(card: Dictionary) -> String:
+	if card.is_empty():
+		return "売り切れ"
+	var cost = director.shop_card_cost(card)
+	if state.mp < cost:
+		return "MP不足 %d/%d" % [state.mp, cost]
+	return ""
+
+func _shop_card_tooltip(card: Dictionary) -> String:
+	if card.is_empty():
+		return "この枠は売り切れ。"
+	var reason = _shop_card_unavailable_reason(card)
+	var tooltip = _card_tooltip(card)
+	if reason != "":
+		return "%s\n\n%s" % [reason, tooltip]
+	return tooltip
+
+func _shop_relic_unavailable_reason(relic: Dictionary) -> String:
+	if relic.is_empty():
+		return "売り切れ"
+	var cost = director.shop_relic_cost(relic)
+	if state.mp < cost:
+		return "MP不足 %d/%d" % [state.mp, cost]
+	return ""
+
+func _shop_relic_tooltip(relic: Dictionary) -> String:
+	if relic.is_empty():
+		return "この枠は売り切れ。"
+	var reason = _shop_relic_unavailable_reason(relic)
+	var lines = [
+		str(relic.get("name", "Unknown")),
+		"Rarity: %s / MP %d" % [str(relic.get("rarity", "common")), director.shop_relic_cost(relic)],
+		str(relic.get("desc", ""))
+	]
+	if reason != "":
+		lines.push_front(reason)
+	return "\n".join(lines)
+
+func _shop_remove_disabled() -> bool:
+	return _shop_remove_unavailable_reason() != ""
+
+func _shop_remove_unavailable_reason() -> String:
+	if not director.can_use_shop_remove():
+		return "この周回の削除回数を使い切った"
+	if state.deck.is_empty():
+		return "削除できるカードがない"
+	var cost = director.shop_remove_cost()
+	if state.mp < cost:
+		return "MP不足 %d/%d" % [state.mp, cost]
+	return ""
+
+func _shop_remove_tooltip() -> String:
+	var reason = _shop_remove_unavailable_reason()
+	var base = "デッキから不要なカードを1枚削除する。"
+	return base if reason == "" else "%s\n%s" % [reason, base]
+
+func _shop_upgrade_disabled() -> bool:
+	return _shop_upgrade_unavailable_reason() != ""
+
+func _shop_upgrade_unavailable_reason() -> String:
+	if bool(state.flags.get("shop_upgrade_used_this_visit", false)):
+		return "この来店では強化済み"
+	var shop = director.data.run_config.get("shop", {})
+	var cost = int(shop.get("upgrade_cost_mp", 2))
+	if state.mp < cost:
+		return "MP不足 %d/%d" % [state.mp, cost]
+	if _upgradable_deck_count() <= 0:
+		return "強化できるカードがない"
+	return ""
+
+func _shop_upgrade_tooltip() -> String:
+	var reason = _shop_upgrade_unavailable_reason()
+	var base = "ランダムな未強化カードを1枚強化する。"
+	return base if reason == "" else "%s\n%s" % [reason, base]
+
+func _upgradable_deck_count() -> int:
+	var count = 0
+	for card_variant in state.deck:
+		var card = card_variant if typeof(card_variant) == TYPE_DICTIONARY else {}
+		if not bool(card.get("upgraded", false)) and typeof(card.get("upgrade", null)) == TYPE_DICTIONARY:
+			count += 1
+	return count
+
+func _battle_card_unavailable_reason(card: Dictionary) -> String:
+	if bool(card.get("locked", false)):
+		return "使用不可: LOCK"
+	var cost = int(card.get("cost", -1))
+	if cost < 0:
+		return "使用不可"
+	var energy = int(state.battle.get("energy", 0))
+	if cost > energy:
+		return "Energy不足 %d/%d" % [energy, cost]
+	return ""
+
+func _battle_card_tooltip(card: Dictionary) -> String:
+	var reason = _battle_card_unavailable_reason(card)
+	var tooltip = _card_tooltip(card)
+	if reason != "":
+		return "%s\n\n%s" % [reason, tooltip]
+	return tooltip
 
 func _tutorial_day_action_locked_reason(action: String) -> String:
 	if not _is_tutorial_loop():
