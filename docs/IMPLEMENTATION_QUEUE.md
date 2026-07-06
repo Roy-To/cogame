@@ -1279,11 +1279,12 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 
 ### QUEUE-003: Relics の既存 42 件だけを整理する
 
-- status: ready
+- status: done
 - priority: medium
 - source: workbook `05_Relics`
 - target_files:
   - `data/relics.json`
+  - `docs/RELICS_AUDIT_2026-07-07.md`
 - target_ids:
   - existing relic ids only
 - current:
@@ -1302,6 +1303,13 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - 全体/ランダム対象前提の効果は、単体戦闘前提に合わせて置換する。
   - 未使用 passive の `question_no_enemy` / `question_bonus_positive_choices` は、仕様を詰めるまで実装しない。
   - `boss6_shadow_tablet` の削除候補は、ボス報酬プール全体を見てから判断する。
+- audit_result:
+  - 2026-07-07 に `docs/RELICS_AUDIT_2026-07-07.md` を追加した。
+  - 現行 `data/relics.json` は 42 件。pool は `elite` 12、`shop` 12、`boss_day2` 6、`boss_day4` 6、`boss_day6` 6。
+  - workbook にだけある 6 件は引き続き追加しない。
+  - 2026-07-03 の小反映で、単体戦闘前提への置換と主要な説明ずれ修正は反映済み。
+  - `QUEUE-003` として一括実装すべき安全な JSON 変更は残っていない。
+  - 残件は `QUEUE-006` に集約する。
 
 ### QUEUE-004: MemoryChoices の数値をテスト後に再調整する
 
