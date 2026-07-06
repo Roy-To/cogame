@@ -1253,9 +1253,9 @@ func _refresh_scene_panel() -> void:
 func _refresh_battle_panel() -> void:
 	if state.phase == "battle":
 		var enemy = state.battle.get("enemy", {})
-		battle_title_label.text = str(enemy.get("name", "Battle"))
-		battle_intent_label.text = "Intent: %s" % str(state.battle.get("next_intent", "待機"))
-		battle_text.text = director.deck_text()
+		battle_title_label.text = "Battle Summary: %s" % str(enemy.get("name", "Battle"))
+		battle_intent_label.text = "次の敵行動: %s" % str(state.battle.get("next_intent", "待機"))
+		battle_text.text = director.battle_summary_text()
 	else:
 		battle_title_label.text = "Deck / Route Notes"
 		battle_intent_label.text = "デッキ枚数 %d  |  昼行動 %d" % [state.deck.size(), state.day_actions_left]

@@ -707,22 +707,50 @@ func status_text() -> String:
 
 func deck_text() -> String:
 	if state.phase == "battle":
-		var battle = _battle()
-		var hand_lines = []
-		for card in _ensure_array(battle.get("hand", [])):
-			var c = _ensure_dict(card)
-			var prefix = "[LOCK] " if bool(c.get("locked", false)) else ""
-			hand_lines.append("%d: %s%s (%d)" % [hand_lines.size() + 1, prefix, str(c.get("name", "Card")), int(c.get("cost", -1))])
-		var hand_text = "手札なし" if hand_lines.is_empty() else "\n".join(hand_lines)
-		return "Hand %d\nDraw %d\nDiscard %d\nExhaust %d\n\n%s" % [
-			_ensure_array(battle.get("hand", [])).size(),
-			_ensure_array(battle.get("draw_pile", [])).size(),
-			_ensure_array(battle.get("discard_pile", [])).size(),
-			_ensure_array(battle.get("exhaust_pile", [])).size(),
-			hand_text
-		]
+		return battle_summary_text()
 	var relic_block = data.relic_summary(state.relics)
 	return "枚数 %d\n%s\n\nRelics\n%s\n\nTouch %d" % [state.deck.size(), data.deck_summary(state.deck), relic_block, state.touch_count]
+
+func battle_summary_text() -> String:
+	if state.phase != "battle":
+		return deck_text()
+	var battle = _battle()
+	var hand = _ensure_array(battle.get("hand", []))
+	var hand_lines = []
+	for i in range(hand.size()):
+		hand_lines.append(_battle_hand_summary_line(i, _ensure_dict(hand[i])))
+	var hand_text = "手札なし" if hand_lines.is_empty() else "\n".join(hand_lines)
+	return "敵\nHP %d/%d  Block %d\n状態: %s\n次行動: %s\n\nプレイヤー\nEnergy %d/%d  Block %d\n状態: %s\n\nカード束\n手札 %d  山札 %d  捨て札 %d  廃棄 %d\n\n手札\n%s" % [
+		int(battle.get("enemy_hp", 0)),
+		int(battle.get("enemy_max_hp", 0)),
+		int(battle.get("enemy_block", 0)),
+		_status_summary_for_ui("enemy"),
+		str(battle.get("next_intent", "待機")),
+		int(battle.get("energy", 0)),
+		state.energy,
+		int(battle.get("player_block", 0)),
+		_status_summary_for_ui("player"),
+		hand.size(),
+		_ensure_array(battle.get("draw_pile", [])).size(),
+		_ensure_array(battle.get("discard_pile", [])).size(),
+		_ensure_array(battle.get("exhaust_pile", [])).size(),
+		hand_text
+	]
+
+func _battle_hand_summary_line(index: int, card: Dictionary) -> String:
+	var cost = int(card.get("cost", -1))
+	var cost_text = "X" if cost < 0 else "%dE" % cost
+	var lock_text = " [LOCK]" if bool(card.get("locked", false)) else ""
+	var text = str(card.get("text", ""))
+	if text != "":
+		text = " - %s" % text
+	return "%d. [%s]%s %s%s" % [
+		index + 1,
+		cost_text,
+		lock_text,
+		str(card.get("name", "Card")),
+		text
+	]
 
 func log_text() -> String:
 	return "\n".join(state.log)
@@ -3057,6 +3085,46 @@ func _status_summary(side: String) -> String:
 			parts.append("%s:%d" % [str(key), int(buff.get("amount", 0))])
 	parts.sort()
 	return "なし" if parts.is_empty() else ", ".join(parts)
+
+func _status_summary_for_ui(side: String) -> String:
+	var statuses = _status_map(side)
+	var buffs = _buff_map(side)
+	var parts = []
+	for key in statuses.keys():
+		parts.append("%s:%d" % [_status_label_for_ui(str(key)), int(statuses[key])])
+	for key in buffs.keys():
+		var buff = _ensure_dict(buffs[key])
+		var label = _status_label_for_ui(str(key))
+		if buff.has("mul"):
+			parts.append("%s:%.2fx" % [label, float(buff.get("mul", 1.0))])
+		else:
+			parts.append("%s:%d" % [label, int(buff.get("amount", 0))])
+	parts.sort()
+	return "なし" if parts.is_empty() else ", ".join(parts)
+
+func _status_label_for_ui(status_id: String) -> String:
+	match status_id:
+		"weak":
+			return "弱体"
+		"vulnerable":
+			return "脆弱"
+		"sedate":
+			return "鎮静"
+		"reflect":
+			return "反射"
+		"fury":
+			return "怒気"
+		"pursuit":
+			return "追撃"
+		"next_turn_energy_add":
+			return "次ターンEnergy"
+		"next_turn_draw_add":
+			return "次ターンドロー"
+		"hand_limit_add":
+			return "手札上限"
+		"enemy_damage_mul":
+			return "敵ダメージ倍率"
+	return status_id
 
 func _shuffled_battle_deck() -> Array:
 	var cards = []

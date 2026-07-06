@@ -1884,3 +1884,180 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - Conditional Route Foreshadow Events / FICTION Result Framing / MemoryChoices Numeric Retuning / Ending Text Consistency Review の判断テンプレ。
 - next_expected_output:
   - `docs/IMPLEMENTATION_QUEUE.md` に貼り付け可能な `GPT DESIGN REVIEW: Draft Next Decisions` Markdown。
+
+## PLAYTEST UI IMPROVEMENT PASS
+
+目的:
+
+- 外部プレイテスト前に、ゲーム内容ではなく「表示が読めない」「次に何をすればいいか分からない」問題へフィードバックが吸われるのを減らす。
+- 豪華な演出ではなく、判断に必要な情報、選択結果、ログ、進行状態を初見でも追えるようにする。
+
+現行UIの観察:
+
+- 主要画面は `scripts/main.gd` に集約されている。
+- 3カラム構成で、左に Run Status / Night Route / Relics、中央に Current Scene / Action Deck、右に Deck / Battle / Recent Log がある。
+- 戦闘中の敵HP、Block、状態、次行動、手札/山札/捨て札は存在するが、複数箇所に分散していて初見では読みにくい。
+- カードボタンは効果文を持つが、なぜ押せないか、現在Energyで何が使えるかの視認性が弱い。
+- `Touch`、raw memory flag、raw status id など、実装名に近い情報がプレイテスト画面に残っている。
+- Recent Log は有用だが、重要な結果と細かい処理ログが同じ粒度で並ぶため、敗因や選択結果を追いにくい。
+
+### PLAYTEST-UI-001: Battle readability panel
+
+- status: done
+- priority: high
+- target_files:
+  - `scripts/main.gd`
+  - `scripts/core/run_director.gd`
+- problem:
+  - 戦闘中、敵の次行動、敵HP/Block、プレイヤーEnergy/Block、手札/山札/捨て札が分散表示され、テスターが判断しにくい。
+- desired_change:
+  - 右カラムの `Deck / Battle` 表示を、戦闘中だけ「Battle Summary」として読みやすく再構成する。
+  - 敵: HP / Block / Status / Next Intent。
+  - プレイヤー: Energy / Block / Status。
+  - カード束: Hand / Draw / Discard / Exhaust。
+  - 手札一覧: 番号、コスト、カード名、短い効果文。
+  - `battle_intent_label` は `次の敵行動:` のような日本語ラベルにする。
+- constraints:
+  - 戦闘ロジックは変更しない。
+  - カードデータは変更しない。
+  - まずは plain text でよい。
+- acceptance_checks:
+  - 戦闘中に敵の次行動、敵HP、プレイヤーEnergy、手札枚数、山札/捨て札枚数が同一パネル内で読める。
+  - 戦闘外のデッキ/レリック表示は壊れない。
+  - `scripts/dev/check.sh` が通る。
+- result:
+  - `Deck / Battle` パネルを戦闘中は `Battle Summary` として表示するようにした。
+  - 敵HP/Block/状態/次行動、プレイヤーEnergy/Block/状態、手札/山札/捨て札/廃棄、手札一覧を同一パネルに集約した。
+  - 主要 status 表示を日本語ラベルへ寄せた。
+  - `scripts/dev/check.sh`: passed。
+  - `git diff --check`: passed。
+
+### PLAYTEST-UI-002: Action button clarity and disabled reasons
+
+- status: ready
+- priority: high
+- target_files:
+  - `scripts/main.gd`
+- problem:
+  - カードや昼行動が押せない理由が、ボタン本文だけでは分かりにくい。
+- desired_change:
+  - 戦闘カードが押せない場合、`Energy不足` / `LOCK` / `使用不可` をボタン本文または tooltip に出す。
+  - 昼行動が locked / already used の場合、同じボタン上で理由を読めるようにする。
+  - 報酬・ショップ・削除のボタンでも、価格や使用条件が一目で分かる表示へ寄せる。
+- constraints:
+  - UI文言のみ。ロジックや価格は変更しない。
+- acceptance_checks:
+  - テスターが「なぜ押せないか」をログを読まずに判断できる。
+  - 長いボタン文言が潰れない。
+
+### PLAYTEST-UI-003: Log readability pass
+
+- status: ready
+- priority: medium
+- target_files:
+  - `scripts/main.gd`
+  - `scripts/core/run_state.gd`
+  - `scripts/core/run_director.gd`
+- problem:
+  - Recent Log がすべて同じ見た目で、重要結果・細かい処理・状態変化を区別しにくい。
+- desired_change:
+  - まずはログ本文に phase marker / battle marker / reward marker を追加する。
+  - 重要イベント、ダメージ、獲得、敗北、Ending 到達が目で追いやすいようにする。
+  - 必要ならログ保持件数を 32 から少し増やす。
+- constraints:
+  - 保存形式に影響する変更は慎重にする。
+  - RichText 色分けは後続でもよい。
+- acceptance_checks:
+  - 直近の選択結果と戦闘結果が Recent Log から説明できる。
+  - Save / reload 後もログ表示が壊れない。
+
+### PLAYTEST-UI-004: Status glossary and Japanese labels
+
+- status: ready
+- priority: medium
+- target_files:
+  - `scripts/main.gd`
+  - `scripts/core/run_director.gd`
+  - `docs/GAME_SPEC.md`
+- problem:
+  - `weak` / `vulnerable` / `sedate` / `reflect` / `fury` などの raw status id は初見テスターに意味が伝わりにくい。
+- desired_change:
+  - 画面表示では日本語ラベルと短い説明に寄せる。
+  - 例: `weak` = 弱体、`vulnerable` = 脆弱、`sedate` = 鎮静、`reflect` = 反射、`fury` = 怒気。
+  - tooltip または専用パネルで「次の敵行動」や主要状態異常の意味を確認できるようにする。
+- constraints:
+  - 内部IDは変更しない。
+  - data JSON の status id は変更しない。
+- acceptance_checks:
+  - 戦闘中の raw status id が主要表示から消える。
+  - 効果の意味を初見でも推測できる。
+
+### PLAYTEST-UI-005: Route and memory information presentation
+
+- status: draft
+- priority: medium
+- target_files:
+  - `scripts/main.gd`
+  - `docs/GAME_SPEC.md`
+- problem:
+  - `Touch` や memory flag が実装寄りに表示されており、route foreshadow policy とややズレる可能性がある。
+- question:
+  - プレイテスト版では exact `Touch` をHUDに出すか、`記憶接触` のような日本語ラベルに留めるか。
+  - memory flags を表示するか、開発/debug表示へ退避するか。
+- recommendation:
+  - 通常プレイ画面では `Touch` を `記憶接触` に改名し、raw memory flag は非表示または debug only にする。
+  - route meter は追加しない。
+- acceptance_checks:
+  - ルート傾向は読書・記憶選択・Final前演出から伝わる。
+  - 実装名がプレイテスト画面で目立たない。
+
+### PLAYTEST-UI-006: Ending and result screen clarity
+
+- status: draft
+- priority: medium
+- target_files:
+  - `scripts/main.gd`
+  - `data/ending_texts.json`
+  - `docs/ED_*.txt`
+- problem:
+  - Ending 到達後、テスターが「どの種類の結末だったか」「なぜそうなったか」を整理しにくい可能性がある。
+- question:
+  - FICTION_CLEAR を result 上で clear として出すか、注釈付き clear として出すか。
+- dependency:
+  - `DRAFT-NEXT-002: FICTION Result Framing`
+- recommendation:
+  - GPT の判断後に実装する。
+
+### PLAYTEST-UI-007: First-run tester safety and controls
+
+- status: ready
+- priority: low
+- target_files:
+  - `scripts/main.gd`
+  - `scripts/core/save_manager.gd`
+- problem:
+  - セーブスロット、新規開始、タイトルへ戻る、削除がテスターにとって少し怖い可能性がある。
+- desired_change:
+  - タイトル/スロット画面の文言をプレイテスト向けに整理する。
+  - 新規開始、続きから、削除の結果を明確にする。
+  - 削除は確認文を強める。
+- constraints:
+  - Save shape は変更しない。
+- acceptance_checks:
+  - テスターが既存スロットを誤って消しにくい。
+
+### PLAYTEST-UI-008: Visual hierarchy and responsive cleanup
+
+- status: draft
+- priority: low
+- target_files:
+  - `scripts/main.gd`
+- problem:
+  - 現在の3カラムUIは情報密度が高く、画面サイズによっては読む順序が曖昧になる可能性がある。
+- desired_change:
+  - 実プレイ確認後、余白、見出し、パネル順、最小幅、スクロール挙動を調整する。
+- constraints:
+  - この段階で豪華なアニメーションや完成版アートは作り込まない。
+- acceptance_checks:
+  - 13インチ程度の画面でも主要情報が重ならず読める。
+  - ボタン内テキストが潰れない。
