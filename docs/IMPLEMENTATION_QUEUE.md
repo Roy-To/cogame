@@ -1869,3 +1869,18 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `git diff --check`
 - result:
   - All checks passed.
+
+### HANDOFF-2026-07-06: Draft next design review for GPT
+
+- status: handoff
+- source: Codex
+- handoff_file:
+  - `docs/GPT_DRAFT_NEXT_HANDOFF_2026-07-06.md`
+- purpose:
+  - `DRAFT-NEXT-001` through `DRAFT-NEXT-004` を GPT と相談し、Codex が実装可能な ready queue へ変換する。
+- includes:
+  - 実装済み ready queue の前提整理。
+  - GPT に渡すべき参照ファイル一覧。
+  - Conditional Route Foreshadow Events / FICTION Result Framing / MemoryChoices Numeric Retuning / Ending Text Consistency Review の判断テンプレ。
+- next_expected_output:
+  - `docs/IMPLEMENTATION_QUEUE.md` に貼り付け可能な `GPT DESIGN REVIEW: Draft Next Decisions` Markdown。
