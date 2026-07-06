@@ -1,6 +1,6 @@
 # GPT Handoff: Draft Next Design Review
 
-Date: 2026-07-06
+Date: 2026-07-07
 
 This file is the entry point for the next ChatGPT design pass. The previous ready queue has been implemented by Codex. Use this handoff to decide which `DRAFT-NEXT-*` items should become implementation-ready.
 
@@ -36,6 +36,8 @@ Optional context:
 - `data/bosses.json`
 - `data/events_day.json`
 - `data/fixed_day_night_events.json`
+- `scripts/main.gd`
+- `scripts/core/run_director.gd`
 
 ## Current Implementation State
 
@@ -47,13 +49,25 @@ Optional context:
 - Event effect summaries no longer show exact `歪み +N` / `歪み -N`.
 - Day7 Final prelude route text is implemented before final bosses.
 - `boss7_fiction_world` phase 2 reflect was smoothed from 2 to 1 on `d2_crown`.
+- Playtest UI pass is implemented through `PLAYTEST-UI-008`.
+- Battle readability, action disabled reasons, log formatting, Japanese status labels, memory flag hiding, title slot safety, delete confirmation, and title layout cleanup are implemented.
+- `PLAYTEST-UI-006: Ending and result screen clarity` remains draft because it depends on `DRAFT-NEXT-002: FICTION Result Framing`.
 - Route conditions, ending IDs, statistics keys, and MemoryChoice numeric effects are unchanged.
 
 Latest Codex verification:
 
 - `scripts/dev/check.sh`: passed
 - `git diff --check`: passed
-- The implementation pass was committed as `872bd80 Implement route story text pass`.
+- Latest pushed commit: `7051e34 Improve playtest title safety UI`.
+
+## Current Ending / Result UI Behavior
+
+- When the run reaches an ending, `RunDirector.scene_text()` returns `state.ending_title` and `state.ending_text`.
+- `scripts/main.gd` uses `state.ending_title` as the ended scene title.
+- `_apply_ending(ending_id, result_label)` logs `クリア / <title>`, `敗北 / <title>`, or `終幕 / <title>`.
+- `ed_fiction_clear` currently increments `fiction_clear_count`.
+- `ed_fiction_clear` is mechanically a clear/victory result and should keep route IDs, ending IDs, statistics keys, and save shape stable unless GPT explicitly identifies a strong reason.
+- No separate result summary card exists yet. If GPT wants one, specify the exact label text and whether it belongs in `scripts/main.gd`, `RunDirector.scene_text()`, `data/ending_texts.json`, or docs only.
 
 ## Current Route Identity
 
@@ -119,6 +133,11 @@ What GPT should decide now:
 - Whether this requires implementation now or just a documented policy.
 - If implementation is needed, define exact UI/result text targets and whether statistics labels should remain unchanged.
 - Do not rename route IDs, ending IDs, or statistics keys unless there is a strong reason.
+- If this should unblock `PLAYTEST-UI-006`, provide a ready queue item with exact labels for:
+  - result headline
+  - result sublabel
+  - log wording, if different from current `クリア / <title>`
+  - whether FICTION_CLEAR should say `Clear`, `Clear?`, `Fiction Clear`, `理想の終幕`, or another Japanese-facing label.
 
 ### DRAFT-NEXT-003: MemoryChoices Numeric Retuning
 
@@ -187,6 +206,7 @@ Use this structure:
   - FICTION result framing
   - MemoryChoice numeric tuning
   - ending text consistency
+  - playtest ending/result UI clarity
 
 ## Decisions
 
@@ -208,6 +228,23 @@ Use this structure:
   - ...
 - acceptance_checks:
   - ...
+
+### PLAYTEST-UI-006: Ending and result screen clarity
+
+- status: ready, only if `DRAFT-NEXT-002` has exact UI copy
+- priority: medium
+- target_files:
+  - `scripts/main.gd`
+  - `scripts/core/run_director.gd`
+  - `data/ending_texts.json`
+  - `docs/ED_*.txt`
+- desired_change:
+  - ...
+- constraints:
+  - keep route IDs, ending IDs, statistics keys, and save shape stable
+- acceptance_checks:
+  - FICTION_CLEAR is understandable to a first-run tester without making it look like a normal happy ending
+  - TRUE / NORMAL / BAD endings are not made more confusing
 
 ## Still Draft
 

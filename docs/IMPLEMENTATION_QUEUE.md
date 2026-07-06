@@ -1884,6 +1884,10 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - Conditional Route Foreshadow Events / FICTION Result Framing / MemoryChoices Numeric Retuning / Ending Text Consistency Review の判断テンプレ。
 - next_expected_output:
   - `docs/IMPLEMENTATION_QUEUE.md` に貼り付け可能な `GPT DESIGN REVIEW: Draft Next Decisions` Markdown。
+- latest_refresh:
+  - 2026-07-07 に `PLAYTEST-UI-001` through `PLAYTEST-UI-008` の実装状況を反映した。
+  - `PLAYTEST-UI-006` は `DRAFT-NEXT-002: FICTION Result Framing` 依存として残した。
+  - GPT には `FICTION_CLEAR` の result headline / sublabel / log wording を具体文言で返してもらう。
 
 ## PLAYTEST UI IMPROVEMENT PASS
 
