@@ -262,7 +262,7 @@ func _build_game_root() -> void:
 	route_flow.add_theme_constant_override("v_separation", 8)
 	route_panel["body"].add_child(route_flow)
 
-	var memory_panel = _make_panel(left_col, "Relics / Flags", GOLD, 190)
+	var memory_panel = _make_panel(left_col, "Relics / Memory", GOLD, 190)
 	relics_text = _make_rich(memory_panel["body"], 68)
 	flags_text = _make_rich(memory_panel["body"], 68)
 	pending_text = _make_rich(memory_panel["body"], 56)
@@ -1230,7 +1230,10 @@ func _refresh_collection_panel() -> void:
 		if name.begins_with("mf"):
 			memory_flags.append(name)
 	memory_flags.sort()
-	flags_text.text = "Memory Flags\n%s" % ("なし" if memory_flags.is_empty() else ", ".join(memory_flags))
+	var memory_summary = "記憶の痕跡\nなし" if memory_flags.is_empty() else "記憶の痕跡\n%d件" % memory_flags.size()
+	if debug_mode_enabled and not memory_flags.is_empty():
+		memory_summary += "\n%s" % ", ".join(memory_flags)
+	flags_text.text = memory_summary
 
 	var pending_parts = []
 	var forced_count = state.pending_forced_events.size()

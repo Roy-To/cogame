@@ -2013,7 +2013,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 
 ### PLAYTEST-UI-005: Route and memory information presentation
 
-- status: draft
+- status: done
 - priority: medium
 - target_files:
   - `scripts/main.gd`
@@ -2029,6 +2029,12 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - acceptance_checks:
   - ルート傾向は読書・記憶選択・Final前演出から伝わる。
   - 実装名がプレイテスト画面で目立たない。
+- result:
+  - `PLAYTEST-UI-004` で HUD の `Touch` を `記憶接触` に改名した。
+  - `Relics / Flags` パネルを `Relics / Memory` に改名した。
+  - 通常UIでは raw memory flag 名を表示せず、`記憶の痕跡 N件` として表示するようにした。
+  - debug ON のときだけ raw memory flag 名を表示する。
+  - route meter は追加していない。
 
 ### PLAYTEST-UI-006: Ending and result screen clarity
 
