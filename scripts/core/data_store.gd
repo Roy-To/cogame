@@ -8,6 +8,7 @@ var fixed_day_night_events = {}
 var ending_rules = {}
 var ending_texts = {}
 var backflow_events = {}
+var books = {}
 
 var cards = []
 var curses = []
@@ -43,6 +44,7 @@ func load_all() -> void:
 	ending_rules = _load_json("res://data/ending_rules.json")
 	ending_texts = _load_json("res://data/ending_texts.json")
 	backflow_events = _load_json("res://data/backflow_events.json")
+	books = _ensure_dict(_load_json("res://data/books.json"))
 	cards = _ensure_array(_load_json("res://data/cards.json"))
 	curses = _ensure_array(_load_json("res://data/curses.json"))
 	relics = _ensure_array(_load_json("res://data/relics.json"))
@@ -74,6 +76,13 @@ func get_relic(relic_id: String) -> Dictionary:
 	if relics_by_id.has(relic_id):
 		return relics_by_id[relic_id].duplicate(true)
 	return {}
+
+func get_book(book_id: String) -> Dictionary:
+	return _ensure_dict(books.get(book_id, {})).duplicate(true)
+
+func book_title(book_id: String) -> String:
+	var book = get_book(book_id)
+	return str(book.get("title", book_id))
 
 func relic_name(relic_id: String) -> String:
 	var relic = get_relic(relic_id)

@@ -806,7 +806,7 @@
       },
       {
         "id": "c_book2",
-        "label": "『鍵の話』",
+        "label": "『鍵と境界』",
         "effects": [
           {
             "op": "flag_add",
@@ -1056,7 +1056,7 @@
       },
       {
         "id": "c_book3",
-        "label": "『鏡像の心理』",
+        "label": "『鏡の章』",
         "effects": [
           {
             "op": "flag_add",

@@ -893,7 +893,7 @@ func _read_book(book_id: String) -> void:
 	state.book_progress[book_id] = progress
 	state.current_book_progress = progress
 	state.mp += 2
-	state.log_event("『%s』を読んだ。%d/3。MP +2。" % [_book_title(book_id), progress])
+	state.log_event(_book_read_log(book_id, progress))
 	if progress >= 3:
 		_complete_book(book_id)
 	_after_day_resolution()
@@ -907,20 +907,20 @@ func _complete_book(book_id: String) -> void:
 			_change_distortion(-1, "『睡眠と夢』を読み終えた。")
 			_add_card_to_deck("skl_shallow_sleep", 1)
 			_add_flag("run_book_sleep_complete")
-			state.log_event("『睡眠と夢』を読み終えた。MP +10。")
+			state.log_event("『%s』読了報酬：MP +10。" % _book_title(book_id))
 		"book_key":
 			state.mp += 15
 			_add_card_to_deck("mem_keyhole", 1)
 			_add_flag("run_book_key_complete")
 			_add_flag("run_truth_key_read")
-			state.log_event("『鍵の話』を読み終えた。MP +15。")
+			state.log_event("『%s』読了報酬：MP +15。" % _book_title(book_id))
 		"book_mirror":
 			state.mp += 12
 			_change_distortion(1, "『鏡の章』を読み終えた。")
 			_add_card_to_deck("mem_mirror_shard", 1)
 			_add_flag("run_book_mirror_complete")
 			_add_flag("run_mirror_read")
-			state.log_event("『鏡の章』を読み終えた。MP +12。")
+			state.log_event("『%s』読了報酬：MP +12。" % _book_title(book_id))
 	state.current_book_id = ""
 	state.current_book_progress = 0
 	state.book_progress[book_id] = 3
@@ -938,14 +938,34 @@ func _book_id_from_choice(choice: Dictionary) -> String:
 	return ""
 
 func _book_title(book_id: String) -> String:
+	var book = data.get_book(book_id)
+	if not book.is_empty():
+		return str(book.get("title", book_id))
 	match book_id:
 		"book_sleep":
 			return "睡眠と夢"
 		"book_key":
-			return "鍵の話"
+			return "鍵と境界"
 		"book_mirror":
 			return "鏡の章"
 	return book_id
+
+func _book_read_log(book_id: String, progress: int) -> String:
+	var title = _book_title(book_id)
+	var book = data.get_book(book_id)
+	var lines = ["『%s』を読んだ。%d/3。" % [title, mini(3, progress)]]
+	var reads = _ensure_array(book.get("reads", []))
+	var read_lines = []
+	if progress >= 1 and progress <= reads.size():
+		read_lines = _ensure_array(reads[progress - 1])
+	for line_variant in read_lines:
+		var line = str(line_variant)
+		if line != "":
+			lines.append(line)
+	var effect_summary = str(book.get("complete_effect_summary" if progress >= 3 else "read_effect_summary", "効果：MP +2"))
+	if effect_summary != "":
+		lines.append(effect_summary)
+	return "\n".join(lines)
 
 func _after_day_resolution() -> void:
 	state.phase = "day"
@@ -2146,13 +2166,13 @@ func _enter_finale() -> void:
 		return
 	var plan = _resolve_final_route_plan()
 	var route_id = str(plan.get("route_id", ""))
-	var label = str(plan.get("label", "終幕"))
 	state.final_route_id = route_id
 	state.final_route_locked = route_id
 	if route_id == "":
 		_finish_instant_ending(str(plan.get("ending_id", data.ending_rules.get("fallback_ending", "ed_normal_clear"))), "Day7の底で、形になる前に夜が崩れた。")
 		return
-	state.log_event("Day7の底で『%s』が形を取る。" % label)
+	state.log_event(_final_prelude_text(route_id))
+	state.log_event("Day7の底で、最後の相手が形を取る。")
 	var enemy = data.final_boss(route_id)
 	if route_id == "normal":
 		enemy = _configure_normal_final_boss(enemy)
@@ -2167,6 +2187,38 @@ func _rule_matches(rule: Dictionary) -> bool:
 
 func _is_true_ready() -> bool:
 	return _resolve_final_route_plan().get("route_id", "") == "true"
+
+func _final_prelude_text(route_id: String) -> String:
+	match route_id:
+		"true":
+			return "\n".join([
+				"白い扉の前に立っている。",
+				"向こう側から、名前を呼ぶ声がする。",
+				"",
+				"逃げなかった記憶だけが、手の中で鍵の形をしている。",
+				"開ければ、もう戻れない。",
+				"それでも、ここまで来たのは、そのためだった。"
+			])
+		"normal":
+			return "\n".join([
+				"朝の光が、薄く差している。",
+				"扉はまだ閉じている。",
+				"名前も、教室も、白い部屋も、すべてが曖昧なままだ。",
+				"",
+				"けれど、足は動く。",
+				"全部を思い出せなくても、今日を越えることはできる。"
+			])
+		"fiction":
+			return "\n".join([
+				"街は完成している。",
+				"窓の灯りは温かく、道は迷わず、誰も責めない。",
+				"",
+				"遠くで白い部屋の気配がした。",
+				"けれど、その輪郭はすぐにほどけて、街の光へ溶けていく。",
+				"",
+				"ここが本当なら、もう苦しまなくていい。"
+			])
+	return "最後の扉の前に立っている。"
 
 func _event_is_available(event: Dictionary) -> bool:
 	if event.is_empty():

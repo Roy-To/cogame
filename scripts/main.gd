@@ -1527,9 +1527,9 @@ func _effect_summary(effect_value) -> String:
 		"st_sub":
 			return "ST -%d" % amount
 		"distortion_add":
-			return "歪み +%d" % amount
+			return _distortion_effect_label(amount)
 		"distortion_sub":
-			return "歪み -%d" % amount
+			return _distortion_effect_label(-amount)
 		"card_add":
 			var card = director.data.get_card(str(effect.get("card_id", ""))) if director != null else {}
 			return "カード +%s" % str(card.get("name", effect.get("card_id", "")))
@@ -1575,11 +1575,15 @@ func _flag_effect_summary(flag_id: String) -> String:
 	return ""
 
 func _book_title_for_ui(book_id: String) -> String:
+	if director != null and director.data != null:
+		var title = director.data.book_title(book_id)
+		if title != book_id:
+			return title
 	match book_id:
 		"book_sleep":
 			return "睡眠と夢"
 		"book_key":
-			return "鍵の話"
+			return "鍵と境界"
 		"book_mirror":
 			return "鏡の章"
 	return book_id
@@ -1597,45 +1601,65 @@ func _memory_choice_detail_text() -> String:
 	var choices = memory_data.get("choices", {})
 	if typeof(choices) == TYPE_DICTIONARY:
 		for choice_id in ["seal", "touch", "write"]:
-			var choice = choices.get(choice_id, {})
-			if typeof(choice) != TYPE_DICTIONARY:
-				continue
-			var effects = choice.get("effects", {})
-			if typeof(effects) != TYPE_DICTIONARY:
-				effects = {}
-			var extra = ""
-			if choice_id == "touch" and touch_card_name != "":
-				extra = " / 記憶カード「%s」" % touch_card_name
-			lines.append("%s: ST %+d / MP %+d / Touch %+d / Distortion %+d%s" % [
+				var choice = choices.get(choice_id, {})
+				if typeof(choice) != TYPE_DICTIONARY:
+					continue
+				var extra = ""
+				if choice_id == "touch" and touch_card_name != "":
+					extra = " / 記憶カード「%s」" % touch_card_name
+			lines.append("%s: %s%s" % [
 				str(choice.get("label", choice_id)),
-				int(effects.get("st", 0)),
-				int(effects.get("mp", 0)),
-				int(effects.get("touch", 0)),
-				int(effects.get("distortion", 0)),
+				_memory_effect_summary(choice),
 				extra
 			])
-	lines.append("Distortion と Touch はテスト用にここで表示している。")
 	return "\n".join(lines)
 
 func _memory_action_label(choice_id: String) -> String:
 	var touch_card_name = _memory_touch_card_name()
 	var choice = director.memory_choice_spec(choice_id)
-	var effects = choice.get("effects", {})
-	if typeof(effects) != TYPE_DICTIONARY:
-		effects = {}
 	var suffix = ""
 	if choice_id == "touch" and touch_card_name != "":
 		suffix = "\n記憶カード: %s" % touch_card_name
-	return "%s\n%s / %s\nST %+d / MP %+d / Touch %+d / 歪み %+d%s" % [
+	return "%s\n%s / %s\n%s%s" % [
 		choice_id,
 		str(choice.get("label", choice_id)),
 		str(choice.get("subtext", "")),
-		int(effects.get("st", 0)),
-		int(effects.get("mp", 0)),
-		int(effects.get("touch", 0)),
-		int(effects.get("distortion", 0)),
+		_memory_effect_summary(choice),
 		suffix
 	]
+
+func _memory_effect_summary(choice: Dictionary) -> String:
+	var explicit = str(choice.get("effect_summary", ""))
+	if explicit != "":
+		return explicit
+	var effects = choice.get("effects", {})
+	if typeof(effects) != TYPE_DICTIONARY:
+		effects = {}
+	var parts = [
+		"ST %+d" % int(effects.get("st", 0)),
+		"MP %+d" % int(effects.get("mp", 0))
+	]
+	if int(effects.get("touch", 0)) > 0:
+		parts.append("記憶に触れる")
+	var distortion = int(effects.get("distortion", 0))
+	if distortion > 0:
+		parts.append(_distortion_effect_label(distortion))
+	elif distortion < 0:
+		parts.append(_distortion_effect_label(distortion))
+	return "効果：" + " / ".join(parts)
+
+func _distortion_effect_label(amount: int) -> String:
+	if amount >= 3:
+		return "歪みが大きく増加"
+	if amount == 2:
+		return "歪みが増加"
+	if amount == 1:
+		return "歪みがやや増加"
+	if amount == -1:
+		return "歪みがやや減少"
+	if amount <= -2:
+		return "歪みが減少"
+	return ""
 
 func _memory_touch_card_name() -> String:
 	if state == null or director == null:

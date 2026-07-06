@@ -175,7 +175,7 @@ If the run reaches an instant ending before Final entry, `route_id` is reported 
 
 ```tsv
 target	route_id	boss_id	count	avg_hp	avg_mp	avg_st	avg_touch	avg_distortion	avg_deck_size	avg_relic_count	avg_retire_count	avg_final_turns	avg_final_hp_after	wins	losses_or_instant
-fiction	fiction	boss7_fiction_world	9	71.56	147.67	51.89	0.00	15.56	41.33	6.11	0.11	11.67	30.56	8	1
+fiction	fiction	boss7_fiction_world	9	71.56	147.67	51.89	0.00	15.56	41.33	6.11	0.11	12.00	34.33	9	0
 fiction	instant		1	70.00	29.00	25.00	0.00	6.00	0.00	0.00	3.00	0.00	0.00	0	1
 normal	normal	boss7_normal_self	10	45.50	129.90	32.30	1.90	2.50	26.20	3.70	0.40	7.40	38.60	10	0
 true	true	boss7_true_core	10	50.80	118.40	42.10	2.00	0.60	15.40	3.00	0.00	8.80	35.60	9	1
@@ -186,13 +186,14 @@ Final route read notes:
 - The report is now deterministic for the same `COGAME_SIM_SEED` set.
 - `normal` target reaches NORMAL 10/10 and clears 10/10.
 - `true` target reaches TRUE 10/10. TRUE final samples are 9/10 clear; the single failure is a real final-boss/survival signal, not a route miss.
-- `fiction` target reaches FICTION 9/10. FICTION final samples are 8/9 clear, with one Final-before instant ending in the target set.
-- FICTION still deserves review because it carries high distortion / larger decks and can still hit pre-Final collapse. TRUE now has enough route-specific samples to review `boss7_true_core` directly if playtest says it feels too soft or too harsh.
+- `fiction` target reaches FICTION 9/10. After phase 2 reflect smoothing, FICTION final samples are 9/9 clear, with one Final-before instant ending in the target set.
+- FICTION still carries high distortion / larger decks and can still hit pre-Final collapse. Current final boss pressure is now smoother in this 10-seed sample; review by playtest feel before further nerfs. TRUE has enough route-specific samples to review `boss7_true_core` directly if playtest says it feels too soft or too harsh.
 
 Final swing read:
 
 - TRUE fail sample is `seed=1001`: Final entry HP 31/80, deck 15, relic 3, `boss7_true_core` loses on turn 7 with enemy HP 40 remaining. This looks like low-entry-HP plus weak draw/deck shape rather than a universal TRUE boss wall.
 - TRUE clear samples include low-entry-HP wins, but they usually survive by stacking enemy weak/block over a longer fight. Current TRUE does not need an immediate nerf from this 10-seed set.
-- FICTION fail sample is `seed=404`: Final entry HP 70/70, deck 43, relic 6, `boss7_fiction_world` loses on turn 9 with enemy HP 39 remaining. The danger point is phase 2: `fiction_cleanse` block, `reflect_charge`, `d2_crown` reflect, and repeated vulnerable/fury pressure.
+- Pre-smoothing FICTION fail sample was `seed=404`: Final entry HP 70/70, deck 43, relic 6, `boss7_fiction_world` lost on turn 9 with enemy HP 39 remaining. The danger point was phase 2: `fiction_cleanse` block, `reflect_charge`, `d2_crown` reflect, and repeated vulnerable/fury pressure.
+- After `d2_crown` reflect 2 -> 1, seed 404 clears on turn 12 with final HP after 14. The danger remains visible, but it is no longer an immediate fail in this sample.
 - FICTION instant sample is `seed=505`: it never reaches Final, ending at day 6 with `retire_count=3`. Treat this as route-target/survival pressure, not `boss7_fiction_world` tuning evidence.
-- Recommended next tuning stance: do not change TRUE yet; if tuning now, make only a small FICTION smoothing change or collect a larger FICTION-only seed sample first.
+- Recommended next tuning stance: do not change TRUE or FICTION further until playtest or a larger FICTION-only seed sample shows a new problem.

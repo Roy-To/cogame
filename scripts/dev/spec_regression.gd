@@ -50,6 +50,8 @@ func _test_reading_progress() -> void:
 	state.current_event = {"id": "ev_book_select"}
 	director.choose_book("book_sleep")
 	_expect(int(state.book_progress.get("book_sleep", 0)) == 1, "reading can start with book_sleep")
+	_expect(_log_contains(state.log, "眠るための手順"), "book_sleep first read uses book text")
+	_expect(director.data.book_title("book_key") == "鍵と境界", "book_key title comes from book data")
 	state.phase = "event"
 	state.current_event = {"id": "ev_book_select"}
 	director.choose_book("book_key")
@@ -62,6 +64,7 @@ func _test_reading_progress() -> void:
 	_expect(state.completed_books.has("book_key"), "book_key completes after three reads")
 	_expect(bool(state.flags.get("run_book_key_complete", false)), "book_key completion flag is set")
 	_expect(state.mp == 41, "book progress is per book and book_key gives three reads MP +6 plus completion MP +15")
+	_expect(_log_contains(state.log, "自分自身へ戻るための鍵"), "book_key completion uses completion text")
 
 func _test_memory_choice_effects() -> void:
 	var state = RunState.new()
@@ -114,6 +117,10 @@ func _test_final_route_thresholds() -> void:
 	state.distortion = 10
 	state.mp = 55
 	_expect(str(director._resolve_final_route_plan().get("route_id", "")) == "fiction", "fiction route accepts MP 55, Distortion 10")
+	_expect(director._final_prelude_text("true").contains("白い扉"), "TRUE final prelude points to white door")
+	_expect(director._final_prelude_text("normal").contains("全部を思い出せなくても"), "NORMAL final prelude points to unresolved survival")
+	_expect(director._final_prelude_text("fiction").contains("街は完成している"), "FICTION final prelude points to completed town")
+	_expect(not director._final_prelude_text("fiction").contains("FICTION"), "final prelude does not display route id")
 
 func _test_save_migration_shape() -> void:
 	var manager = SaveManager.new()
@@ -222,6 +229,14 @@ func _array_count(items, value: String) -> int:
 		if str(item) == value:
 			count += 1
 	return count
+
+func _log_contains(items, text: String) -> bool:
+	if typeof(items) != TYPE_ARRAY:
+		return false
+	for item in items:
+		if str(item).contains(text):
+			return true
+	return false
 
 func _slot_has_temp_files(slot_id: int) -> bool:
 	var dir = DirAccess.open("user://saves")

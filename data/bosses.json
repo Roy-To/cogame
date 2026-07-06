@@ -5,6 +5,8 @@
     "max_hp": 140,
     "tier": "boss",
     "boss_day_pool": 2,
+    "memory_theme": "名前を呼ばれた記憶",
+    "memory_theme_angle": "暗がりから追ってくる呼び声",
     "actions": {
       "b1_small_hit": {
         "intent": "attack",
@@ -98,6 +100,8 @@
     "max_hp": 150,
     "tier": "boss",
     "boss_day_pool": 2,
+    "memory_theme": "名前を呼ばれた記憶",
+    "memory_theme_angle": "病室側から呼ばれる本名・本人確認",
     "actions": {
       "b2_inject": {
         "intent": "attack",
@@ -208,6 +212,8 @@
     "max_hp": 175,
     "tier": "boss",
     "boss_day_pool": 4,
+    "memory_theme": "教室で誰かを助けられなかった記憶",
+    "memory_theme_angle": "その場にいた記憶、間に合わなかった期限",
     "actions": {
       "b3_attack": {
         "intent": "attack",
@@ -315,6 +321,8 @@
     "max_hp": 195,
     "tier": "boss",
     "boss_day_pool": 4,
+    "memory_theme": "教室で誰かを助けられなかった記憶",
+    "memory_theme_angle": "教室へ戻れない回避のループ",
     "actions": {
       "b4_hit": {
         "intent": "attack",
@@ -394,6 +402,8 @@
     "max_hp": 170,
     "tier": "boss",
     "boss_day_pool": 6,
+    "memory_theme": "病室と鏡、自分自身を見る記憶",
+    "memory_theme_angle": "病室の扉、カルテ、開けてはいけない鍵",
     "actions": {
       "b5_probe": {
         "intent": "debuff",
@@ -483,6 +493,8 @@
     "max_hp": 230,
     "tier": "boss",
     "boss_day_pool": 6,
+    "memory_theme": "病室と鏡、自分自身を見る記憶",
+    "memory_theme_angle": "鏡に映る病室の自分との直面",
     "actions": {
       "b6_peek": {
         "intent": "debuff",
@@ -907,7 +919,7 @@
           {
             "op": "status_add",
             "status": "reflect",
-            "stacks": 2,
+            "stacks": 1,
             "target": "actor"
           }
         ]

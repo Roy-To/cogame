@@ -1713,3 +1713,159 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - TRUE は現時点では保留でよい。
   - FICTION を触るなら大きなHP nerfではなく、phase 2 の反射/追加block/ダメージのどれかを小さく滑らせるのが候補。
   - 判断を固めるなら `COGAME_FINAL_REPORT_TARGETS=fiction` で seed 数を増やしてから小幅調整する。
+
+### GPT DESIGN REVIEW: Route / Story / Memory Choice Flow
+
+- status: ready
+- source: ChatGPT design review, `docs/implementation_queue_route_story_append_2026-07-04.md`
+- scope:
+  - routes
+  - endings
+  - memory choices
+  - books
+  - final route foreshadow
+  - final bosses
+- summary:
+  - TRUE / NORMAL / FICTION の emotional_role / mechanical_role を確定。
+  - FICTION は system上 clear だが、物語上は「誘惑的な失敗としての勝利」として扱う。
+  - `seal / touch / write` は route分岐の主軸として維持し、数値効果は現時点では変更しない。
+  - `retire_count` は route条件として維持。TRUEは `retire_count == 0`、FICTIONは `retire_count <= 2`、BAD1は `retire_count >= 3`。
+  - Distortion は隠しパラメータとして維持し、UI表示名は `歪み`、数値は表示しない。
+  - `boss7_fiction_world` はHPを触らず、調整するなら phase 2 の reflect / block を小幅に丸める。
+- ready_queue:
+  - `QUEUE-NEXT-001`: Route / Ending Identity を仕様文書に明記する。
+  - `QUEUE-NEXT-002`: Day2/4/6 Memory Theme を確定する。
+  - `QUEUE-NEXT-003`: Boss と Memory Theme の接続を仕様化する。
+  - `QUEUE-NEXT-004`: MemoryChoice 表示文を更新する。
+  - `QUEUE-NEXT-005`: MemoryChoice Effect Display Policy を実装する。
+  - `QUEUE-NEXT-006`: Book Reading Text を更新する。
+  - `QUEUE-NEXT-007`: Final前演出文を追加する。
+  - `QUEUE-NEXT-008`: FICTION final phase 2 smoothing。
+  - `QUEUE-NEXT-009`: Route Foreshadow Text Policy を仕様化する。
+- draft_queue:
+  - `DRAFT-NEXT-001`: Conditional Route Foreshadow Events。
+  - `DRAFT-NEXT-002`: FICTION をリザルト上どう扱うか。
+  - `DRAFT-NEXT-003`: MemoryChoices 数値再調整。
+  - `DRAFT-NEXT-004`: Ending Text Consistency Review。
+- implementation_notes:
+  - 詳細な表示文、選択肢文、book文、Final前演出文、acceptance checks は `docs/implementation_queue_route_story_append_2026-07-04.md` を参照する。
+  - Codex実装時は、ready_queue を小さく分けて進める。特に `QUEUE-NEXT-004` と `QUEUE-NEXT-006` はテキスト量が多いため、データ構造確認後に実装する。
+  - `QUEUE-NEXT-005` は UI 実装確認が必要。rich text coloring が難しければ plain text summary から始める。
+  - `QUEUE-NEXT-007` は Final前イベント挿入点が未整備なら、まず仕様文書への追記だけで止める。
+  - `QUEUE-NEXT-008` は小幅調整後、`COGAME_FINAL_REPORT_TARGETS="fiction" scripts/dev/final_route_report.sh` と `scripts/dev/check.sh` で確認する。
+
+### DONE-2026-07-04: Route identity policy and FICTION phase 2 smoothing
+
+- status: done
+- source: Codex, `QUEUE-NEXT-001` / `QUEUE-NEXT-009` / `QUEUE-NEXT-008`
+- changed_files:
+  - `docs/GAME_SPEC.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+  - `data/bosses.json`
+- summary:
+  - `docs/GAME_SPEC.md` に TRUE / NORMAL / FICTION の emotional_role / mechanical_role を追記した。
+  - `docs/GAME_SPEC.md` に Route Foreshadow Policy を追記した。
+  - FICTION は「system上 clear だが、物語上は誘惑的な失敗としての勝利」と明記した。
+  - Distortion は隠しパラメータとして維持し、UI表示では `歪み` の曖昧表現にする方針を明記した。
+  - `boss7_fiction_world` phase 2 の `d2_crown` reflect 付与を 2 -> 1 に下げた。
+- constraints_confirmed:
+  - route_id / ending_id / statistics key は変更していない。
+  - route conditions は変更していない。
+  - `boss7_fiction_world` のHP、phase構造、phase 1、damage は変更していない。
+- verification:
+  - `scripts/dev/check.sh`
+  - `COGAME_FINAL_REPORT_TARGETS="fiction" scripts/dev/final_route_report.sh`
+- result:
+  - `scripts/dev/check.sh`: passed。
+  - FICTION target 10 seed sample:
+    - FICTION 9/10、FICTION samples clear 9/9。
+    - pre-Final instant 1/10 は維持。
+    - avg final turns 12.00。
+    - avg final HP after 34.33。
+  - seed 404 相当の負け筋は turn 12 clear / final HP after 14 になり、「完全消滅」ではなく対処可能な危険に寄った。
+  - 目安の avg final turns 10-12 / avg final HP after 25-40 内に収まった。
+
+### DONE-2026-07-06: Memory theme text and effect display
+
+- status: done
+- source: Codex, `QUEUE-NEXT-002` / `QUEUE-NEXT-003` / `QUEUE-NEXT-004` / plain-text portion of `QUEUE-NEXT-005`
+- changed_files:
+  - `docs/GAME_SPEC.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+  - `data/memory_choices.json`
+  - `data/bosses.json`
+  - `scripts/main.gd`
+- summary:
+  - Day2 / Day4 / Day6 の MemoryChoice theme を仕様文書に追記した。
+  - Day2 は「名前を呼ばれた記憶」、Day4 は「教室で誰かを助けられなかった記憶」、Day6 は「病室と鏡、自分自身を見る記憶」に確定した。
+  - Day2 / Day4 / Day6 の `prompt_lines`、`label`、`subtext`、`response_lines`、`effect_summary` を新しい表示文へ更新した。
+  - Day2/4/6 boss 候補に `memory_theme` / `memory_theme_angle` メタデータを追加した。
+  - MemoryChoice UI から exact `Touch` / `Distortion` 表示を外し、`記憶に触れる` / `歪みがやや増加` / `歪みが大きく増加` などの summary 表示に変更した。
+  - 通常イベント効果サマリの `歪み +N` / `歪み -N` も曖昧表現へ寄せた。
+- constraints_confirmed:
+  - MemoryChoice の numeric effects は変更していない。
+  - route conditions は変更していない。
+  - boss HP / action pattern / special は変更していない。
+  - rich text coloring は未実装。plain text summary までを今回の範囲とした。
+- verification:
+  - `jq empty data/memory_choices.json data/bosses.json`
+  - `scripts/dev/check.sh`
+  - `git diff --check`
+- result:
+  - All checks passed.
+
+### DONE-2026-07-06: Book reading text dataization
+
+- status: done
+- source: Codex, `QUEUE-NEXT-006`
+- changed_files:
+  - `data/books.json`
+  - `data/events_day.json`
+  - `docs/GAME_SPEC.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+  - `scripts/core/data_store.gd`
+  - `scripts/core/run_director.gd`
+  - `scripts/dev/spec_regression.gd`
+  - `scripts/main.gd`
+- summary:
+  - `book_sleep` / `book_key` / `book_mirror` の 1回目 / 2回目 / 読了時テキストを `data/books.json` に追加した。
+  - `RunDirector` の読書ログを `data/books.json` 参照に変更し、各読書で本文と効果 summary を表示するようにした。
+  - `book_key` の表示タイトルを `鍵と境界` に統一した。
+  - `book_mirror` の表示タイトルを `鏡の章` に統一した。
+  - 読書選択肢の表記ゆれを修正した。
+  - 回帰テストに本データのタイトル取得と読書ログ反映チェックを追加した。
+- constraints_confirmed:
+  - 各読書の `MP +2` は変更していない。
+  - 読了報酬の MP / カード獲得 / flag / distortion 変更は既存ロジックを維持した。
+  - `book_key` TRUE condition は変更していない。
+  - Exact Distortion value は表示していない。
+- verification:
+  - `jq empty data/books.json data/events_day.json data/memory_choices.json data/bosses.json`
+  - `scripts/dev/check.sh`
+  - `git diff --check`
+- result:
+  - All checks passed.
+
+### DONE-2026-07-06: Final prelude route text
+
+- status: done
+- source: Codex, `QUEUE-NEXT-007`
+- changed_files:
+  - `docs/GAME_SPEC.md`
+  - `docs/IMPLEMENTATION_QUEUE.md`
+  - `scripts/core/run_director.gd`
+  - `scripts/dev/spec_regression.gd`
+- summary:
+  - Day7 Final 直前に `true` / `normal` / `fiction` それぞれの演出文を表示するようにした。
+  - Final boss 開始ログを route label 表示から汎用文へ変更した。
+  - 回帰テストに Final 前演出の主要文言と route id 非表示チェックを追加した。
+- constraints_confirmed:
+  - Route conditions は変更していない。
+  - Final boss selection は変更していない。
+  - 追加したのは Final 直前の表示文のみ。
+  - 演出文には `TRUE` / `NORMAL` / `FICTION` の route id を表示していない。
+- verification:
+  - `scripts/dev/check.sh`
+  - `git diff --check`
+- result:
+  - All checks passed.
