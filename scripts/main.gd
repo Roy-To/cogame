@@ -27,6 +27,12 @@ var pending_tutorial_slot = SaveManagerClass.DEFAULT_SLOT
 var pending_delete_slot = -1
 
 var game_root
+var game_margin
+var game_scroll
+var content_row
+var left_col
+var center_col
+var right_col
 var title_overlay
 var title_resume_button
 var title_status_label
@@ -42,6 +48,8 @@ var reveal_nodes = []
 var slot_badge = {}
 var phase_badge = {}
 var loop_badge = {}
+var app_title_label
+var app_subtitle_label
 var header_blurb
 var footer_label
 var title_button
@@ -53,6 +61,13 @@ var st_metric = {}
 var mp_value
 var touch_value
 var energy_value
+var player_panel_node
+var route_panel_node
+var memory_panel_node
+var scene_panel_node
+var action_panel_node
+var battle_panel_node
+var log_panel_node
 var route_flow
 var relics_text
 var flags_text
@@ -67,8 +82,11 @@ var battle_text
 var log_text
 var action_header_label
 var action_hint_label
+var action_scroll
+var action_grid
 var action_buttons = []
 var current_actions = []
+var reset_scroll_frames = 0
 
 func _ready() -> void:
 	_build_ui()
@@ -78,8 +96,14 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
 		if session_active and director != null:
 			director.save_run()
+	elif what == NOTIFICATION_RESIZED:
+		_apply_responsive_layout()
 
 func _process(_delta: float) -> void:
+	if reset_scroll_frames > 0:
+		if game_scroll != null:
+			game_scroll.scroll_vertical = 0
+		reset_scroll_frames -= 1
 	var time_s = float(Time.get_ticks_msec()) / 1000.0
 	for item in ambient_nodes:
 		var node = item["node"]
@@ -144,14 +168,15 @@ func _build_background() -> void:
 func _build_game_root() -> void:
 	game_root = MarginContainer.new()
 	game_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	game_root.add_theme_constant_override("margin_left", 24)
-	game_root.add_theme_constant_override("margin_top", 24)
-	game_root.add_theme_constant_override("margin_right", 24)
-	game_root.add_theme_constant_override("margin_bottom", 20)
+	game_margin = game_root
+	game_margin.add_theme_constant_override("margin_left", 24)
+	game_margin.add_theme_constant_override("margin_top", 24)
+	game_margin.add_theme_constant_override("margin_right", 24)
+	game_margin.add_theme_constant_override("margin_bottom", 20)
 	game_root.visible = false
 	add_child(game_root)
 
-	var game_scroll = ScrollContainer.new()
+	game_scroll = ScrollContainer.new()
 	game_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	game_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	game_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -181,12 +206,14 @@ func _build_game_root() -> void:
 	header_row.add_child(title_box)
 
 	var title = Label.new()
+	app_title_label = title
 	title.text = "Memory Night"
 	title.add_theme_font_size_override("font_size", 32)
 	title.modulate = TEXT_MAIN
 	title_box.add_child(title)
 
 	var subtitle = Label.new()
+	app_subtitle_label = subtitle
 	subtitle.text = "少女の昼と夢の夜を、7日で折り返していくカードローグライク。"
 	subtitle.modulate = TEXT_MUTE
 	subtitle.add_theme_font_size_override("font_size", 14)
@@ -230,29 +257,31 @@ func _build_game_root() -> void:
 		debug_toggle_button.pressed.connect(_toggle_debug_mode)
 		button_row.add_child(debug_toggle_button)
 
-	var content = HBoxContainer.new()
-	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 16)
-	shell.add_child(content)
+	content_row = HBoxContainer.new()
+	content_row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	content_row.add_theme_constant_override("separation", 16)
+	shell.add_child(content_row)
 
-	var left_col = VBoxContainer.new()
+	left_col = VBoxContainer.new()
 	left_col.custom_minimum_size = Vector2(300, 0)
+	left_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	left_col.add_theme_constant_override("separation", 16)
-	content.add_child(left_col)
+	content_row.add_child(left_col)
 
-	var center_col = VBoxContainer.new()
+	center_col = VBoxContainer.new()
 	center_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	center_col.add_theme_constant_override("separation", 16)
-	content.add_child(center_col)
+	content_row.add_child(center_col)
 
-	var right_col = VBoxContainer.new()
+	right_col = VBoxContainer.new()
 	right_col.custom_minimum_size = Vector2(340, 0)
-	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	right_col.add_theme_constant_override("separation", 16)
-	content.add_child(right_col)
+	content_row.add_child(right_col)
 
 	var player_panel = _make_panel(left_col, "Run Status", TEAL, 250)
+	player_panel_node = player_panel["panel"]
 	hp_metric = _make_metric_row(player_panel["body"], "HP", RED, true, 70)
 	st_metric = _make_metric_row(player_panel["body"], "ST", Color("d98cc6"), true, 100)
 	mp_value = _make_value_row(player_panel["body"], "MP", TEAL)
@@ -260,17 +289,20 @@ func _build_game_root() -> void:
 	energy_value = _make_value_row(player_panel["body"], "基礎Energy", BLUE)
 
 	var route_panel = _make_panel(left_col, "Night Route", BLUE, 220)
+	route_panel_node = route_panel["panel"]
 	route_flow = HFlowContainer.new()
 	route_flow.add_theme_constant_override("h_separation", 8)
 	route_flow.add_theme_constant_override("v_separation", 8)
 	route_panel["body"].add_child(route_flow)
 
 	var memory_panel = _make_panel(left_col, "Relics / Memory", GOLD, 190)
+	memory_panel_node = memory_panel["panel"]
 	relics_text = _make_rich(memory_panel["body"], 68)
 	flags_text = _make_rich(memory_panel["body"], 68)
 	pending_text = _make_rich(memory_panel["body"], 56)
 
 	var scene_panel = _make_panel(center_col, "Current Scene", GOLD, 280)
+	scene_panel_node = scene_panel["panel"]
 	scene_title_label = Label.new()
 	scene_title_label.modulate = TEXT_MAIN
 	scene_title_label.add_theme_font_size_override("font_size", 28)
@@ -287,6 +319,7 @@ func _build_game_root() -> void:
 	scene_body_text.scroll_active = true
 
 	var action_panel = _make_panel(center_col, "Action Deck", TEAL, 260)
+	action_panel_node = action_panel["panel"]
 	action_header_label = Label.new()
 	action_header_label.modulate = TEXT_MAIN
 	action_header_label.add_theme_font_size_override("font_size", 20)
@@ -298,12 +331,12 @@ func _build_game_root() -> void:
 	action_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_panel["body"].add_child(action_hint_label)
 
-	var action_scroll = ScrollContainer.new()
+	action_scroll = ScrollContainer.new()
 	action_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	action_scroll.custom_minimum_size = Vector2(0, 210)
 	action_panel["body"].add_child(action_scroll)
 
-	var action_grid = GridContainer.new()
+	action_grid = GridContainer.new()
 	action_grid.columns = 3
 	action_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_grid.add_theme_constant_override("h_separation", 10)
@@ -312,9 +345,9 @@ func _build_game_root() -> void:
 
 	for i in range(18):
 		var button = Button.new()
-			button.visible = false
-			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			button.custom_minimum_size = Vector2(0, 90)
+		button.visible = false
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size = Vector2(0, 90)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_action_pressed.bind(i))
 		_style_button(button, "neutral")
@@ -322,6 +355,7 @@ func _build_game_root() -> void:
 		action_buttons.append(button)
 
 	var battle_panel = _make_panel(right_col, "Deck / Battle", RED, 260)
+	battle_panel_node = battle_panel["panel"]
 	battle_title_label = Label.new()
 	battle_title_label.modulate = TEXT_MAIN
 	battle_title_label.add_theme_font_size_override("font_size", 22)
@@ -337,6 +371,7 @@ func _build_game_root() -> void:
 	battle_text = _make_rich(battle_panel["body"], 220)
 
 	var log_panel = _make_panel(right_col, "Recent Log", Color("77b6ff"), 280)
+	log_panel_node = log_panel["panel"]
 	log_text = _make_rich(log_panel["body"], 280)
 	log_text.scroll_active = true
 	log_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -344,7 +379,9 @@ func _build_game_root() -> void:
 	footer_label = Label.new()
 	footer_label.modulate = TEXT_SOFT
 	footer_label.add_theme_font_size_override("font_size", 12)
+	footer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shell.add_child(footer_label)
+	_apply_responsive_layout()
 
 func _build_title_overlay() -> void:
 	title_overlay = ColorRect.new()
@@ -605,6 +642,107 @@ func _make_panel(parent: Node, title_text: String, accent: Color, min_height: fl
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(body)
 	return {"panel": panel, "body": body}
+
+func _apply_responsive_layout() -> void:
+	if game_margin == null:
+		return
+	var viewport_size = get_viewport_rect().size
+	var window_size = DisplayServer.window_get_size()
+	var width = min(viewport_size.x, float(window_size.x))
+	var height = min(viewport_size.y, float(window_size.y))
+	var compact = width < 1320.0 or height < 850.0
+	var tight = width < 1120.0 or height < 760.0
+	var margin = 14 if tight else 18 if compact else 24
+	var separation = 10 if tight else 12 if compact else 16
+	game_margin.add_theme_constant_override("margin_left", margin)
+	game_margin.add_theme_constant_override("margin_top", margin)
+	game_margin.add_theme_constant_override("margin_right", margin)
+	game_margin.add_theme_constant_override("margin_bottom", margin)
+	if content_row != null:
+		content_row.add_theme_constant_override("separation", separation)
+	if left_col != null:
+		var left_height = 210 + 160 + 170 + separation * 2 if compact else 250 + 220 + 190 + separation * 2
+		left_col.custom_minimum_size = Vector2(240 if tight else 260 if compact else 300, left_height)
+		left_col.add_theme_constant_override("separation", separation)
+	if center_col != null:
+		var center_height = 155 + 220 + separation if compact else 280 + 260 + separation
+		center_col.custom_minimum_size = Vector2(0, center_height)
+		center_col.add_theme_constant_override("separation", separation)
+	if right_col != null:
+		var right_height = 155 + 220 + separation if compact else 260 + 280 + separation
+		right_col.custom_minimum_size = Vector2(280 if tight else 300 if compact else 340, right_height)
+		right_col.add_theme_constant_override("separation", separation)
+	if action_grid != null:
+		action_grid.columns = 2 if compact else 3
+		action_grid.add_theme_constant_override("h_separation", 8 if compact else 10)
+		action_grid.add_theme_constant_override("v_separation", 8 if compact else 10)
+	if action_scroll != null:
+		action_scroll.custom_minimum_size = Vector2(0, 96 if compact else 210)
+	for button in action_buttons:
+		button.custom_minimum_size = Vector2(0, 72 if compact else 90)
+		button.add_theme_font_size_override("font_size", 12 if compact else 13)
+	if player_panel_node != null:
+		player_panel_node.custom_minimum_size = Vector2(0, 210 if compact else 250)
+	if route_panel_node != null:
+		route_panel_node.custom_minimum_size = Vector2(0, 160 if compact else 220)
+	if memory_panel_node != null:
+		memory_panel_node.custom_minimum_size = Vector2(0, 170 if compact else 190)
+	if scene_panel_node != null:
+		scene_panel_node.custom_minimum_size = Vector2(0, 155 if compact else 280)
+	if action_panel_node != null:
+		action_panel_node.custom_minimum_size = Vector2(0, 220 if compact else 260)
+	if battle_panel_node != null:
+		battle_panel_node.custom_minimum_size = Vector2(0, 155 if compact else 260)
+	if log_panel_node != null:
+		log_panel_node.custom_minimum_size = Vector2(0, 220 if compact else 280)
+	if scene_body_text != null:
+		scene_body_text.custom_minimum_size = Vector2(0, 72 if compact else 220)
+	if battle_text != null:
+		battle_text.custom_minimum_size = Vector2(0, 72 if compact else 220)
+	if log_text != null:
+		log_text.custom_minimum_size = Vector2(0, 150 if compact else 280)
+	if relics_text != null:
+		relics_text.custom_minimum_size = Vector2(0, 48 if compact else 68)
+	if flags_text != null:
+		flags_text.custom_minimum_size = Vector2(0, 48 if compact else 68)
+	if pending_text != null:
+		pending_text.custom_minimum_size = Vector2(0, 42 if compact else 56)
+	if app_title_label != null:
+		app_title_label.add_theme_font_size_override("font_size", 26 if compact else 32)
+	if app_subtitle_label != null:
+		app_subtitle_label.visible = not compact
+	if header_blurb != null:
+		header_blurb.add_theme_font_size_override("font_size", 15 if compact else 18)
+	if scene_title_label != null:
+		scene_title_label.add_theme_font_size_override("font_size", 23 if compact else 28)
+	if battle_title_label != null:
+		battle_title_label.add_theme_font_size_override("font_size", 20 if compact else 22)
+	_order_columns_for_layout(compact)
+
+func _order_columns_for_layout(compact: bool) -> void:
+	if left_col != null and player_panel_node != null and route_panel_node != null and memory_panel_node != null:
+		if compact:
+			left_col.move_child(memory_panel_node, 0)
+			left_col.move_child(route_panel_node, 1)
+			left_col.move_child(player_panel_node, 2)
+		else:
+			left_col.move_child(player_panel_node, 0)
+			left_col.move_child(route_panel_node, 1)
+			left_col.move_child(memory_panel_node, 2)
+	if center_col != null and scene_panel_node != null and action_panel_node != null:
+		if compact:
+			center_col.move_child(action_panel_node, 0)
+			center_col.move_child(scene_panel_node, 1)
+		else:
+			center_col.move_child(scene_panel_node, 0)
+			center_col.move_child(action_panel_node, 1)
+	if right_col != null and battle_panel_node != null and log_panel_node != null:
+		if compact:
+			right_col.move_child(log_panel_node, 0)
+			right_col.move_child(battle_panel_node, 1)
+		else:
+			right_col.move_child(battle_panel_node, 0)
+			right_col.move_child(log_panel_node, 1)
 
 func _make_metric_row(parent: Node, label_text: String, fill_color: Color, with_bar: bool, max_value: int) -> Dictionary:
 	var row = VBoxContainer.new()
@@ -977,6 +1115,7 @@ func _resume_from_title() -> void:
 	title_overlay.visible = false
 	game_root.visible = session_active
 	_refresh_ui()
+	_reset_game_scroll_to_top()
 	_animate_reveal()
 
 func _refresh_title_overlay() -> void:
@@ -1074,6 +1213,7 @@ func _start_slot_with_tutorial(slot_id: int, continue_existing: bool, play_tutor
 	title_overlay.visible = false
 	game_root.visible = true
 	_refresh_ui()
+	_reset_game_scroll_to_top()
 	_animate_reveal()
 
 func _delete_slot(slot_id: int) -> void:
@@ -1103,6 +1243,11 @@ func _cancel_delete_slot() -> void:
 	if delete_confirm_panel != null:
 		delete_confirm_panel.visible = false
 	_refresh_title_overlay()
+
+func _reset_game_scroll_to_top() -> void:
+	reset_scroll_frames = 8
+	if game_scroll != null:
+		game_scroll.scroll_vertical = 0
 
 func _animate_reveal() -> void:
 	var tween = create_tween()
@@ -1602,12 +1747,12 @@ func _effect_summary(effect_value) -> String:
 			return "HP -%d" % amount
 		"hp_heal":
 			return "HP +%d" % amount
-			"block_add":
-				return "防御 +%d" % amount
+		"block_add":
+			return "防御 +%d" % amount
 		"draw":
 			return "ドロー +%d" % amount
-			"energy_add":
-				return "Energy +%d" % amount
+		"energy_add":
+			return "Energy +%d" % amount
 		"mp_add":
 			return "MP %s%d" % ["+" if amount >= 0 else "", amount]
 		"st_add", "pressure_add":
@@ -1623,12 +1768,12 @@ func _effect_summary(effect_value) -> String:
 			return "カード +%s" % str(card.get("name", effect.get("card_id", "")))
 		"card_upgrade":
 			return "カード強化 +%d" % int(effect.get("count", 1))
-			"status_add":
-				return "%s +%d" % [_status_label_for_ui(str(effect.get("status", effect.get("status_id", "状態")))), amount]
-			"status_remove":
-				var status_id = str(effect.get("status", effect.get("status_id", "状態")))
-				var status_label = "全デバフ" if status_id == "debuff" else _status_label_for_ui(status_id)
-				return "%s -%d" % [status_label, amount]
+		"status_add":
+			return "%s +%d" % [_status_label_for_ui(str(effect.get("status", effect.get("status_id", "状態")))), amount]
+		"status_remove":
+			var status_id = str(effect.get("status", effect.get("status_id", "状態")))
+			var status_label = "全デバフ" if status_id == "debuff" else _status_label_for_ui(status_id)
+			return "%s -%d" % [status_label, amount]
 		"hand_discard_random":
 			return "手札破棄 +%d" % amount
 		"queue_backflow_roll":
@@ -1645,8 +1790,8 @@ func _buff_effect_summary(effect: Dictionary) -> String:
 		meta = {}
 	var amount = int(meta.get("amount", 1))
 	match str(effect.get("buff_id", "")):
-			"next_night_block_start":
-				return "次戦 防御 +%d" % amount
+		"next_night_block_start":
+			return "次戦 防御 +%d" % amount
 		"next_night_heal_start":
 			return "夜開始 HP +%d" % amount
 		"night_reward_extra_choice":
@@ -1689,12 +1834,12 @@ func _memory_choice_detail_text() -> String:
 	var choices = memory_data.get("choices", {})
 	if typeof(choices) == TYPE_DICTIONARY:
 		for choice_id in ["seal", "touch", "write"]:
-				var choice = choices.get(choice_id, {})
-				if typeof(choice) != TYPE_DICTIONARY:
-					continue
-				var extra = ""
-				if choice_id == "touch" and touch_card_name != "":
-					extra = " / 記憶カード「%s」" % touch_card_name
+			var choice = choices.get(choice_id, {})
+			if typeof(choice) != TYPE_DICTIONARY:
+				continue
+			var extra = ""
+			if choice_id == "touch" and touch_card_name != "":
+				extra = " / 記憶カード「%s」" % touch_card_name
 			lines.append("%s: %s%s" % [
 				str(choice.get("label", choice_id)),
 				_memory_effect_summary(choice),

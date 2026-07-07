@@ -2108,3 +2108,27 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - タイトル画面の外側余白を詰め、スロットカードに最小幅/高さを設定した。
   - タイトル画面の主要ボタンに最小高さを設定し、長い日本語ラベルでも潰れにくくした。
   - 本格的なビジュアル再設計や完成版アート追加は行っていない。
+
+### PLAYTEST-UI-009: Small-screen playtest layout pass
+
+- status: done
+- priority: high
+- target_files:
+  - `scripts/main.gd`
+- problem:
+  - 13インチ/小さめ画面では3カラムUIと3列 action grid が詰まりやすく、戦闘中の視線誘導やログ/行動ボタンの優先順位が弱い。
+  - `scripts/dev/check.sh` では拾えない `scripts/main.gd` の scene 起動時 parse error が残っていた。
+- desired_change:
+  - Godot実機起動でタイトル、昼、夜マップ、戦闘、報酬、記憶選択の表示崩れを確認する。
+  - 小さめ画面では左右カラム幅、余白、パネル間隔、action grid列数、ログ/本文/戦闘欄の高さを調整する。
+  - 既存 `scripts/main.gd` の範囲で行い、ゲームロジックやデータは変更しない。
+- result:
+  - `main.gd` の scene 起動時 parse error を修正した。
+  - 画面幅が狭い場合、外側余白とカラム間隔を詰め、左右カラム最小幅を小さくする responsive layout を追加した。
+  - 小さめ画面では Action Deck を3列から2列にし、ボタン本文が潰れにくいようにした。
+  - scene本文、battle summary、recent log の最小高さを小さめ画面向けに調整した。
+  - effect summary / memory choice detail のインデント崩れを修正し、UI文言生成が正常にロードされるようにした。
+- verification:
+  - `/Applications/Godot.app/Contents/MacOS/Godot --headless --path /Users/tozawa/Documents/cogame scenes/main.tscn --quit`
+  - `scripts/dev/check.sh`
+  - `git diff --check`
