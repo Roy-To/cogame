@@ -200,7 +200,7 @@ Purpose: `docs/IMPLEMENTATION_QUEUE.md` に追記して、後続の Codex 実装
   - Numeric effects are unchanged.
   - Route conditions are unchanged.
   - Internal name `Distortion` は表示しない。
-  - Effect summary のうち、ST / MP は数値表示する。
+  - Effect summary のうち、逆流値 / MP は数値表示する。
   - Touch は数値を出さず `記憶に触れる` と表示する。
   - Distortion は数値を出さず `歪みがやや増加` / `歪みが大きく増加` などで表示する。
 - display_text:
@@ -221,7 +221,7 @@ seal text:
 耳をふさいで、夜の奥へ歩き出す。
 
 seal effect:
-効果：ST -20 / MP +5
+効果：逆流値 -20 / MP +5
 
 touch label:
 名前に返事をする
@@ -231,7 +231,7 @@ touch text:
 忘れていた名前が、胸の奥で熱を持つ。
 
 touch effect:
-効果：ST +45 / MP +15 / 記憶に触れる / 歪みがやや増加
+効果：逆流値 +45 / MP +15 / 記憶に触れる / 歪みがやや増加
 
 write label:
 声を導きに変える
@@ -241,7 +241,7 @@ write text:
 この世界の奥へ導く、特別な合図だったことにする。
 
 write effect:
-効果：ST +15 / MP +10 / 歪みが大きく増加
+効果：逆流値 +15 / MP +10 / 歪みが大きく増加
 ```
 
 #### Day4: 教室で誰かを助けられなかった記憶
@@ -260,7 +260,7 @@ seal text:
 声も、机も、砂の匂いも、思い出さない場所へ押し込める。
 
 seal effect:
-効果：ST -20 / MP +5
+効果：逆流値 -20 / MP +5
 
 touch label:
 見なかったものを見る
@@ -270,7 +270,7 @@ touch text:
 そこに誰がいたのか、何を待っていたのかを、今度は確かめる。
 
 touch effect:
-効果：ST +45 / MP +15 / 記憶に触れる / 歪みがやや増加
+効果：逆流値 +45 / MP +15 / 記憶に触れる / 歪みがやや増加
 
 write label:
 誰も傷つかなかったことにする
@@ -280,7 +280,7 @@ write text:
 誰も泣かなかった。誰も待っていなかった。すべては優しい一日だった。
 
 write effect:
-効果：ST +15 / MP +10 / 歪みが大きく増加
+効果：逆流値 +15 / MP +10 / 歪みが大きく増加
 ```
 
 #### Day6: 病室と鏡、自分自身を見る記憶
@@ -299,7 +299,7 @@ seal text:
 鍵をかけ、鏡に布をかけ、見えなかったことにする。
 
 seal effect:
-効果：ST -20 / MP +5
+効果：逆流値 -20 / MP +5
 
 touch label:
 鏡の自分に触れる
@@ -309,7 +309,7 @@ touch text:
 冷たい面の向こうで、病室の自分が同じように手を伸ばしている。
 
 touch effect:
-効果：ST +45 / MP +15 / 記憶に触れる / 歪みがやや増加
+効果：逆流値 +45 / MP +15 / 記憶に触れる / 歪みがやや増加
 
 write label:
 鏡の向こうを本当の世界にする
@@ -319,7 +319,7 @@ write text:
 こちら側の街こそが、本当の居場所だったと書き換える。
 
 write effect:
-効果：ST +15 / MP +10 / 歪みが大きく増加
+効果：逆流値 +15 / MP +10 / 歪みが大きく増加
 ```
 
 - acceptance_checks:
@@ -343,16 +343,16 @@ write effect:
   - `docs/GAME_SPEC.md`
 - desired_change:
   - MemoryChoice の効果表示を、フレイバー文とは別に summary として表示できるようにする。
-  - ST / MP は数値を明示する。
+  - 逆流値 / MP は数値を明示する。
   - Touch は数値ではなく `記憶に触れる` と表示する。
   - Distortion は数値ではなく曖昧表現にする。
 - effect_display_examples:
   - seal:
-    - `効果：ST -20 / MP +5`
+    - `効果：逆流値 -20 / MP +5`
   - touch:
-    - `効果：ST +45 / MP +15 / 記憶に触れる / 歪みがやや増加`
+    - `効果：逆流値 +45 / MP +15 / 記憶に触れる / 歪みがやや増加`
   - write:
-    - `効果：ST +15 / MP +10 / 歪みが大きく増加`
+    - `効果：逆流値 +15 / MP +10 / 歪みが大きく増加`
 - distortion_wording_rule:
   - `distortion +1`: `歪みがやや増加`
   - `distortion +2`: `歪みが増加`
@@ -663,7 +663,7 @@ effect:
     - `book_sleep` = NORMAL / 生存誘導。
   - MemoryChoice:
     - ルート分岐の主軸。
-    - ST / MP は数値表示。
+    - 逆流値 / MP は数値表示。
     - Touch は「記憶に触れる」。
     - Distortion は「歪み」の曖昧表示。
   - Final前演出:
@@ -763,7 +763,7 @@ effect:
   - A。
   - 現行 simulation では TRUE/FICTION とも到達しているため、まずは数値よりイベント/テキスト/Final調整を優先。
 - notes:
-  - テストプレイ後に、MP/ST/Distortion到達状況を見て再調整する。
+  - テストプレイ後に、MP/逆流値/Distortion到達状況を見て再調整する。
 
 ---
 

@@ -1,0 +1,51 @@
+extends SceneTree
+
+const RunDirector = preload("res://scripts/core/run_director.gd")
+const RunState = preload("res://scripts/core/run_state.gd")
+
+const TEST_SLOT = 99
+
+func _init() -> void:
+	var scene = load("res://scenes/main.tscn").instantiate()
+	root.add_child(scene)
+	_run_check.call_deferred(scene)
+
+func _run_check(scene) -> void:
+	for _frame in range(3):
+		await process_frame
+	var ended_state = RunState.new()
+	var ended_director = RunDirector.new()
+	ended_director.setup(ended_state, TEST_SLOT, false)
+	ended_director.delete_saved_run(TEST_SLOT)
+	ended_director.loop_index = 2
+	ended_state.reset(ended_director.data.run_config, ended_director.data.starting_deck(), 2, {}, false)
+	ended_director._finish_instant_ending("ed_normal_clear", "navigation check")
+
+	var summary = ended_director.save_manager.slot_summary(TEST_SLOT)
+	if scene._save_summary_can_continue(summary):
+		_fail(scene, ended_director, "An ended save was still marked as continuable")
+		return
+
+	scene._start_slot(TEST_SLOT, true)
+	for _frame in range(3):
+		await process_frame
+	if scene.state == null or scene.state.phase == "ended":
+		_fail(scene, scene.director, "Continue restored the ending instead of starting a New Game")
+		return
+	if scene.state.loop_index != 3:
+		_fail(scene, scene.director, "The New Game did not advance to the next loop")
+		return
+
+	scene.director.delete_saved_run(TEST_SLOT)
+	print("ENDED_NEW_GAME_NAVIGATION_OK")
+	scene.queue_free()
+	await process_frame
+	quit()
+
+func _fail(scene, director, message: String) -> void:
+	if director != null:
+		director.delete_saved_run(TEST_SLOT)
+	push_error(message)
+	if scene != null:
+		scene.queue_free()
+	quit(1)

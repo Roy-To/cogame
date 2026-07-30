@@ -6,28 +6,43 @@
     "gray_max": 9,
     "fiction_min": 10
   },
+  "backflow": {
+    "bad_min": 25
+  },
+  "secret_ending": {
+    "label": "余白の外",
+    "ending": "ed_secret_margin",
+    "distortion_min": 12,
+    "backflow_min": 25,
+    "required_books": [
+      "book_sleep",
+      "book_key",
+      "book_mirror"
+    ]
+  },
   "routes": {
     "true": {
       "label": "記憶の本体",
-      "mp_min": 90,
+      "backflow_max": 7,
       "distortion_max": 5,
       "touch_min": 2,
+      "retire_max": 1,
       "boss_id": "boss7_true_core",
       "win_ending": "ed_true_clear",
       "loss_ending": "ed_true_fail"
     },
     "normal": {
       "label": "曖昧な自分",
-      "mp_min": 45,
+      "backflow_max": 14,
       "distortion_max": 9,
-      "boss_id": "boss7_normal_self",
-      "win_ending": "ed_normal_clear",
-      "loss_ending": "ed_normal_clear"
+      "retire_max": 2,
+      "ending": "ed_normal_clear"
     },
     "fiction": {
       "label": "理想の世界",
-      "mp_min": 55,
+      "backflow_max": 24,
       "distortion_min": 10,
+      "retire_max": 3,
       "boss_id": "boss7_fiction_world",
       "win_ending": "ed_fiction_clear",
       "loss_ending": "ed_fiction_fail"

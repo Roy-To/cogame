@@ -1,0 +1,288 @@
+[
+  {
+    "id": "common_single_pressure",
+    "kind": "common",
+    "weight": 26,
+    "hp_multiplier": 1.45,
+    "attack_multiplier": 1.0,
+    "slots": [
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_small_shadow"}
+    ]
+  },
+  {
+    "id": "common_front_back",
+    "kind": "common",
+    "weight": 34,
+    "hp_multiplier": 1.02,
+    "attack_multiplier": 0.86,
+    "slots": [
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_paper_doll"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_whisper"}
+    ]
+  },
+  {
+    "id": "common_front_pair",
+    "kind": "common",
+    "weight": 20,
+    "hp_multiplier": 0.76,
+    "attack_multiplier": 0.7,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_fluorescent"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_key_piece"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_mirror_shard"}
+    ]
+  },
+  {
+    "id": "common_three_line",
+    "kind": "common",
+    "weight": 26,
+    "hp_multiplier": 0.78,
+    "attack_multiplier": 0.84,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_small_shadow"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_fluorescent"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_whisper"}
+    ]
+  },
+  {
+    "id": "common_status_three",
+    "kind": "common",
+    "weight": 22,
+    "hp_multiplier": 0.8,
+    "attack_multiplier": 0.84,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_paper_doll"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_key_piece"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_mirror_shard"}
+    ]
+  },
+  {
+    "id": "common_four_future",
+    "kind": "common",
+    "weight": 12,
+    "hp_multiplier": 0.64,
+    "attack_multiplier": 0.76,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_small_shadow"},
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_paper_doll"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_fluorescent"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_whisper"}
+    ]
+  },
+  {
+    "id": "common_curtain_drip",
+    "kind": "common",
+    "weight": 30,
+    "hp_multiplier": 1.3,
+    "attack_multiplier": 1.25,
+    "slots": [
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_curtain_breath"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_iv_drip"}
+    ]
+  },
+  {
+    "id": "common_rollcall_bedrail",
+    "kind": "common",
+    "weight": 28,
+    "hp_multiplier": 1.25,
+    "attack_multiplier": 1.15,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_bedrail"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_rollcall_mark"}
+    ]
+  },
+  {
+    "id": "common_wheel_call",
+    "kind": "common",
+    "weight": 22,
+    "hp_multiplier": 1.3,
+    "attack_multiplier": 1.22,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_wheel_shadow"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_nurse_call"}
+    ]
+  },
+  {
+    "id": "common_hospital_line",
+    "kind": "common",
+    "weight": 26,
+    "hp_multiplier": 0.9,
+    "attack_multiplier": 1.08,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_bedrail"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_nurse_call"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_iv_drip"}
+    ]
+  },
+  {
+    "id": "common_double_front_support",
+    "kind": "common",
+    "weight": 20,
+    "hp_multiplier": 0.45,
+    "attack_multiplier": 0.91,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_wheel_shadow"},
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_bedrail"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_rollcall_mark"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_iv_drip"}
+    ]
+  },
+  {
+    "id": "common_full_future_five",
+    "kind": "common",
+    "weight": 8,
+    "hp_multiplier": 0.48,
+    "attack_multiplier": 0.35,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_wheel_shadow"},
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_bedrail"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_nurse_call"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_curtain_breath"},
+      {"slot_index": 4, "row": "back", "column": "right", "enemy_id": "enm_iv_drip"}
+    ]
+  },
+  {
+    "id": "common_chain_stain",
+    "kind": "common",
+    "weight": 22,
+    "hp_multiplier": 1.02,
+    "attack_multiplier": 0.82,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_door_chain"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_ceiling_stain"}
+    ]
+  },
+  {
+    "id": "common_chain_steps",
+    "kind": "common",
+    "weight": 18,
+    "hp_multiplier": 1.0,
+    "attack_multiplier": 0.8,
+    "slots": [
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_door_chain"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_retreating_steps"}
+    ]
+  },
+  {
+    "id": "common_early_new_four",
+    "kind": "common",
+    "weight": 16,
+    "hp_multiplier": 0.62,
+    "attack_multiplier": 0.55,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_door_chain"},
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_ceiling_stain"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_key_piece"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_retreating_steps"}
+    ]
+  },
+  {
+    "id": "common_early_mixed_five",
+    "kind": "common",
+    "weight": 8,
+    "hp_multiplier": 0.42,
+    "attack_multiplier": 0.38,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_door_chain"},
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_paper_doll"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_ceiling_stain"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_retreating_steps"},
+      {"slot_index": 4, "row": "back", "column": "right", "enemy_id": "enm_mirror_shard"}
+    ]
+  },
+  {
+    "id": "common_band_button",
+    "kind": "common",
+    "weight": 24,
+    "hp_multiplier": 1.2,
+    "attack_multiplier": 1.1,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_patient_band"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_call_button"}
+    ]
+  },
+  {
+    "id": "common_band_clock",
+    "kind": "common",
+    "weight": 20,
+    "hp_multiplier": 1.18,
+    "attack_multiplier": 1.05,
+    "slots": [
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_patient_band"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_ward_clock"}
+    ]
+  },
+  {
+    "id": "common_mid_new_four",
+    "kind": "common",
+    "weight": 16,
+    "hp_multiplier": 0.7,
+    "attack_multiplier": 0.7,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_patient_band"},
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_bedrail"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_call_button"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_ward_clock"}
+    ]
+  },
+  {
+    "id": "common_mid_mixed_five",
+    "kind": "common",
+    "weight": 8,
+    "hp_multiplier": 0.48,
+    "attack_multiplier": 0.52,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "enm_wheel_shadow"},
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "enm_patient_band"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "enm_nurse_call"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "enm_ward_clock"},
+      {"slot_index": 4, "row": "back", "column": "right", "enemy_id": "enm_iv_drip"}
+    ]
+  },
+  {
+    "id": "elite_guard_support",
+    "kind": "elite",
+    "weight": 10,
+    "hp_multiplier": 0.82,
+    "attack_multiplier": 0.9,
+    "slots": [
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "elv_corridor_guard"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "elv_corridor_whisper"}
+    ]
+  },
+  {
+    "id": "elite_white_order_assault",
+    "kind": "elite",
+    "weight": 10,
+    "hp_multiplier": 0.96,
+    "attack_multiplier": 0.74,
+    "slots": [
+      {"slot_index": 1, "row": "front", "column": "center", "enemy_id": "elv_white_vanguard"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "elv_white_order"}
+    ]
+  },
+  {
+    "id": "elite_cart_support",
+    "kind": "elite",
+    "weight": 7,
+    "hp_multiplier": 0.48,
+    "attack_multiplier": 0.8,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "elv_silent_cart"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "elv_cart_orderly"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "elv_cart_drip"}
+    ]
+  },
+  {
+    "id": "elite_long_hall_guarded",
+    "kind": "elite",
+    "weight": 6,
+    "hp_multiplier": 0.78,
+    "attack_multiplier": 0.82,
+    "slots": [
+      {"slot_index": 0, "row": "front", "column": "left", "enemy_id": "elv_hall_barrier"},
+      {"slot_index": 2, "row": "front", "column": "right", "enemy_id": "elv_hall_runner"},
+      {"slot_index": 3, "row": "back", "column": "left", "enemy_id": "elv_long_hall"}
+    ]
+  }
+]

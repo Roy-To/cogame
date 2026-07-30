@@ -68,7 +68,7 @@
 
 ### `shop_small_compass`
 
-- current desc: `？マスイベントで敵が出現しなくなる。`
+- current desc: `夜イベントで敵が出現しなくなる。`
 - current passive: `question_no_enemy`
 - runtime status: not implemented
 - risk:
@@ -78,7 +78,7 @@
 
 ### `shop_void_pendant`
 
-- current desc: `？マス報酬を2回選べる（良い効果のみ）。`
+- current desc: `夜イベントの報酬を2回選べる（良い効果のみ）。`
 - current passive: `question_bonus_positive_choices`
 - runtime status: not implemented
 - risk:
@@ -101,7 +101,7 @@
 Recommendation:
 
 - route-targeted simulation と外部プレイテスト後に `QUEUE-004` / `QUEUE-006` と合わせて判断する。
-- 調整する場合は、単体 relic の強弱だけでなく Final route entry の MP / ST / Distortion 分布を見る。
+- 調整する場合は、単体 relic の強弱だけでなく Final route entry の MP / 逆流値 / Distortion 分布を見る。
 
 ## Already Reflected From QUEUE-003
 

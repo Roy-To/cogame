@@ -26,6 +26,10 @@ var events_by_id = {}
 var enemies = []
 var common_enemies = []
 var elite_enemies = []
+var encounter_templates = []
+var encounter_templates_by_id = {}
+var encounter_templates_by_kind = {}
+var encounter_template_gates = {}
 
 var bosses = []
 var bosses_by_id = {}
@@ -46,11 +50,21 @@ func load_all() -> void:
 	backflow_events = _load_json("res://data/backflow_events.json")
 	books = _ensure_dict(_load_json("res://data/books.json"))
 	cards = _ensure_array(_load_json("res://data/cards.json"))
+	for card in _ensure_array(_load_json("res://data/cards_expansion.json")):
+		cards.append(card)
 	curses = _ensure_array(_load_json("res://data/curses.json"))
 	relics = _ensure_array(_load_json("res://data/relics.json"))
 	day_events = _ensure_array(_load_json("res://data/events_day.json"))
 	night_events = _ensure_array(_load_json("res://data/events_night.json"))
 	enemies = _ensure_array(_load_json("res://data/enemies.json"))
+	for enemy in _ensure_array(_load_json("res://data/enemies_expansion.json")):
+		enemies.append(enemy)
+	encounter_templates = _ensure_array(_load_json("res://data/encounter_templates.json"))
+	for template in _ensure_array(_load_json("res://data/encounter_templates_expansion.json")):
+		encounter_templates.append(template)
+	for template in _ensure_array(_load_json("res://data/boss_encounter_templates.json")):
+		encounter_templates.append(template)
+	encounter_template_gates = _ensure_dict(_load_json("res://data/encounter_template_gates.json"))
 	bosses = _ensure_array(_load_json("res://data/bosses.json"))
 	_build_indices()
 
@@ -65,6 +79,26 @@ func starting_deck() -> Array:
 func get_card(card_id: String) -> Dictionary:
 	if cards_by_id.has(card_id):
 		return cards_by_id[card_id].duplicate(true)
+	return {}
+
+func get_enemy(enemy_id: String) -> Dictionary:
+	for enemy_variant in enemies:
+		var enemy = _ensure_dict(enemy_variant)
+		if str(enemy.get("id", "")) == enemy_id:
+			return enemy.duplicate(true)
+	return {}
+
+func get_combatant(combatant_id: String) -> Dictionary:
+	var enemy = get_enemy(combatant_id)
+	if not enemy.is_empty():
+		return enemy
+	if bosses_by_id.has(combatant_id):
+		return _ensure_dict(bosses_by_id[combatant_id]).duplicate(true)
+	return {}
+
+func get_encounter_template(template_id: String) -> Dictionary:
+	if encounter_templates_by_id.has(template_id):
+		return _ensure_dict(encounter_templates_by_id[template_id]).duplicate(true)
 	return {}
 
 func get_event(event_id: String) -> Dictionary:
@@ -141,7 +175,8 @@ func _resolved_fixed_event(event: Dictionary, loop_index: int) -> Dictionary:
 	var text_lines = []
 	for block_variant in _ensure_array(variant.get("text_blocks", [])):
 		var block = _ensure_dict(block_variant)
-		var speaker = str(block.get("speaker", ""))
+		var speaker_value = block.get("speaker", "")
+		var speaker = "" if speaker_value == null else str(speaker_value)
 		for line_variant in _ensure_array(block.get("lines", [])):
 			var line = str(line_variant)
 			if speaker != "":
@@ -168,14 +203,23 @@ func night_template_for_day(day: int) -> Array:
 	var templates = _ensure_dict(day_schedule.get("night_templates", {}))
 	return _ensure_array(templates.get(template_id, []))
 
-func memory_choice_for_day(day: int) -> Dictionary:
+func memory_choice_for_day(day: int, loop_index: int = 2) -> Dictionary:
 	var defaults = _ensure_dict(memory_choices.get("defaults", {}))
 	var default_choices = _ensure_dict(defaults.get("choices", {}))
 	var days = _ensure_dict(memory_choices.get("days", {}))
-	var day_data = _ensure_dict(days.get(str(day), {}))
-	var result = day_data.duplicate(true)
+	var raw_day_data = _ensure_dict(days.get(str(day), {}))
+	var result = raw_day_data.duplicate(true)
+	var variants = _ensure_dict(raw_day_data.get("variants", {}))
+	if not variants.is_empty():
+		var variant_key = "first_loop" if loop_index == 1 else "loop_2_plus"
+		var selected_variant = _ensure_dict(variants.get(variant_key, {}))
+		if selected_variant.is_empty():
+			selected_variant = _ensure_dict(variants.get("loop_2_plus" if loop_index == 1 else "first_loop", {}))
+		result.erase("variants")
+		for key_variant in selected_variant.keys():
+			result[str(key_variant)] = selected_variant.get(key_variant)
 	var merged_choices = {}
-	var day_choices = _ensure_dict(day_data.get("choices", {}))
+	var day_choices = _ensure_dict(result.get("choices", {}))
 	for choice_id_variant in default_choices.keys():
 		var choice_id = str(choice_id_variant)
 		var choice = _ensure_dict(default_choices.get(choice_id, {})).duplicate(true)
@@ -216,22 +260,104 @@ func final_boss(route_id: String) -> Dictionary:
 		return _ensure_dict(final_boss_routes[route_id]).duplicate(true)
 	return {}
 
-func random_reward_cards(rng: RandomNumberGenerator, count: int, mode: String = "weighted") -> Array:
+func random_reward_cards(rng: RandomNumberGenerator, count: int, mode: String = "weighted", context: Dictionary = {}) -> Array:
 	var choices = []
 	var pool = _pool_for_mode(mode)
 	if pool.is_empty():
 		return choices
 	var working = []
-	for card in pool:
+	var day = int(context.get("day", 1))
+	var owned_unique = _ensure_array(context.get("owned_unique_power_ids", []))
+	for card_variant in pool:
+		var card = _ensure_dict(card_variant)
+		var card_id = str(card.get("base_id", card.get("id", "")))
+		if str(card.get("type", "")) == "power" and bool(_ensure_dict(card.get("power", {})).get("unique", false)) and owned_unique.has(card_id):
+			continue
+		if day < int(card.get("unlock_day", 1)):
+			continue
+		if day < 3 and str(card.get("type", "")) == "power" and str(card.get("rarity", "")) == "rare":
+			continue
 		working.append(card.duplicate(true))
+	var picked_roles = {}
+	var picked_types = {}
 	while choices.size() < count and not working.is_empty():
-		var index = _pick_index_for_mode(rng, working, mode)
+		var index = _pick_reward_card_index(rng, working, mode, picked_roles, picked_types, day)
 		choices.append(working[index].duplicate(true))
+		var role = str(_ensure_dict(working[index]).get("role", ""))
+		if role != "":
+			picked_roles[role] = int(picked_roles.get(role, 0)) + 1
+		var card_type = str(_ensure_dict(working[index]).get("type", ""))
+		picked_types[card_type] = int(picked_types.get(card_type, 0)) + 1
 		working.remove_at(index)
 	if choices.size() < count:
 		while choices.size() < count:
 			choices.append(pool[rng.randi_range(0, pool.size() - 1)].duplicate(true))
+	if choices.size() >= 3:
+		var first_type = str(_ensure_dict(choices[0]).get("type", ""))
+		var all_same_type = true
+		for choice_variant in choices:
+			if str(_ensure_dict(choice_variant).get("type", "")) != first_type:
+				all_same_type = false
+				break
+		if all_same_type:
+			for candidate_variant in working:
+				var candidate = _ensure_dict(candidate_variant)
+				if str(candidate.get("type", "")) != first_type:
+					choices[choices.size() - 1] = candidate.duplicate(true)
+					break
 	return choices
+
+func _pick_reward_card_index(rng: RandomNumberGenerator, pool: Array, mode: String, picked_roles: Dictionary, picked_types: Dictionary = {}, day: int = 1) -> int:
+	if pool.size() <= 1:
+		return 0
+	var weights = []
+	var total = 0.0
+	for card_variant in pool:
+		var card = _ensure_dict(card_variant)
+		var weight = 1.0
+		match str(card.get("role", "")):
+			"front_attack", "row_attack", "backline_pierce", "aoe_low_damage", "aoe_debuff", "random_multi_hit", "block_attack":
+				weight += 0.45
+			"single_high_damage", "single_debuff":
+				weight += 0.15
+		var target = str(card.get("target", ""))
+		if ["front_enemy", "same_row", "back_enemy", "all_enemies", "random_enemy"].has(target):
+			weight += 0.25
+		var role = str(card.get("role", ""))
+		if role != "" and picked_roles.has(role):
+			weight *= 0.35
+		var card_type = str(card.get("type", ""))
+		if picked_types.has(card_type):
+			weight *= 0.45
+		if card_type == "power" and day <= 1:
+			weight *= 0.5
+		elif card_type == "power" and day == 2:
+			weight *= 0.75
+		if mode == "weighted":
+			weight *= _rarity_reward_weight(str(card.get("rarity", "common")))
+		weights.append(weight)
+		total += weight
+	if total <= 0.0:
+		return _pick_index_for_mode(rng, pool, mode)
+	var roll = rng.randf_range(0.0, total)
+	for i in range(weights.size()):
+		roll -= float(weights[i])
+		if roll <= 0.0:
+			return i
+	return 0
+
+func _rarity_reward_weight(rarity: String) -> float:
+	match rarity:
+		"common":
+			return 1.0
+		"uncommon":
+			return 0.75
+		"rare":
+			return 0.38
+		"memory":
+			return 0.2
+		_:
+			return 1.0
 
 func random_relic_choices(rng: RandomNumberGenerator, count: int, rarity_ids: Array, source: String = "", exclude_ids: Array = []) -> Array:
 	var pool = []
@@ -255,20 +381,84 @@ func random_relic_choices(rng: RandomNumberGenerator, count: int, rarity_ids: Ar
 		working.append(relic.duplicate(true))
 	var choices = []
 	while choices.size() < count and not working.is_empty():
-		var index = rng.randi_range(0, working.size() - 1)
+		var index = _relic_choice_index(rng, working, source)
 		choices.append(working[index].duplicate(true))
 		working.remove_at(index)
 	return choices
+
+func _relic_choice_index(rng: RandomNumberGenerator, pool: Array, source: String) -> int:
+	if source == "elite":
+		return _weighted_relic_index(rng, pool, {"common": 1.0, "uncommon": 0.75, "rare": 0.38})
+	if source == "shop":
+		return _rarity_first_relic_index(rng, pool, {"common": 0.84, "uncommon": 0.15, "rare": 0.01})
+	if source == "treasure_day1":
+		return _rarity_first_relic_index(rng, pool, {"common": 0.50, "uncommon": 0.35, "rare": 0.15})
+	if source == "treasure_day3":
+		return _rarity_first_relic_index(rng, pool, {"common": 0.40, "uncommon": 0.35, "rare": 0.25})
+	if source == "treasure_day5":
+		return _rarity_first_relic_index(rng, pool, {"common": 0.33, "uncommon": 0.33, "rare": 0.34})
+	return rng.randi_range(0, pool.size() - 1)
+
+func _weighted_relic_index(rng: RandomNumberGenerator, pool: Array, rarity_weights: Dictionary) -> int:
+	var weights = []
+	var total = 0.0
+	for relic_variant in pool:
+		var rarity = str(_ensure_dict(relic_variant).get("rarity", "common"))
+		var weight = maxf(0.0, float(rarity_weights.get(rarity, 1.0)))
+		weights.append(weight)
+		total += weight
+	if total <= 0.0:
+		return rng.randi_range(0, pool.size() - 1)
+	var roll = rng.randf() * total
+	for i in range(weights.size()):
+		roll -= float(weights[i])
+		if roll <= 0.0:
+			return i
+	return pool.size() - 1
+
+func _rarity_first_relic_index(rng: RandomNumberGenerator, pool: Array, rarity_weights: Dictionary) -> int:
+	var available_by_rarity = {}
+	for i in range(pool.size()):
+		var rarity = str(_ensure_dict(pool[i]).get("rarity", "common"))
+		if not available_by_rarity.has(rarity):
+			available_by_rarity[rarity] = []
+		available_by_rarity[rarity].append(i)
+	var available_rarities = []
+	var available_weights = []
+	var total = 0.0
+	for rarity_variant in rarity_weights.keys():
+		var rarity = str(rarity_variant)
+		if not available_by_rarity.has(rarity) or _ensure_array(available_by_rarity[rarity]).is_empty():
+			continue
+		var weight = maxf(0.0, float(rarity_weights.get(rarity, 0.0)))
+		if weight <= 0.0:
+			continue
+		available_rarities.append(rarity)
+		available_weights.append(weight)
+		total += weight
+	if available_rarities.is_empty() or total <= 0.0:
+		return rng.randi_range(0, pool.size() - 1)
+	var roll = rng.randf() * total
+	var selected_rarity = str(available_rarities.back())
+	for i in range(available_rarities.size()):
+		roll -= float(available_weights[i])
+		if roll <= 0.0:
+			selected_rarity = str(available_rarities[i])
+			break
+	var candidates = _ensure_array(available_by_rarity[selected_rarity])
+	return int(candidates[rng.randi_range(0, candidates.size() - 1)])
 
 func _relic_matches_source(relic: Dictionary, source: String) -> bool:
 	var pool = str(relic.get("pool", ""))
 	match source:
 		"elite":
-			return pool == "elite"
+			return ["elite", "shop", "shared"].has(pool)
 		"question":
-			return pool == "elite"
+			return ["elite", "shop", "shared"].has(pool)
 		"shop":
-			return pool == "shop"
+			return ["elite", "shop", "shared"].has(pool)
+		"treasure_day1", "treasure_day3", "treasure_day5":
+			return ["elite", "shop", "shared"].has(pool)
 		"boss_day2":
 			return pool == "boss_day2"
 		"boss_day4":
@@ -298,11 +488,49 @@ func upgrade_card(card: Dictionary) -> Dictionary:
 		upgraded["cost"] = int(upgrade.get("cost", card.get("cost", 0)))
 	if upgrade.has("effects"):
 		upgraded["effects"] = _ensure_array(upgrade.get("effects", [])).duplicate(true)
+	if upgrade.has("power"):
+		upgraded["power"] = _ensure_dict(upgrade.get("power", {})).duplicate(true)
 	if upgrade.has("text"):
 		upgraded["text"] = str(upgrade.get("text", card.get("text", "")))
 	else:
-		upgraded["text"] = "%s [強化]" % str(card.get("text", ""))
+		upgraded["text"] = _derive_upgraded_effect_text(card, upgraded)
 	return upgraded
+
+func _derive_upgraded_effect_text(card: Dictionary, upgraded: Dictionary) -> String:
+	var text = str(card.get("text", ""))
+	var before_effects = _ensure_array(card.get("effects", []))
+	var after_effects = _ensure_array(upgraded.get("effects", []))
+	var changed = false
+	for index in range(mini(before_effects.size(), after_effects.size())):
+		var before_effect = _ensure_dict(before_effects[index])
+		var after_effect = _ensure_dict(after_effects[index])
+		for value_key in ["amount", "stacks", "turns", "count", "times"]:
+			if not before_effect.has(value_key) or not after_effect.has(value_key):
+				continue
+			var before_value = int(before_effect.get(value_key, 0))
+			var after_value = int(after_effect.get(value_key, before_value))
+			if before_value == after_value or before_value < 0:
+				continue
+			var replaced_text = _replace_first_standalone_number(text, before_value, after_value)
+			if replaced_text != text:
+				text = replaced_text
+				changed = true
+	return text if changed else "%s [強化]" % text
+
+func _replace_first_standalone_number(text: String, before_value: int, after_value: int) -> String:
+	var needle = str(before_value)
+	var search_from = 0
+	while search_from < text.length():
+		var position = text.find(needle, search_from)
+		if position < 0:
+			return text
+		var has_digit_before = position > 0 and "0123456789".contains(text.substr(position - 1, 1))
+		var after_position = position + needle.length()
+		var has_digit_after = after_position < text.length() and "0123456789".contains(text.substr(after_position, 1))
+		if not has_digit_before and not has_digit_after:
+			return "%s%d%s" % [text.substr(0, position), after_value, text.substr(after_position)]
+		search_from = position + needle.length()
+	return text
 
 func deck_summary(deck: Array) -> String:
 	var counts = {}
@@ -380,6 +608,17 @@ func _build_indices() -> void:
 				elite_enemies.append(enemy.duplicate(true))
 			_:
 				common_enemies.append(enemy.duplicate(true))
+	encounter_templates_by_id = {}
+	encounter_templates_by_kind = {}
+	for template_variant in encounter_templates:
+		var template = _ensure_dict(template_variant)
+		var template_id = str(template.get("id", ""))
+		if template_id != "":
+			encounter_templates_by_id[template_id] = template.duplicate(true)
+		var kind = str(template.get("kind", "common"))
+		if not encounter_templates_by_kind.has(kind):
+			encounter_templates_by_kind[kind] = []
+		encounter_templates_by_kind[kind].append(template.duplicate(true))
 	bosses_by_id = {}
 	boss_days = {}
 	boss_day_pools = {}
@@ -403,15 +642,21 @@ func _build_indices() -> void:
 			boss_days[day_pool] = _ensure_dict(pool[0]).duplicate(true)
 
 func _pool_for_mode(mode: String) -> Array:
+	var source = []
 	match mode:
 		"common", "uncommon", "rare", "memory":
-			return _ensure_array(rarity_pools.get(mode, []))
+			source = _ensure_array(rarity_pools.get(mode, []))
 		_:
-			var result = []
 			for rarity in ["common", "uncommon", "rare"]:
 				for card in _ensure_array(rarity_pools.get(rarity, [])):
-					result.append(card.duplicate(true))
-			return result
+					source.append(card)
+	var result = []
+	for card_variant in source:
+		var card = _ensure_dict(card_variant)
+		if bool(card.get("reward_excluded", false)):
+			continue
+		result.append(card.duplicate(true))
+	return result
 
 func _pick_index_for_mode(rng: RandomNumberGenerator, pool: Array, mode: String) -> int:
 	if mode != "weighted" and mode != "commonPlus":

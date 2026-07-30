@@ -2,7 +2,7 @@
   {
     "id": "boss1_alley_shadow",
     "name": "路地の影",
-    "max_hp": 140,
+    "max_hp": 125,
     "tier": "boss",
     "boss_day_pool": 2,
     "memory_theme": "名前を呼ばれた記憶",
@@ -13,7 +13,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 8,
+            "amount": 10,
             "target": "target"
           }
         ]
@@ -23,7 +23,7 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 10,
+            "amount": 5,
             "target": "actor"
           },
           {
@@ -88,16 +88,17 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-    "write": {
-      "relic_id": "boss3_scarlet_ring",
-      "st_add": 15
-    }
-    }
+      "write": {
+        "relic_id": "boss3_scarlet_ring",
+        "st_add": 15
+      }
+    },
+    "image_path": "res://assets/images/bosses/boss1_alley_shadow.png"
   },
   {
     "id": "boss2_night_nurse",
     "name": "夜の看護師",
-    "max_hp": 150,
+    "max_hp": 130,
     "tier": "boss",
     "boss_day_pool": 2,
     "memory_theme": "名前を呼ばれた記憶",
@@ -124,12 +125,12 @@
         "effects": [
           {
             "op": "hp_heal",
-            "amount": 6,
+            "amount": 3,
             "target": "actor"
           },
           {
             "op": "block_add",
-            "amount": 4,
+            "amount": 8,
             "target": "actor"
           }
         ]
@@ -200,16 +201,17 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-    "write": {
-      "relic_id": "boss2_white_sheet",
-      "st_add": 15
-    }
-    }
+      "write": {
+        "relic_id": "boss2_white_sheet",
+        "st_add": 15
+      }
+    },
+    "image_path": "res://assets/images/bosses/boss2_night_nurse.png"
   },
   {
     "id": "boss3_sand_classroom",
     "name": "砂の教室",
-    "max_hp": 175,
+    "max_hp": 155,
     "tier": "boss",
     "boss_day_pool": 4,
     "memory_theme": "教室で誰かを助けられなかった記憶",
@@ -230,7 +232,13 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 12,
+            "amount": 8,
+            "target": "actor"
+          },
+          {
+            "op": "status_add",
+            "status": "fury",
+            "stacks": 1,
             "target": "actor"
           }
         ]
@@ -262,7 +270,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 18,
+            "amount": 15,
             "target": "target"
           },
           {
@@ -285,7 +293,7 @@
         "id": "task_deadline",
         "cycle": 3,
         "window": 2,
-        "damage_req": 30,
+        "damage_req": 24,
         "fail_effects": [
           {
             "op": "card_add",
@@ -309,16 +317,17 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-    "write": {
-      "relic_id": "boss4_attendance_pin",
-      "st_add": 15
-    }
-    }
+      "write": {
+        "relic_id": "boss4_attendance_pin",
+        "st_add": 15
+      }
+    },
+    "image_path": "res://assets/images/bosses/boss3_sand_classroom.png"
   },
   {
     "id": "boss4_endless_corridor",
     "name": "終わらない廊下",
-    "max_hp": 195,
+    "max_hp": 130,
     "tier": "boss",
     "boss_day_pool": 4,
     "memory_theme": "教室で誰かを助けられなかった記憶",
@@ -345,7 +354,13 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 15,
+            "amount": 6,
+            "target": "actor"
+          },
+          {
+            "op": "status_add",
+            "status": "fury",
+            "stacks": 1,
             "target": "actor"
           }
         ]
@@ -355,7 +370,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 20,
+            "amount": 8,
             "target": "target"
           }
         ]
@@ -374,8 +389,8 @@
           "exit",
           "deadend"
         ],
-        "dr_pct": 0.25,
-        "remove_if_turn_damage_ge": 25
+        "dr_pct": 0.1,
+        "remove_if_turn_damage_ge": 15
       }
     ],
     "memory_flag_on_defeat": "mf3_closed_door",
@@ -390,16 +405,17 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-    "write": {
-      "relic_id": "boss4_corridor_lantern",
-      "st_add": 15
-    }
-    }
+      "write": {
+        "relic_id": "boss4_corridor_lantern",
+        "st_add": 15
+      }
+    },
+    "image_path": "res://assets/images/bosses/boss4_endless_corridor.png"
   },
   {
     "id": "boss5_keyring_shadow",
     "name": "鍵束の影",
-    "max_hp": 170,
+    "max_hp": 165,
     "tier": "boss",
     "boss_day_pool": 6,
     "memory_theme": "病室と鏡、自分自身を見る記憶",
@@ -448,7 +464,7 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 12,
+            "amount": 10,
             "target": "actor"
           }
         ]
@@ -463,7 +479,7 @@
     "specials": [
       {
         "id": "card_locking",
-        "lock_every": 2,
+        "lock_every": 3,
         "lock_count": 1,
         "unlock_block_req": 10,
         "unlock_count": 1
@@ -481,16 +497,17 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-    "write": {
-      "relic_id": "boss6_void_watch",
-      "st_add": 15
-    }
-    }
+      "write": {
+        "relic_id": "boss6_void_watch",
+        "st_add": 15
+      }
+    },
+    "image_path": "res://assets/images/bosses/boss5_keyring_shadow.png"
   },
   {
     "id": "boss6_mirror_room",
     "name": "鏡の部屋",
-    "max_hp": 230,
+    "max_hp": 190,
     "tier": "boss",
     "boss_day_pool": 6,
     "memory_theme": "病室と鏡、自分自身を見る記憶",
@@ -512,7 +529,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 12,
+            "amount": 10,
             "target": "target"
           },
           {
@@ -533,7 +550,7 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 18,
+            "amount": 10,
             "target": "actor"
           }
         ]
@@ -543,7 +560,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 19,
+            "amount": 18,
             "target": "target"
           },
           {
@@ -569,7 +586,7 @@
         "extra_on_memory": 2,
         "release_every": 2,
         "dmg_per_charge": 3,
-        "dmg_cap": 30
+        "dmg_cap": 28
       }
     ],
     "memory_flag_on_defeat": "mf6_mirror_crack",
@@ -584,22 +601,23 @@
         "st_sub": 20,
         "upgrade_cards": 1
       },
-    "write": {
-      "relic_id": "boss6_cracked_handmirror",
-      "st_add": 15
-    }
-    }
+      "write": {
+        "relic_id": "boss6_cracked_handmirror",
+        "st_add": 15
+      }
+    },
+    "image_path": "res://assets/images/bosses/boss6_mirror_room.png"
   },
   {
     "id": "boss7_true_core",
     "name": "記憶の本体",
-    "max_hp": 250,
+    "max_hp": 230,
     "tier": "final",
     "final_route": "true",
     "phases": [
       {
         "id": "p1_truth",
-        "enter_at_hp_pct": 1.0,
+        "enter_at_hp_pct": 1,
         "pattern": [
           "t1_cut",
           "t1_guard",
@@ -697,7 +715,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 24,
+            "amount": 20,
             "target": "target"
           }
         ]
@@ -707,7 +725,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 14,
+            "amount": 8,
             "times": 2,
             "target": "target"
           }
@@ -718,7 +736,7 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 18,
+            "amount": 14,
             "target": "actor"
           },
           {
@@ -731,7 +749,8 @@
       }
     },
     "memory_flag_on_defeat": "mf7_core",
-    "victory_memory_choice": null
+    "victory_memory_choice": null,
+    "image_path": "res://assets/images/bosses/boss7_true_core.png"
   },
   {
     "id": "boss7_normal_self",
@@ -800,18 +819,19 @@
       "m_focus"
     ],
     "memory_flag_on_defeat": "mf7_self",
-    "victory_memory_choice": null
+    "victory_memory_choice": null,
+    "image_path": "res://assets/images/bosses/boss7_normal_self.png"
   },
   {
     "id": "boss7_fiction_world",
     "name": "理想の世界",
-    "max_hp": 270,
+    "max_hp": 195,
     "tier": "final",
     "final_route": "fiction",
     "phases": [
       {
         "id": "p1_bloom",
-        "enter_at_hp_pct": 1.0,
+        "enter_at_hp_pct": 1,
         "pattern": [
           "d1_pulse",
           "d1_shield",
@@ -820,7 +840,7 @@
         "specials": [
           {
             "id": "fiction_cleanse",
-            "block_each_turn": 6
+            "block_each_turn": 4
           }
         ]
       },
@@ -835,14 +855,14 @@
         "specials": [
           {
             "id": "fiction_cleanse",
-            "block_each_turn": 10
+            "block_each_turn": 6
           },
           {
             "id": "reflect_charge",
             "charge_per_player_card": 1,
             "release_every": 2,
             "dmg_per_charge": 2,
-            "dmg_cap": 24
+            "dmg_cap": 18
           }
         ]
       }
@@ -853,7 +873,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 12,
+            "amount": 10,
             "target": "target"
           },
           {
@@ -869,7 +889,7 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 14,
+            "amount": 10,
             "target": "actor"
           },
           {
@@ -896,7 +916,7 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 10,
+            "amount": 7,
             "times": 2,
             "target": "target"
           },
@@ -913,7 +933,7 @@
         "effects": [
           {
             "op": "block_add",
-            "amount": 18,
+            "amount": 14,
             "target": "actor"
           },
           {
@@ -929,13 +949,433 @@
         "effects": [
           {
             "op": "hp_damage",
-            "amount": 20,
+            "amount": 16,
             "target": "target"
           }
         ]
       }
     },
     "memory_flag_on_defeat": "mf7_world",
-    "victory_memory_choice": null
+    "victory_memory_choice": null,
+    "image_path": "res://assets/images/bosses/boss7_fiction_world.png"
+  },
+  {
+    "id": "boss1_alley_caller",
+    "name": "路地の呼び手",
+    "tier": "boss",
+    "max_hp": 40,
+    "encounter_family": "boss_day2",
+    "actions": {
+      "ac_call": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "ac_claw": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "ac_call",
+      "ac_claw",
+      "ac_claw"
+    ],
+    "image_path": "res://assets/images/bosses/boss1_alley_caller.png"
+  },
+  {
+    "id": "boss3_classroom_rollcall",
+    "name": "砂文字の点呼係",
+    "tier": "boss",
+    "max_hp": 44,
+    "encounter_family": "boss_day4",
+    "actions": {
+      "cr_name": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "cr_chalk": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "cr_name",
+      "cr_chalk",
+      "cr_chalk"
+    ],
+    "image_path": "res://assets/images/bosses/boss3_classroom_rollcall.png"
+  },
+  {
+    "id": "boss4_corridor_gate",
+    "name": "終端の防火扉",
+    "tier": "boss",
+    "max_hp": 45,
+    "encounter_family": "boss_day4",
+    "guarding": true,
+    "actions": {
+      "cg_close": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 10,
+            "target": "actor"
+          }
+        ]
+      },
+      "cg_press": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "cg_close",
+      "cg_press",
+      "cg_press"
+    ],
+    "image_path": "res://assets/images/bosses/boss4_corridor_gate.png"
+  },
+  {
+    "id": "boss5_key_red_ward",
+    "name": "赤鍵の拘束具",
+    "tier": "boss",
+    "max_hp": 40,
+    "encounter_family": "boss_day6",
+    "guarding": true,
+    "actions": {
+      "kr_bind": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "kr_cut": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "kr_bind",
+      "kr_cut",
+      "kr_cut"
+    ],
+    "image_path": "res://assets/images/bosses/boss5_key_red_ward.png"
+  },
+  {
+    "id": "boss5_key_watching_lock",
+    "name": "見張る錠前",
+    "tier": "boss",
+    "max_hp": 38,
+    "encounter_family": "boss_day6",
+    "actions": {
+      "kw_watch": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "kw_snap": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "kw_watch",
+      "kw_snap",
+      "kw_snap"
+    ],
+    "specials": [
+      {
+        "id": "pursuit_on_many_cards",
+        "threshold": 4,
+        "stack_per_trigger": 1,
+        "attack_bonus_per_stack": 1
+      }
+    ],
+    "image_path": "res://assets/images/bosses/boss5_key_watching_lock.png"
+  },
+  {
+    "id": "boss7_true_anchor_left",
+    "name": "左側の原記憶",
+    "tier": "final",
+    "max_hp": 46,
+    "encounter_family": "final_true",
+    "guarding": true,
+    "actions": {
+      "tal_hold": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 9,
+            "target": "actor"
+          }
+        ]
+      },
+      "tal_touch": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "tal_hold",
+      "tal_touch",
+      "tal_touch"
+    ],
+    "image_path": "res://assets/images/bosses/boss7_true_anchor_left.png"
+  },
+  {
+    "id": "boss7_true_anchor_right",
+    "name": "右側の原記憶",
+    "tier": "final",
+    "max_hp": 38,
+    "encounter_family": "final_true",
+    "actions": {
+      "tar_recall": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "tar_flash": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "tar_recall",
+      "tar_flash",
+      "tar_flash"
+    ],
+    "image_path": "res://assets/images/bosses/boss7_true_anchor_right.png"
+  },
+  {
+    "id": "boss7_normal_denial",
+    "name": "否認する自分",
+    "tier": "final",
+    "max_hp": 42,
+    "encounter_family": "final_normal",
+    "guarding": true,
+    "actions": {
+      "nd_hide": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 8,
+            "target": "actor"
+          }
+        ]
+      },
+      "nd_push": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "nd_hide",
+      "nd_push",
+      "nd_push"
+    ],
+    "image_path": "res://assets/images/bosses/boss7_normal_denial.png"
+  },
+  {
+    "id": "boss7_normal_fragment",
+    "name": "曖昧な残像",
+    "tier": "final",
+    "max_hp": 40,
+    "encounter_family": "final_normal",
+    "actions": {
+      "nf_blur": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "nf_split": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "times": 2,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "nf_blur",
+      "nf_split",
+      "nf_split"
+    ],
+    "image_path": "res://assets/images/bosses/boss7_normal_fragment.png"
+  },
+  {
+    "id": "boss7_fiction_smile",
+    "name": "微笑む仮面",
+    "tier": "final",
+    "max_hp": 46,
+    "encounter_family": "final_fiction",
+    "guarding": true,
+    "actions": {
+      "fs_pose": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 9,
+            "target": "actor"
+          }
+        ]
+      },
+      "fs_reject": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "fs_pose",
+      "fs_reject",
+      "fs_pose"
+    ],
+    "image_path": "res://assets/images/bosses/boss7_fiction_smile.png"
+  },
+  {
+    "id": "boss7_fiction_script",
+    "name": "完成済みの筋書き",
+    "tier": "final",
+    "max_hp": 36,
+    "encounter_family": "final_fiction",
+    "actions": {
+      "fsc_write": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "fsc_end": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "fsc_write",
+      "fsc_end",
+      "fsc_end"
+    ],
+    "specials": [
+      {
+        "id": "power_reaction",
+        "block": 4,
+        "pursuit": 1
+      }
+    ],
+    "image_path": "res://assets/images/bosses/boss7_fiction_script.png"
   }
 ]

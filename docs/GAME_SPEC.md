@@ -4,27 +4,52 @@ This project is a data-driven 7-day roguelike with:
 - Day: 2 actions (ADV)
 - Night: node run (battle + events)
 - Night `E?`: direct high-risk candidate column, with no separate offer phase
-- Backflow system: ST trigger meter with day-based roulette
+- Night Day 1 / 3 / 5: the existing route is followed by a guaranteed terminal treasure node with a three-relic choice
+- Backflow system: 逆流値 trigger meter with day-based roulette
 - Boss memory choice: seal/touch/write
 - Hidden Distortion parameter
-- Day7 final route split: true / normal / fiction / instant bad
+- Day6 ending split, with Day7 unlocked only for true / fiction
 - Win/loss-based ending resolution and loop structure
 - Save slots: normalized `profile / run / meta` JSON with legacy migration
 
 See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
+
+## Relic Reward Policy
+
+- Shop and elite rewards draw from the same 30-relic non-boss pool: 12 common, 10 uncommon, and 8 rare.
+- Shop rolls rarity first at common 84%, uncommon 15%, and rare 1% for each offer.
+- Elite rewards weight each remaining relic by rarity: common 1.0, uncommon 0.75, and rare 0.38.
+- Treasure rolls rarity first. Day 1 uses 50/35/15, Day 3 uses 40/35/25, and Day 5 uses 33/33/34 for common/uncommon/rare.
+- Owned relics are excluded and each three-choice offer contains no duplicate IDs.
+
+## Battle Formation
+
+- Enemy formation has five slots: up to three enemies in the front row and up to two in the back row.
+- There is no middle row.
+- A player Attack cannot target an enemy in the back row while any front-row enemy is alive, unless the Attack can target the back row or targets all enemies.
+- When every front-row enemy is defeated, all surviving back-row enemies immediately advance and become front-row enemies.
+- One promoted enemy takes the center front slot. Two promoted enemies take the left and right front slots.
+
+## Decaying Battle Buffs
+
+- `攻勢 X` (`offense`) adds X damage to every hit of an Attack. A `3 damage x2` Attack becomes `5 damage x2` at 攻勢2.
+- `守勢 X` (`defense`) adds X Block each time positive Block is gained. `Block 4` becomes `Block 6` at 守勢2.
+- Multiple applications add their values together.
+- At the end of the affected side's turn, each of these values decreases by 1 and expires at 0.
+- Card effect order is significant. `瞑想` gains Block before granting 守勢, so its own Block is not increased by the newly granted buff.
 
 ## Route / Ending Identity
 
 TRUE:
 
 - Emotional role: painful truth and acceptance. The player chooses to face the memory body directly.
-- Mechanical role: an intentional route requiring `book_key` completion, Touch 2+, low distortion, high MP, and `retire_count == 0`.
+- Mechanical role: an intentional route requiring `book_key` completion, Touch 2+, low distortion, low cumulative Backflow, and `retire_count <= 1`.
 - Current stance: keep the route conditions. TRUE should feel deliberate, not accidental.
 
 NORMAL:
 
 - Emotional role: unresolved but stable survival. The player returns to reality without fully solving every memory.
-- Mechanical role: standard clear for safe play, low-to-mid distortion, and enough MP.
+- Mechanical role: a Day6 clear for safe play, low-to-mid distortion, and controlled cumulative Backflow.
 - Current stance: NORMAL is not a degraded TRUE. It is a valid "live for now" ending.
 
 FICTION:
@@ -34,6 +59,23 @@ FICTION:
 - Current stance: `FICTION_CLEAR` remains a clear/victory result mechanically, but story framing should read as seductive, beautiful, and unsafe.
 
 Route IDs, ending IDs, and statistics keys are stable implementation identifiers and should not be renamed for prose reasons.
+
+## Result Screen Policy
+
+- The result screen shows the ending title, a result classification, a one-line reason, and the run summary before the ending prose.
+- TRUE and NORMAL victories are both displayed as clear results. NORMAL is not described as a failed TRUE route.
+- `FICTION_CLEAR` is displayed as `特殊クリア（FICTION）`: it remains a mechanical victory, while the result reason explicitly states that it is not a return to reality.
+- Failure and instant endings use distinct classifications rather than the generic `Ending` label.
+- Result copy is stored in `data/ending_texts.json` as `result_label` and `result_reason`; stable ending IDs are unchanged.
+- The run summary may show Loop, Day, HP, MP, deck size, relic count, and cumulative Backflow. It must not expose exact hidden Distortion.
+
+## Config / Audio Policy
+
+- Config is available from the title overlay, including while a run is active through the title return button.
+- Settings are stored separately from save slots in `user://settings.json` and applied at startup.
+- Supported settings are Master / BGM / SE volume, windowed / fullscreen mode, landscape or portrait window size, and animation speed. The Windows-first default is 1280x720; portrait layouts remain available for mobile use and explicit selection.
+- Runtime guarantees `BGM` and `SE` Audio Bus names. Future music players must use `BGM`; future sound-effect players must use `SE`.
+- No BGM or SE audio assets are currently bundled. The volume controls and buses are functional infrastructure for later audio integration.
 
 ## Route Foreshadow Policy
 
@@ -50,11 +92,11 @@ Reading:
 - `book_key`: TRUE / truth / door.
 - `book_mirror`: FICTION / temptation / ideal world.
 - Book prose is stored in `data/books.json`.
-- Each book has three reads. Each read grants `MP +2`.
+- Each book has two reads. Each read grants `MP +2`.
 - Completion rewards remain runtime mechanics, but completion summaries should match the actual reward:
-  - `book_sleep`: `MP +10`, card gain, and a small easing of `歪み`.
-  - `book_key`: `MP +15`, memory card gain, and the TRUE key flag.
-  - `book_mirror`: `MP +12`, memory card gain, and a small increase of `歪み`.
+  - `book_sleep`: `MP +10`, card gain, a small easing of `歪み`, and `眠りの栞` (battle-end HP +1).
+  - `book_key`: `MP +15`, memory card gain, the TRUE key flag, and `境界の鍵栞` (common-win MP +1).
+  - `book_mirror`: `MP +12`, memory card gain, a small increase of `歪み`, and `鏡面の栞` (first Power each battle grants Block +2).
 - Book text may foreshadow route identity, but should not display route names or exact hidden values in narrative prose.
 
 Memory choices:
@@ -62,7 +104,7 @@ Memory choices:
 - `seal`: safety and NORMAL-facing closure.
 - `touch`: TRUE-facing contact with painful memory.
 - `write`: FICTION-facing rewrite of memory.
-- ST and MP may be shown numerically.
+- 逆流値 and MP may be shown numerically.
 - Touch should be shown as prose such as `記憶に触れる`, not as an exact route counter.
 - Distortion remains hidden. In UI prose, use `歪み`; do not expose the internal name `Distortion` or exact totals.
 

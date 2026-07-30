@@ -130,9 +130,9 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - specials:
     - `pursuit_on_many_cards` / `task_deadline` / `corridor_loop` / `card_locking` / `reflect_charge` / none
   - victory_memory_choice:
-    - touch: flag / card / ST / curse
-    - seal: ST / upgrade
-    - write: relic / ST
+    - touch: flag / card / 逆流値 / curse
+    - seal: 逆流値 / upgrade
+    - write: relic / 逆流値
 - desired_role:
   - 例: Day2 基準ボス / デバフ理解ボス / 火力チェック / 防御チェック / 記憶カード誘導 / Final ルート別総合試験
 - keep_or_change:
@@ -150,7 +150,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - touch_reward: 維持 / 変更案
   - seal_reward: 維持 / 変更案
   - write_reward: 維持 / 変更案
-  - route_pressure: ST / Distortion / MP への影響
+  - route_pressure: 逆流値 / Distortion / MP への影響
 - intended_pressure:
   - target_battle_turns: 目安
   - main_threat: damage / debuff / curse / lock / reflect / deadline
@@ -280,7 +280,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `boss7_normal_self` / 曖昧な自分: Final NORMAL, HP 170, pattern `slash -> guard -> burst -> focus`, specials: `mirror_self`, pressure: block / multi-hit / fury
   - `boss7_fiction_world` / 理想の世界: Final FICTION, HP 270, phases: 2, specials: none, pressure: weak / fury / vulnerable / reflect
 - victory_memory_choice_snapshot:
-  - Day bosses share `touch: flag + memory card + ST +45 + curse`, `seal: ST -20 + upgrade 1`, `write: boss relic + ST +15`.
+  - Day bosses share `touch: flag + memory card + 逆流値 +45 + curse`, `seal: 逆流値 -20 + upgrade 1`, `write: boss relic + 逆流値 +15`.
   - Final bosses do not define `victory_memory_choice`.
 - next_for_gpt:
   - 各 boss に `desired_role`, `main_threat`, `expected_counterplay` を必ず付ける。
@@ -1323,11 +1323,11 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `touch`
   - `write`
 - current:
-  - 現行効果は `seal: ST -20, MP +5`, `touch: ST +45, MP +15, Touch +1, Distortion +1`, `write: ST +15, MP +10, Distortion +3`。
+  - 現行効果は `seal: 逆流値 -20, MP +5`, `touch: 逆流値 +45, MP +15, Touch +1, Distortion +1`, `write: 逆流値 +15, MP +10, Distortion +3`。
   - workbook では「数値はテストプレイ後に再調整」。
 - change:
   - まだ実装しない。
-  - Enemies/Bosses/Relics の調整後、到達 MP、ST、Distortion を見て再設計する。
+  - Enemies/Bosses/Relics の調整後、到達 MP、逆流値、Distortion を見て再設計する。
 - reason:
   - 戦闘・報酬経済の調整前に触ると、ルート条件の難度評価がぶれる。
 - test:
@@ -1350,7 +1350,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 - change:
   - 戦闘と報酬の基準が固まった後、イベントのトレードオフを整理する。
 - reason:
-  - イベント報酬はカード/レリック/MP/ST の基準値に依存する。
+  - イベント報酬はカード/レリック/MP/逆流値の基準値に依存する。
 - test:
   - 昼行動ごとの期待値が偏りすぎないこと。
 - notes:
@@ -1648,7 +1648,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `docs/IMPLEMENTATION_QUEUE.md`
 - summary:
   - `COGAME_SIM_SKIP_TUTORIAL=1` を追加し、loop1 tutorial ending を飛ばした simulation を実行できるようにした。
-  - `COGAME_SIM_FINAL_LOG=1` を追加し、Final entry 時点の route候補、boss_id、HP/MP/ST/Touch/Distortion、deck/relic数をTSV出力できるようにした。
+  - `COGAME_SIM_FINAL_LOG=1` を追加し、Final entry 時点の route候補、boss_id、HP/MP/逆流値/Touch/Distortion、deck/relic数をTSV出力できるようにした。
   - 複数seedで Final entry 状態と ending を集計する `scripts/dev/final_route_report.sh` を追加した。
   - `docs/BATTLE_TURN_REPORT.md` に Final route-state observation を追記した。
 - verification:
@@ -1894,8 +1894,8 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `docs/IMPLEMENTATION_QUEUE.md` に貼り付け可能な `GPT DESIGN REVIEW: Draft Next Decisions` Markdown。
 - latest_refresh:
   - 2026-07-07 に `PLAYTEST-UI-001` through `PLAYTEST-UI-008` の実装状況を反映した。
-  - `PLAYTEST-UI-006` は `DRAFT-NEXT-002: FICTION Result Framing` 依存として残した。
-  - GPT には `FICTION_CLEAR` の result headline / sublabel / log wording を具体文言で返してもらう。
+  - 2026-07-16 に `PLAYTEST-UI-006` を実装し、`FICTION_CLEAR` は `特殊クリア（FICTION）` として確定した。
+  - `DRAFT-NEXT-002: FICTION Result Framing` の依存は解消済み。
 
 ## PLAYTEST UI IMPROVEMENT PASS
 
@@ -2050,7 +2050,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
 
 ### PLAYTEST-UI-006: Ending and result screen clarity
 
-- status: draft
+- status: done
 - priority: medium
 - target_files:
   - `scripts/main.gd`
@@ -2058,12 +2058,15 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `docs/ED_*.txt`
 - problem:
   - Ending 到達後、テスターが「どの種類の結末だったか」「なぜそうなったか」を整理しにくい可能性がある。
-- question:
-  - FICTION_CLEAR を result 上で clear として出すか、注釈付き clear として出すか。
-- dependency:
-  - `DRAFT-NEXT-002: FICTION Result Framing`
-- recommendation:
-  - GPT の判断後に実装する。
+- decision:
+  - `FICTION_CLEAR` はシステム上の勝利を維持し、リザルトでは `特殊クリア（FICTION）` と表示する。
+  - 「勝利として記録されるが、現実への帰還ではない」と明記し、通常クリアとの違いを隠さない。
+  - NORMAL は TRUE 未達ではなく、独立した `クリア（NORMAL）` として表示する。
+- result:
+  - 結末タイトル、結果区分、到達理由、Loop / Day / HP / MP / デッキ / レリック / 逆流累計を本文より先に表示するようにした。
+  - desktop / mobile の両リザルト表示で同じ結果文言を使用する。
+  - 結果文言を `data/ending_texts.json` の `result_label` / `result_reason` へデータ化した。
+  - hidden Distortion の正確な値は表示しない。
 
 ### PLAYTEST-UI-007: First-run tester safety and controls
 
@@ -2132,3 +2135,95 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - `/Applications/Godot.app/Contents/MacOS/Godot --headless --path /Users/tozawa/Documents/cogame scenes/main.tscn --quit`
   - `scripts/dev/check.sh`
   - `git diff --check`
+
+### BALANCE-2026-07-16: Long battle tempo pass
+
+- status: done
+- priority: high
+- target_files:
+  - `data/bosses.json`
+- problem:
+  - 夜の看護師、終わらない廊下、FICTION Final が、防御・回復・軽減の重なりで危険度以上に長期化していた。
+- policy:
+  - 攻撃パターンと主要ギミックは維持し、HPと防御的な遅延だけを小幅に下げる。
+  - FICTION Final は TRUE / NORMAL より長い戦闘のままにする。
+- changes:
+  - 夜の看護師: HP 140 -> 130、回復 5 -> 3、防御 12 -> 8。
+  - 終わらない廊下: HP 175 -> 145、防御 15 -> 10、軽減 25% -> 15%、解除要求 25 -> 18 damage。
+  - 理想の世界: HP 210 -> 170、毎ターン防御 5 -> 2、主要防御 18 -> 14 / 10 -> 8。
+- verification:
+  - isolated 10 seed: 夜の看護師 avg 11.3 / max 12 turns / loss 0%。
+  - isolated 10 seed: 終わらない廊下 avg 15.1 / max 16 turns / loss 0%。
+  - isolated 10 seed: FICTION Final avg 24.6 / max 26 turns / loss 0%。
+  - route-targeted FICTION 10 seed: Final到達 9件、9勝、avg 7.22 turns。1件は Final 前の instant ending。
+
+### BALANCE-2026-07-18: Anti-stall tempo follow-up
+
+- status: done
+- priority: high
+- target_files:
+  - `data/bosses.json`
+  - `scripts/dev/battle_balance_summary.sh`
+- problem:
+  - 弱体化後は敗北率が十分下がった一方、低火力デッキで Day2 / Day4 ボスが長期化し、守り続けても決着がつかないケースが残っていた。
+  - 複数敵編成の集計で `day` 列が後段に反映されず、被ダメージを敗北率として誤検出していた。
+- changes:
+  - 路地の影: HP 140 -> 125、防御 8 -> 5。
+  - 砂の教室: HP 175 -> 155、防御 12 -> 8、課題要求ダメージ 30 -> 24。防御行動に怒気 +1 を追加し、長期戦の圧を残す。
+  - 終わらない廊下: HP 145 -> 130、防御 10 -> 6、軽減 15% -> 10%、解除要求 18 -> 15 damage。防御行動に怒気 +1 を追加した。
+  - 編成集計の `day` 列と後段の列番号を修正した。
+- verification:
+  - full-run: 路地の影編成 avg 10.67 -> 8.67、砂の教室編成 avg 15.00 -> 11.00、終わらない廊下編成 avg 11.14 -> 9.00 turns。全件勝利。
+  - isolated: 路地の影 avg 10.33 -> 9.00、砂の教室 avg 14.00 -> 12.00、終わらない廊下 avg 15.67 -> 12.00 turns。
+  - Day5-6 route-targeted 30 seed: 30勝 0敗。
+  - AI profile 45 run: 43 clear。残り2件は FICTION 条件未達の instant ending で、戦闘敗北ではない。
+  - beginner max battle: 54 -> 48 turns。数値調整で短縮したが、初心者AIのカード優先度による長期化は別課題として残る。
+  - `battle_balance_summary.sh` で編成の loss rate が正しく 0.00 と表示されることを確認。
+  - `spec_regression.gd` の廊下軽減率と解除要求の期待値を現行調整に合わせた。
+  - `scripts/dev/check.sh`: all checks passed。
+
+### CONFIG-2026-07-16: Config and audio bus foundation
+
+- status: done
+- priority: high
+- target_files:
+  - `scripts/main.gd`
+  - `scripts/core/settings_manager.gd`
+  - `scripts/dev/settings_check.gd`
+- result:
+  - タイトルの仮 Config notice を実設定画面へ置き換えた。
+  - Master / BGM / SE 音量、windowed / fullscreen、3段階のウィンドウサイズ、標準 / 高速 / 演出なしを追加した。
+  - 設定を `user://settings.json` へ保存し、起動時に適用する。
+  - `BGM` / `SE` Audio Bus を実行時に保証し、0音量では mute にする。
+  - 当時は音源アセットと AudioStreamPlayer は未追加だったが、2026-07-19 に45種のSEと `SePlayer` を追加済み。BGMは未収録。
+- verification:
+  - Config実機起動とレイアウト確認。
+  - `scripts/dev/settings_check.gd`。
+  - `scripts/dev/ui_phase_smoke.sh` に Config phase を追加。
+  - `scripts/dev/check.sh`。
+  - `git diff --check`。
+
+### RELEASE-2026-07-29: TRUE route, runtime assets, and encounter tempo closeout
+
+- status: done
+- priority: high
+- target_files:
+  - `scripts/dev/simulate_run.gd`
+  - `data/encounter_templates.json`
+  - `data/encounter_templates_expansion.json`
+  - `export_presets.cfg`
+  - `scripts/dev/windows_release_check.sh`
+- changes:
+  - TRUE狙いの検証AIが逆流予算を超えて記憶カードを連打しないよう、予約済みの戦闘後効果を含む逆流回数を予測するようにした。
+  - TRUE狙いの昼行動を、鍵の本を優先しつつ逆流値・MP・HPを評価する方式へ変更した。エンディング条件自体は変更していない。
+  - 長期化していた通常4〜5体編成と一部エリート編成のHP倍率を下げ、敵個体の行動・役割・攻撃値は維持した。
+  - 当初の396枚を、生成管理391枚・採用UIマップ3枚・未参照旧版2枚に分類した。さらに検証で実績アイコン10枚の未変換を検出して生成管理へ追加した。
+  - 最終状態は生成管理401枚・採用UIマップ3枚・未参照旧版2枚。配布PCKは旧版2枚を除外し404枚を監査する。
+- verification:
+  - TRUE route smoke 10 seed: 10/10 TRUE clear。
+  - targeted isolated benchmark: 通常編成 avg 6.67〜8.33 turns、エリート編成 avg 7.67 turns、loss 0。
+  - Day6鍵束ボスは完成デッキ実ランを優先し、HP倍率を変更しない。
+  - pixel asset verify: 401 logical paths。
+  - Windows PCK / executable audit: 404 runtime pixel assets。
+  - `scripts/dev/check.sh`: all checks passed。
+  - `scripts/dev/pixel_landscape_qa.sh`: 27 screenshots passed。

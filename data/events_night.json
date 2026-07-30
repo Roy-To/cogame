@@ -10,27 +10,19 @@
         "label": "走る",
         "effects": [
           {
-            "op": "hp_heal",
-            "amount": 6,
+            "op": "hp_damage",
+            "amount": 5,
             "target": "actor"
-          },
-          {
-            "op": "st_add",
-            "amount": 20
           }
         ]
       },
       {
         "id": "c_walk",
-        "label": "歩く",
+        "label": "壁に沿って歩く",
         "effects": [
           {
-            "op": "mp_add",
-            "amount": 1
-          },
-          {
             "op": "st_add",
-            "amount": 10
+            "amount": 18
           }
         ]
       }
@@ -47,23 +39,12 @@
         "label": "触れる",
         "effects": [
           {
-            "op": "mp_add",
-            "amount": 2
-          },
-          {
             "op": "pressure_add",
             "amount": 2
           },
           {
             "op": "st_add",
-            "amount": 35
-          },
-          {
-            "op": "card_add",
-            "card_id": "mem_mirror_shard",
-            "to": "deck",
-            "count": 1,
-            "permanent": true
+            "amount": 25
           },
           {
             "op": "distortion_add",
@@ -77,8 +58,9 @@
         "label": "背を向ける",
         "effects": [
           {
-            "op": "st_sub",
-            "amount": 15
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "actor"
           }
         ]
       }
@@ -95,23 +77,8 @@
         "label": "無理に開ける",
         "effects": [
           {
-            "op": "mp_add",
-            "amount": 3
-          },
-          {
-            "op": "pressure_add",
-            "amount": 3
-          },
-          {
             "op": "st_add",
-            "amount": 45
-          },
-          {
-            "op": "card_add",
-            "card_id": "mem_keyhole",
-            "to": "deck",
-            "count": 1,
-            "permanent": true
+            "amount": 20
           },
           {
             "op": "card_add",
@@ -133,11 +100,7 @@
         "effects": [
           {
             "op": "mp_add",
-            "amount": 1
-          },
-          {
-            "op": "st_sub",
-            "amount": 10
+            "amount": -1
           }
         ]
       }
@@ -157,10 +120,6 @@
             "op": "hp_heal",
             "amount": 10,
             "target": "actor"
-          },
-          {
-            "op": "st_add",
-            "amount": 15
           }
         ]
       },
@@ -188,11 +147,7 @@
         "effects": [
           {
             "op": "st_add",
-            "amount": 25
-          },
-          {
-            "op": "mp_add",
-            "amount": 2
+            "amount": 20
           }
         ]
       },
@@ -201,8 +156,9 @@
         "label": "切る",
         "effects": [
           {
-            "op": "st_sub",
-            "amount": 15
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "actor"
           }
         ]
       }
@@ -221,13 +177,9 @@
           {
             "op": "card_upgrade",
             "from": "deck",
-            "selection": "random",
+            "selection": "choose",
             "count": 1,
             "permanent": true
-          },
-          {
-            "op": "st_add",
-            "amount": 20
           }
         ]
       },
@@ -236,24 +188,11 @@
         "label": "見つめ返す",
         "effects": [
           {
-            "op": "pressure_add",
-            "amount": 2
-          },
-          {
-            "op": "st_add",
-            "amount": 45
-          },
-          {
             "op": "card_add",
             "card_id": "mem_mirror_shard",
             "to": "deck",
             "count": 1,
             "permanent": true
-          },
-          {
-            "op": "distortion_add",
-            "amount": 1,
-            "reason": "鏡像が瞬きしない。"
           }
         ]
       }
@@ -270,12 +209,8 @@
         "label": "進む",
         "effects": [
           {
-            "op": "mp_add",
-            "amount": 2
-          },
-          {
             "op": "st_add",
-            "amount": 30
+            "amount": 15
           },
           {
             "op": "buff_add",
@@ -293,8 +228,9 @@
         "label": "呼吸を数える",
         "effects": [
           {
-            "op": "st_sub",
-            "amount": 25
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "actor"
           }
         ]
       }
@@ -311,28 +247,11 @@
         "label": "拾う",
         "effects": [
           {
-            "op": "mp_add",
-            "amount": 1
-          },
-          {
-            "op": "pressure_add",
-            "amount": 2
-          },
-          {
-            "op": "st_add",
-            "amount": 35
-          },
-          {
             "op": "card_add",
             "card_id": "mem_keyhole",
             "to": "deck",
             "count": 1,
             "permanent": true
-          },
-          {
-            "op": "distortion_add",
-            "amount": 1,
-            "reason": "鍵の音だけが頭に残る。"
           }
         ]
       },
@@ -364,21 +283,18 @@
         "effects": [
           {
             "op": "st_sub",
-            "amount": 60
-          },
-          {
-            "op": "mp_add",
-            "amount": -1
+            "amount": 45
           }
         ]
       },
       {
         "id": "c_refuse",
-        "label": "拒む",
+        "label": "息を整える",
         "effects": [
           {
-            "op": "st_add",
-            "amount": 20
+            "op": "hp_heal",
+            "amount": 8,
+            "target": "actor"
           }
         ]
       }
@@ -398,10 +314,6 @@
             "op": "card_add",
             "card_id": "atk_alarm_spike",
             "count": 1
-          },
-          {
-            "op": "st_add",
-            "amount": 18
           }
         ]
       },
@@ -453,10 +365,149 @@
             "op": "card_add",
             "card_id": "rare_pulse_check",
             "count": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_half_open_locker",
+    "title": "半開きのロッカー",
+    "once_per_run": true,
+    "conditions": [],
+    "text": "半開きのロッカーから、硬貨の触れ合う音がする。扉の内側では別の何かが息を潜めている。",
+    "choices": [
+      {
+        "id": "c_open",
+        "label": "扉を開ける",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 4
           },
           {
-            "op": "st_add",
-            "amount": 22
+            "op": "event_ambush",
+            "chance": 0.45,
+            "kind": "common"
+          }
+        ]
+      },
+      {
+        "id": "c_mark",
+        "label": "印をつけて離れる",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 10
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_receding_footsteps",
+    "title": "先を行く足音",
+    "once_per_run": true,
+    "conditions": [],
+    "text": "曲がり角の先を、姿のない足音が急いでいる。床には新しいカードが一枚落ちていた。",
+    "choices": [
+      {
+        "id": "c_follow",
+        "label": "カードを拾って追う",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "atk_alarm_spike",
+            "count": 1
+          },
+          {
+            "op": "event_ambush",
+            "chance": 0.5,
+            "kind": "common"
+          }
+        ]
+      },
+      {
+        "id": "c_wait",
+        "label": "足音が消えるまで待つ",
+        "effects": [
+          {
+            "op": "buff_add",
+            "buff_id": "next_night_block_start",
+            "turns": 1,
+            "meta": {
+              "amount": 4
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_abandoned_station",
+    "title": "消灯後の詰所",
+    "once_per_run": true,
+    "conditions": [],
+    "text": "無人の詰所に、開いたままの記録簿がある。紙面をめくるたび、廊下の影が近づいてくる。",
+    "choices": [
+      {
+        "id": "c_search",
+        "label": "記録を持ち出す",
+        "effects": [
+          {
+            "op": "card_upgrade",
+            "selection": "choose",
+            "count": 1
+          },
+          {
+            "op": "event_ambush",
+            "chance": 0.55,
+            "kind": "common"
+          }
+        ]
+      },
+      {
+        "id": "c_close",
+        "label": "記録簿を閉じる",
+        "effects": [
+          {
+            "op": "mp_add",
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ev_night_wheelchair_tracks",
+    "title": "濡れた車輪跡",
+    "once_per_run": true,
+    "conditions": [],
+    "text": "濡れた車輪跡が暗い病室へ続いている。奥には、呼吸を整えられそうな静けさが残っている。",
+    "choices": [
+      {
+        "id": "c_enter",
+        "label": "病室へ入る",
+        "effects": [
+          {
+            "op": "st_sub",
+            "amount": 30
+          },
+          {
+            "op": "event_ambush",
+            "chance": 0.4,
+            "kind": "common"
+          }
+        ]
+      },
+      {
+        "id": "c_erase",
+        "label": "車輪跡を拭き消す",
+        "effects": [
+          {
+            "op": "hp_heal",
+            "amount": 5,
+            "target": "actor"
           }
         ]
       }

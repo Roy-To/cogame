@@ -3,11 +3,13 @@ class_name SaveManager
 
 const SAVE_DIR = "user://saves"
 const LEGACY_SAVE_PATH = "user://run_save.json"
-const SLOT_COUNT = 3
+const SLOT_COUNT = 1
+const MAX_SLOT_ID = 99
 const DEFAULT_SLOT = 1
-const SAVE_VERSION = 6
+const SAVE_VERSION = 8
 
 var current_slot = DEFAULT_SLOT
+var suppress_recovery_warning = false
 
 func _init() -> void:
 	_ensure_save_dir()
@@ -20,7 +22,7 @@ func get_current_slot() -> int:
 	return current_slot
 
 func has_save(slot_id: int = -1) -> bool:
-	return FileAccess.file_exists(_slot_path(slot_id))
+	return FileAccess.file_exists(_slot_path(slot_id)) or FileAccess.file_exists(_backup_slot_path(slot_id))
 
 func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 	_ensure_save_dir()
@@ -48,11 +50,16 @@ func load_game(slot_id: int = -1) -> Dictionary:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	if not has_save(resolved_slot):
 		return {}
-	var text = FileAccess.get_file_as_string(_slot_path(resolved_slot))
-	var parsed = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("Failed to parse save file: %s" % _slot_path(resolved_slot))
-		return {}
+	var path = _slot_path(resolved_slot)
+	var parsed = _read_save_dictionary(path)
+	if parsed.is_empty():
+		var backup_path = _backup_slot_path(resolved_slot)
+		parsed = _read_save_dictionary(backup_path)
+		if parsed.is_empty():
+			push_warning("Failed to parse save and backup for slot %d" % resolved_slot)
+			return {}
+		if not suppress_recovery_warning:
+			push_warning("Recovered slot %d from backup save." % resolved_slot)
 	return normalize_payload(parsed, resolved_slot)
 
 func delete_save(slot_id: int = -1) -> void:
@@ -60,6 +67,9 @@ func delete_save(slot_id: int = -1) -> void:
 	var path = _slot_path(resolved_slot)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var backup_path = _backup_slot_path(resolved_slot)
+	if FileAccess.file_exists(backup_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_path))
 	_remove_stale_temp_files(resolved_slot)
 
 func list_slots() -> Array:
@@ -83,7 +93,7 @@ func slot_summary(slot_id: int) -> Dictionary:
 		"slot_id": resolved_slot,
 		"has_save": true,
 		"label": "Loop %d / Day %d / %s" % [
-			int(meta.get("loop_index", 1)),
+			int(meta.get("display_loop", 1)),
 			int(meta.get("day", 1)),
 			str(meta.get("phase", "day"))
 		],
@@ -91,11 +101,15 @@ func slot_summary(slot_id: int) -> Dictionary:
 		"day": int(meta.get("day", 1)),
 		"phase": str(meta.get("phase", "day")),
 		"loop_index": int(meta.get("loop_index", 1)),
+		"completed_loops": int(meta.get("completed_loops", 0)),
+		"display_loop": int(meta.get("display_loop", 1)),
 		"hp": int(meta.get("hp", 0)),
 		"max_hp": int(meta.get("max_hp", 0)),
 		"mp": int(meta.get("mp", 0)),
 		"touch_count": int(meta.get("touch_count", 0)),
 		"st": int(meta.get("st", 0)),
+		"pending_backflow_count": int(meta.get("pending_backflow_count", 0)),
+		"backflow_total_count": int(meta.get("backflow_total_count", 0)),
 		"ending_title": str(meta.get("ending_title", "")),
 		"last_message": str(meta.get("last_message", ""))
 	}
@@ -109,6 +123,7 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		profile["loop_index"] = int(profile.get("loop_index", run_payload.get("loop_index", payload.get("loop_index", 1))))
 		profile["persistent_memory_flags"] = _ensure_dict(profile.get("persistent_memory_flags", payload.get("persistent_memory_flags", {}))).duplicate(true)
 		profile["tutorial_cleared"] = bool(profile.get("tutorial_cleared", false))
+		profile["tutorial_unlocked"] = bool(profile.get("tutorial_unlocked", false))
 		profile["seen_endings"] = _unique_string_array(_ensure_array(profile.get("seen_endings", [])))
 		profile["statistics"] = _normalize_statistics(_ensure_dict(profile.get("statistics", {})))
 		var meta = _build_meta(_ensure_dict(payload.get("meta", {})), run_payload, profile, int(payload.get("updated_at_unix", 0)))
@@ -126,6 +141,7 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		"loop_index": int(payload.get("loop_index", legacy_state.get("loop_index", 1))),
 		"persistent_memory_flags": _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true),
 		"tutorial_cleared": false,
+		"tutorial_unlocked": false,
 		"seen_endings": [],
 		"statistics": _normalize_statistics({})
 	}
@@ -144,10 +160,14 @@ func _build_meta(existing: Dictionary, run_payload: Dictionary, profile: Diction
 	meta["day"] = int(meta.get("day", run_payload.get("day", 1)))
 	meta["phase"] = str(meta.get("phase", run_payload.get("phase", "day")))
 	meta["loop_index"] = int(meta.get("loop_index", profile.get("loop_index", run_payload.get("loop_index", 1))))
+	meta["completed_loops"] = maxi(0, int(_ensure_dict(profile.get("statistics", {})).get("total_runs", meta.get("completed_loops", 0))))
+	meta["display_loop"] = maxi(1, int(meta.get("completed_loops", 0)) + (0 if str(meta.get("phase", "day")) == "ended" else 1))
 	meta["hp"] = int(meta.get("hp", run_payload.get("hp", 0)))
 	meta["max_hp"] = int(meta.get("max_hp", run_payload.get("max_hp", 0)))
 	meta["mp"] = int(meta.get("mp", run_payload.get("mp", 0)))
 	meta["st"] = int(meta.get("st", run_payload.get("st", 0)))
+	meta["pending_backflow_count"] = int(meta.get("pending_backflow_count", run_payload.get("pending_backflow_count", 0)))
+	meta["backflow_total_count"] = int(meta.get("backflow_total_count", run_payload.get("backflow_total_count", 0)))
 	meta["touch_count"] = int(meta.get("touch_count", run_payload.get("touch_count", 0)))
 	meta["distortion"] = int(meta.get("distortion", run_payload.get("distortion", 0)))
 	meta["final_route_id"] = str(meta.get("final_route_id", run_payload.get("final_route_id", "")))
@@ -185,14 +205,18 @@ func _slot_path(slot_id: int = -1) -> String:
 func _temp_slot_path(slot_id: int) -> String:
 	return "%s.%d.%d.tmp" % [_slot_path(slot_id), Time.get_ticks_usec(), get_instance_id()]
 
+func _backup_slot_path(slot_id: int = -1) -> String:
+	return "%s.bak" % _slot_path(slot_id)
+
 func _sanitize_slot(slot_id: int) -> int:
-	return clampi(slot_id, 1, SLOT_COUNT)
+	return clampi(slot_id, 1, MAX_SLOT_ID)
 
 func _ensure_save_dir() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
 
 func _commit_temp_save(temp_path: String, path: String, save_text: String) -> bool:
 	if FileAccess.file_exists(path):
+		_write_save_direct("%s.bak" % path, FileAccess.get_file_as_string(path))
 		var remove_error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		if remove_error != OK:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
@@ -218,6 +242,15 @@ func _write_save_direct(path: String, save_text: String) -> bool:
 	file.flush()
 	file = null
 	return true
+
+func _read_save_dictionary(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json = JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	var parsed = json.data
+	return _ensure_dict(parsed).duplicate(true) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 func _remove_stale_temp_files(slot_id: int) -> void:
 	var dir = DirAccess.open(SAVE_DIR)
