@@ -68,6 +68,7 @@ Route IDs, ending IDs, and statistics keys are stable implementation identifiers
 - Failure and instant endings use distinct classifications rather than the generic `Ending` label.
 - Result copy is stored in `data/ending_texts.json` as `result_label` and `result_reason`; stable ending IDs are unchanged.
 - The run summary may show Loop, Day, HP, MP, deck size, relic count, and cumulative Backflow. It must not expose exact hidden Distortion.
+- The ending summary records focused active playtime and displays total, battle, and story/choice time. Title and Config time are excluded; frame hitches contribute at most 0.5 seconds per frame.
 
 ## Config / Audio Policy
 

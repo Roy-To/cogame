@@ -58,6 +58,30 @@ func _run_check(scene) -> void:
 		_fail(scene, "Loop 3 did not auto-advance a seen single-choice event")
 		return
 
+	scene.state.active_play_seconds = 0.0
+	scene.state.phase_play_seconds = {}
+	scene.title_overlay.visible = false
+	scene.config_overlay.visible = false
+	scene.game_root.visible = true
+	scene._track_active_playtime(1.0)
+	if not is_equal_approx(scene.state.active_play_seconds, 0.5) or not is_equal_approx(float(scene.state.phase_play_seconds.get("day", 0.0)), 0.5):
+		_fail(scene, "Focused gameplay time was not accumulated with hitch clamping")
+		return
+	scene.config_overlay.visible = true
+	scene._track_active_playtime(0.25)
+	if not is_equal_approx(scene.state.active_play_seconds, 0.5):
+		_fail(scene, "Config time was incorrectly counted as active gameplay")
+		return
+	scene.config_overlay.visible = false
+	scene.state.phase = "ended"
+	scene.state.ending_id = "ed_normal_clear"
+	scene.state.active_play_seconds = 754.0
+	scene.state.phase_play_seconds = {"battle": 420.0, "event": 125.0, "card_reward": 15.0}
+	var ending_detail = scene._ending_result_detail()
+	if not ending_detail.contains("12:34") or not ending_detail.contains("戦闘 07:00") or not ending_detail.contains("物語・選択 02:20"):
+		_fail(scene, "Ending summary did not format total and phase playtime")
+		return
+
 	scene.director.delete_saved_run(TEST_SLOT)
 	print("REPEAT_RUN_TEMPO_OK")
 	scene.queue_free()

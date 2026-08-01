@@ -32,6 +32,7 @@ func _init() -> void:
 	_test_forced_event_queue_survives_reload()
 	_test_pending_run_effects_survive_reload()
 	_test_all_phase_payloads_roundtrip()
+	_test_active_playtime_roundtrip()
 	_test_tutorial_day1_guided_route()
 	_test_tutorial_skip_start()
 	_test_tutorial_replay_preserves_loop_progress()
@@ -843,6 +844,16 @@ func _test_all_phase_payloads_roundtrip() -> void:
 		for key_variant in fixture.keys():
 			var key = str(key_variant)
 			_expect(restored.get(key) == fixture[key_variant], "phase %s restores field %s" % [str(fixture.get("phase", "")), key])
+
+func _test_active_playtime_roundtrip() -> void:
+	var state = RunState.new()
+	state.reset({}, [], 3, {})
+	state.active_play_seconds = 754.5
+	state.phase_play_seconds = {"battle": 420.25, "event": 120.5, "day": 80.0}
+	var restored = RunState.new()
+	restored.from_dict(state.to_dict())
+	_expect(is_equal_approx(restored.active_play_seconds, 754.5), "active playtime survives state roundtrip")
+	_expect(is_equal_approx(float(restored.phase_play_seconds.get("battle", 0.0)), 420.25), "phase playtime survives state roundtrip")
 
 func _test_tutorial_day1_guided_route() -> void:
 	var state = RunState.new()

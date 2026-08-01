@@ -111,6 +111,7 @@ func slot_summary(slot_id: int) -> Dictionary:
 		"pending_backflow_count": int(meta.get("pending_backflow_count", 0)),
 		"backflow_total_count": int(meta.get("backflow_total_count", 0)),
 		"ending_title": str(meta.get("ending_title", "")),
+		"active_play_seconds": float(meta.get("active_play_seconds", 0.0)),
 		"last_message": str(meta.get("last_message", ""))
 	}
 
@@ -178,6 +179,7 @@ func _build_meta(existing: Dictionary, run_payload: Dictionary, profile: Diction
 	meta["final_route_id"] = str(meta.get("final_route_id", run_payload.get("final_route_id", "")))
 	meta["ending_id"] = str(meta.get("ending_id", run_payload.get("ending_id", "")))
 	meta["ending_title"] = str(meta.get("ending_title", run_payload.get("ending_title", "")))
+	meta["active_play_seconds"] = maxf(0.0, float(meta.get("active_play_seconds", run_payload.get("active_play_seconds", 0.0))))
 	meta["last_message"] = str(meta.get("last_message", run_payload.get("last_message", "")))
 	meta["updated_at_unix"] = int(meta.get("updated_at_unix", updated_at))
 	return meta

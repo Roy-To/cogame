@@ -581,7 +581,8 @@ func _notification(what: int) -> void:
 		_apply_screen_layout()
 		_apply_title_responsive_layout()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_track_active_playtime(delta)
 	if reset_scroll_frames > 0:
 		if game_scroll != null:
 			game_scroll.scroll_vertical = 0
@@ -598,6 +599,21 @@ func _process(_delta: float) -> void:
 		var phase = float(item["phase"])
 		node.position = base + Vector2(cos(time_s * speed + phase), sin(time_s * speed * 0.8 + phase)) * amplitude
 		node.modulate.a = float(item["alpha"]) + sin(time_s * speed + phase) * 0.05
+
+func _track_active_playtime(delta: float) -> void:
+	if not session_active or state == null or state.phase == "ended":
+		return
+	if game_root == null or not game_root.visible or title_overlay == null or title_overlay.visible:
+		return
+	if config_overlay != null and config_overlay.visible:
+		return
+	if DisplayServer.get_name().to_lower() != "headless" and not DisplayServer.window_is_focused():
+		return
+	var active_delta = clampf(delta, 0.0, 0.5)
+	if active_delta <= 0.0:
+		return
+	state.active_play_seconds += active_delta
+	state.phase_play_seconds[state.phase] = float(state.phase_play_seconds.get(state.phase, 0.0)) + active_delta
 
 func _input(event: InputEvent) -> void:
 	if relic_detail_overlay != null and relic_detail_overlay.visible and event.is_action_pressed("ui_cancel"):
@@ -6971,7 +6987,7 @@ func _ending_result_detail() -> String:
 	if state == null:
 		return ""
 	var result = _ending_result_copy(str(state.ending_id))
-	return "%s\n%s\n\nLoop %d / Day %d　HP %d/%d　MP %d\nデッキ %d枚　レリック %d個　逆流累計 %d回" % [
+	return "%s\n%s\n\nLoop %d / Day %d　HP %d/%d　MP %d\nデッキ %d枚　レリック %d個　逆流累計 %d回\n実プレイ %s（戦闘 %s / 物語・選択 %s）" % [
 		str(result.get("headline", "結末")),
 		str(result.get("reason", "この周回の結末が記録された。")),
 		_display_loop_number(),
@@ -6981,8 +6997,28 @@ func _ending_result_detail() -> String:
 		state.mp,
 		state.deck.size(),
 		state.relics.size(),
-		state.backflow_total_count
+		state.backflow_total_count,
+		_format_play_duration(state.active_play_seconds),
+		_format_play_duration(float(state.phase_play_seconds.get("battle", 0.0))),
+		_format_play_duration(_story_play_seconds())
 	]
+
+func _story_play_seconds() -> float:
+	if state == null:
+		return 0.0
+	var total = 0.0
+	for phase_id in ["event", "memory_choice", "final_choice", "card_reward", "relic_reward"]:
+		total += float(state.phase_play_seconds.get(phase_id, 0.0))
+	return total
+
+func _format_play_duration(seconds: float) -> String:
+	var total_seconds = maxi(0, int(round(seconds)))
+	var hours = int(total_seconds / 3600)
+	var minutes = int((total_seconds % 3600) / 60)
+	var remaining_seconds = total_seconds % 60
+	if hours > 0:
+		return "%d:%02d:%02d" % [hours, minutes, remaining_seconds]
+	return "%02d:%02d" % [minutes, remaining_seconds]
 
 func _display_loop_number() -> int:
 	if director == null:

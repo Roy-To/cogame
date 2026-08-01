@@ -121,6 +121,7 @@ func _build_save_meta(run_payload: Dictionary) -> Dictionary:
 		"final_route_id": str(run_payload.get("final_route_id", "")),
 		"ending_id": str(run_payload.get("ending_id", "")),
 		"ending_title": str(run_payload.get("ending_title", "")),
+		"active_play_seconds": float(run_payload.get("active_play_seconds", 0.0)),
 		"last_message": str(run_payload.get("last_message", ""))
 	}
 

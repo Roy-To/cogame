@@ -75,6 +75,8 @@ var ending_title = ""
 var ending_text = ""
 var final_route_id = ""
 var final_route_locked = ""
+var active_play_seconds = 0.0
+var phase_play_seconds = {}
 
 var log = []
 var last_message = ""
@@ -146,6 +148,8 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	ending_text = ""
 	final_route_id = ""
 	final_route_locked = ""
+	active_play_seconds = 0.0
+	phase_play_seconds = {}
 	log = []
 	last_message = "昼の生活と、夜の夢がまた始まる。"
 	log_event(last_message)
@@ -224,6 +228,8 @@ func to_dict() -> Dictionary:
 		"ending_text": ending_text,
 		"final_route_id": final_route_id,
 		"final_route_locked": final_route_locked,
+		"active_play_seconds": active_play_seconds,
+		"phase_play_seconds": _clone(phase_play_seconds),
 		"log": _clone(log),
 		"last_message": last_message
 	}
@@ -302,6 +308,8 @@ func from_dict(payload: Dictionary) -> void:
 	ending_text = str(payload.get("ending_text", ""))
 	final_route_id = str(payload.get("final_route_id", ""))
 	final_route_locked = str(payload.get("final_route_locked", final_route_id))
+	active_play_seconds = maxf(0.0, float(payload.get("active_play_seconds", 0.0)))
+	phase_play_seconds = _clone(_ensure_dict(payload.get("phase_play_seconds", {})))
 	log = _clone(_ensure_array(payload.get("log", [])))
 	last_message = str(payload.get("last_message", ""))
 
