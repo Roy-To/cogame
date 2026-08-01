@@ -16,6 +16,7 @@ var tutorial_cleared = false
 var tutorial_unlocked = false
 var seen_endings = []
 var seen_event_ids = []
+var run_history = []
 var statistics = {}
 var loop_index = 1
 
@@ -30,6 +31,7 @@ func setup(run_state, slot_id: int = SaveManagerClass.DEFAULT_SLOT, autoload: bo
 	tutorial_unlocked = false
 	seen_endings = []
 	seen_event_ids = []
+	run_history = []
 	statistics = _default_statistics()
 	loop_index = 1
 	if not autoload:
@@ -97,6 +99,7 @@ func save_run() -> bool:
 			"tutorial_unlocked": tutorial_unlocked,
 			"seen_endings": seen_endings.duplicate(true),
 			"seen_event_ids": seen_event_ids.duplicate(true),
+			"run_history": run_history.duplicate(true),
 			"statistics": statistics.duplicate(true),
 			"rng_state": str(rng.state)
 		},
@@ -122,6 +125,7 @@ func _build_save_meta(run_payload: Dictionary) -> Dictionary:
 		"ending_id": str(run_payload.get("ending_id", "")),
 		"ending_title": str(run_payload.get("ending_title", "")),
 		"active_play_seconds": float(run_payload.get("active_play_seconds", 0.0)),
+		"run_battle_count": int(run_payload.get("run_battle_count", 0)),
 		"last_message": str(run_payload.get("last_message", ""))
 	}
 
@@ -1692,6 +1696,8 @@ func _start_encounter_for_kind(kind: String, template_id: String = "") -> void:
 	_start_battle_with_enemies(kind, enemies, resolved_template_id)
 
 func _start_battle_with_enemies(kind: String, enemies: Array, template_id: String = "") -> void:
+	state.run_battle_count += 1
+	state.run_battle_kinds[kind] = int(state.run_battle_kinds.get(kind, 0)) + 1
 	var primary = _ensure_dict(enemies[0])
 	var leader = primary
 	for enemy_state_variant in enemies:
@@ -3293,6 +3299,7 @@ func _record_ending_profile(ending_id: String) -> void:
 		tutorial_cleared = true
 	if not seen_endings.has(ending_id):
 		seen_endings.append(ending_id)
+	_record_run_history(ending_id)
 	statistics = _ensure_statistics(statistics)
 	statistics["total_runs"] = int(statistics.get("total_runs", 0)) + 1
 	match ending_id:
@@ -3309,6 +3316,52 @@ func _record_ending_profile(ending_id: String) -> void:
 		_:
 			if ending_id.begins_with("ed_bad") or ending_id.ends_with("_fail") or ending_id == "ed_midrun_break":
 				statistics["bad_count"] = int(statistics.get("bad_count", 0)) + 1
+
+func _record_run_history(ending_id: String) -> void:
+	if state == null:
+		return
+	var story_seconds = 0.0
+	for phase_id in ["event", "memory_choice", "final_choice", "card_reward", "relic_reward"]:
+		story_seconds += float(state.phase_play_seconds.get(phase_id, 0.0))
+	var group = "tutorial" if state.loop_index <= 1 else "loop2" if state.loop_index == 2 else "loop3_plus"
+	run_history.append({
+		"loop_index": state.loop_index,
+		"group": group,
+		"ending_id": ending_id,
+		"active_play_seconds": state.active_play_seconds,
+		"battle_seconds": float(state.phase_play_seconds.get("battle", 0.0)),
+		"story_seconds": story_seconds,
+		"battle_count": state.run_battle_count,
+		"battle_kinds": state.run_battle_kinds.duplicate(true),
+		"completed_at_unix": int(Time.get_unix_time_from_system())
+	})
+	while run_history.size() > 100:
+		run_history.remove_at(0)
+
+func run_history_average(group: String) -> Dictionary:
+	var count = 0
+	var active_total = 0.0
+	var battle_total = 0.0
+	var story_total = 0.0
+	var battle_count_total = 0.0
+	for item_variant in run_history:
+		var item = _ensure_dict(item_variant)
+		if str(item.get("group", "")) != group:
+			continue
+		count += 1
+		active_total += float(item.get("active_play_seconds", 0.0))
+		battle_total += float(item.get("battle_seconds", 0.0))
+		story_total += float(item.get("story_seconds", 0.0))
+		battle_count_total += float(item.get("battle_count", 0.0))
+	if count <= 0:
+		return {"count": 0}
+	return {
+		"count": count,
+		"active_play_seconds": active_total / count,
+		"battle_seconds": battle_total / count,
+		"story_seconds": story_total / count,
+		"battle_count": battle_count_total / count
+	}
 
 func _default_statistics() -> Dictionary:
 	return {
@@ -5040,6 +5093,7 @@ func _load_saved_run() -> bool:
 	tutorial_unlocked = bool(profile.get("tutorial_unlocked", false))
 	seen_endings = _ensure_array(profile.get("seen_endings", [])).duplicate(true)
 	seen_event_ids = _ensure_array(profile.get("seen_event_ids", [])).duplicate(true)
+	run_history = _ensure_array(profile.get("run_history", [])).duplicate(true)
 	statistics = _ensure_statistics(_ensure_dict(profile.get("statistics", {})))
 	loop_index = int(profile.get("loop_index", run_payload.get("loop_index", 1)))
 	var saved_rng_state = str(profile.get("rng_state", ""))

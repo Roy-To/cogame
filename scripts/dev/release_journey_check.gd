@@ -104,6 +104,7 @@ func _run_journey(scene) -> void:
 
 	var hand_before = scene.state.battle.get("hand", []).size()
 	var energy_before = int(scene.state.battle.get("energy", 0))
+	var played_before = int(scene.state.battle.get("played_this_turn", 0))
 	var card_action = _find_action(scene, "battle_card")
 	if card_action < 0:
 		_fail("Battle has no enabled playable card")
@@ -113,8 +114,15 @@ func _run_journey(scene) -> void:
 	if scene.state.phase != "battle":
 		_fail("Playing one card unexpectedly left battle")
 		return
-	if scene.state.battle.get("hand", []).size() >= hand_before:
-		_fail("Battle card was not consumed from hand")
+	var hand_after = scene.state.battle.get("hand", []).size()
+	var played_after = int(scene.state.battle.get("played_this_turn", 0))
+	if played_after <= played_before:
+		_fail("Battle card action was not recorded")
+		return
+	# Draw effects may replace the consumed card immediately, so equal hand size
+	# is valid. A larger hand still proves the card resolved through its effect.
+	if hand_after > hand_before + 3:
+		_fail("Battle card produced an implausible hand-size jump")
 		return
 	if int(scene.state.battle.get("energy", 0)) > energy_before:
 		_fail("Battle card increased energy unexpectedly")

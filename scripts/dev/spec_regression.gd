@@ -662,6 +662,7 @@ func _test_save_migration_shape() -> void:
 	_expect(migrated.get("profile", {}).has("seen_endings"), "legacy profile gets seen_endings")
 	_expect(migrated.get("profile", {}).has("seen_event_ids"), "legacy profile gets seen event IDs")
 	_expect(migrated.get("profile", {}).get("seen_event_ids", []).has("ev_legacy_seen"), "legacy run event history migrates to the profile")
+	_expect(migrated.get("profile", {}).has("run_history"), "legacy profile gets run history")
 	_expect(migrated.get("profile", {}).has("statistics"), "legacy profile gets statistics")
 	_expect(str(migrated.get("meta", {}).get("phase", "")) == "night_map", "legacy state summary migrates to meta")
 
@@ -680,6 +681,7 @@ func _test_save_version_matrix() -> void:
 		_expect(_array_count(normalized.get("profile", {}).get("seen_endings", []), "ed_hospital") == 1, "save version %d normalizes duplicate endings" % version)
 		_expect(normalized.get("profile", {}).has("seen_event_ids"), "save version %d adds seen event IDs" % version)
 		_expect(normalized.get("profile", {}).get("seen_event_ids", []).has("ev_matrix_seen"), "save version %d migrates run event history" % version)
+		_expect(normalized.get("profile", {}).has("run_history"), "save version %d adds run history" % version)
 
 func _test_rng_state_survives_continue() -> void:
 	var slot_id = _slot(8)
@@ -850,10 +852,13 @@ func _test_active_playtime_roundtrip() -> void:
 	state.reset({}, [], 3, {})
 	state.active_play_seconds = 754.5
 	state.phase_play_seconds = {"battle": 420.25, "event": 120.5, "day": 80.0}
+	state.run_battle_count = 12
+	state.run_battle_kinds = {"common": 7, "elite": 2, "boss": 3}
 	var restored = RunState.new()
 	restored.from_dict(state.to_dict())
 	_expect(is_equal_approx(restored.active_play_seconds, 754.5), "active playtime survives state roundtrip")
 	_expect(is_equal_approx(float(restored.phase_play_seconds.get("battle", 0.0)), 420.25), "phase playtime survives state roundtrip")
+	_expect(restored.run_battle_count == 12 and int(restored.run_battle_kinds.get("common", 0)) == 7, "run battle counts survive state roundtrip")
 
 func _test_tutorial_day1_guided_route() -> void:
 	var state = RunState.new()
@@ -970,6 +975,10 @@ func _test_ending_profile_persistence() -> void:
 	var payload = director.save_manager.load_game(slot_id)
 	_expect(int(payload.get("meta", {}).get("completed_loops", -1)) == 0, "starting a run does not increment the completed-loop counter")
 	_expect(int(payload.get("meta", {}).get("display_loop", 0)) == 1, "tutorial is displayed as loop 1")
+	state.active_play_seconds = 600.0
+	state.phase_play_seconds = {"battle": 300.0, "event": 120.0, "card_reward": 30.0}
+	state.run_battle_count = 10
+	state.run_battle_kinds = {"common": 6, "elite": 1, "boss": 3}
 	director._finish_instant_ending("ed_hospital", "test hospital")
 	payload = director.save_manager.load_game(slot_id)
 	var profile = payload.get("profile", {})
@@ -978,6 +987,10 @@ func _test_ending_profile_persistence() -> void:
 	var stats = profile.get("statistics", {})
 	_expect(int(stats.get("total_runs", 0)) == 1, "ending increments total runs")
 	_expect(int(stats.get("hospital_clear_count", 0)) == 1, "hospital ending increments hospital stat")
+	var history = profile.get("run_history", [])
+	_expect(history.size() == 1, "ending appends one run history entry")
+	var history_item = _ensure_dict(history[0]) if not history.is_empty() else {}
+	_expect(float(history_item.get("active_play_seconds", 0.0)) == 600.0 and int(history_item.get("battle_count", 0)) == 10, "run history stores playtime and battle count")
 	_expect(int(payload.get("meta", {}).get("completed_loops", 0)) == 1, "save summary counts a loop only after reaching an ending")
 	_expect(int(payload.get("meta", {}).get("display_loop", 0)) == 1, "the tutorial ending remains displayed as loop 1")
 	director._finish_instant_ending("ed_hospital", "test hospital repeat")

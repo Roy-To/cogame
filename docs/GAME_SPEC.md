@@ -69,6 +69,7 @@ Route IDs, ending IDs, and statistics keys are stable implementation identifiers
 - Result copy is stored in `data/ending_texts.json` as `result_label` and `result_reason`; stable ending IDs are unchanged.
 - The run summary may show Loop, Day, HP, MP, deck size, relic count, and cumulative Backflow. It must not expose exact hidden Distortion.
 - The ending summary records focused active playtime and displays total, battle, and story/choice time. Title and Config time are excluded; frame hitches contribute at most 0.5 seconds per frame.
+- The profile retains up to 100 completed-run telemetry entries. The ending summary compares average active time and battle count for Loop 2 versus Loop 3+ when those samples exist.
 
 ## Config / Audio Policy
 

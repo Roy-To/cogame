@@ -77,6 +77,8 @@ var final_route_id = ""
 var final_route_locked = ""
 var active_play_seconds = 0.0
 var phase_play_seconds = {}
+var run_battle_count = 0
+var run_battle_kinds = {}
 
 var log = []
 var last_message = ""
@@ -150,6 +152,8 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	final_route_locked = ""
 	active_play_seconds = 0.0
 	phase_play_seconds = {}
+	run_battle_count = 0
+	run_battle_kinds = {}
 	log = []
 	last_message = "昼の生活と、夜の夢がまた始まる。"
 	log_event(last_message)
@@ -230,6 +234,8 @@ func to_dict() -> Dictionary:
 		"final_route_locked": final_route_locked,
 		"active_play_seconds": active_play_seconds,
 		"phase_play_seconds": _clone(phase_play_seconds),
+		"run_battle_count": run_battle_count,
+		"run_battle_kinds": _clone(run_battle_kinds),
 		"log": _clone(log),
 		"last_message": last_message
 	}
@@ -310,6 +316,8 @@ func from_dict(payload: Dictionary) -> void:
 	final_route_locked = str(payload.get("final_route_locked", final_route_id))
 	active_play_seconds = maxf(0.0, float(payload.get("active_play_seconds", 0.0)))
 	phase_play_seconds = _clone(_ensure_dict(payload.get("phase_play_seconds", {})))
+	run_battle_count = maxi(0, int(payload.get("run_battle_count", 0)))
+	run_battle_kinds = _clone(_ensure_dict(payload.get("run_battle_kinds", {})))
 	log = _clone(_ensure_array(payload.get("log", [])))
 	last_message = str(payload.get("last_message", ""))
 

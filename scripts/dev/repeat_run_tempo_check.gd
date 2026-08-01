@@ -77,9 +77,17 @@ func _run_check(scene) -> void:
 	scene.state.ending_id = "ed_normal_clear"
 	scene.state.active_play_seconds = 754.0
 	scene.state.phase_play_seconds = {"battle": 420.0, "event": 125.0, "card_reward": 15.0}
+	scene.state.run_battle_count = 12
+	scene.director.run_history = [
+		{"group": "loop2", "active_play_seconds": 900.0, "battle_count": 20},
+		{"group": "loop3_plus", "active_play_seconds": 600.0, "battle_count": 12}
+	]
 	var ending_detail = scene._ending_result_detail()
-	if not ending_detail.contains("12:34") or not ending_detail.contains("戦闘 07:00") or not ending_detail.contains("物語・選択 02:20"):
+	if not ending_detail.contains("12:34") or not ending_detail.contains("戦闘 07:00") or not ending_detail.contains("物語・選択 02:20") or not ending_detail.contains("戦闘 12回"):
 		_fail(scene, "Ending summary did not format total and phase playtime")
+		return
+	if not ending_detail.contains("Loop2 15:00 / 20.0戦") or not ending_detail.contains("Loop3+ 10:00 / 12.0戦"):
+		_fail(scene, "Ending summary did not compare Loop2 and Loop3+ history")
 		return
 
 	scene.director.delete_saved_run(TEST_SLOT)

@@ -6,7 +6,7 @@ const LEGACY_SAVE_PATH = "user://run_save.json"
 const SLOT_COUNT = 1
 const MAX_SLOT_ID = 99
 const DEFAULT_SLOT = 1
-const SAVE_VERSION = 9
+const SAVE_VERSION = 10
 
 var current_slot = DEFAULT_SLOT
 var suppress_recovery_warning = false
@@ -112,6 +112,7 @@ func slot_summary(slot_id: int) -> Dictionary:
 		"backflow_total_count": int(meta.get("backflow_total_count", 0)),
 		"ending_title": str(meta.get("ending_title", "")),
 		"active_play_seconds": float(meta.get("active_play_seconds", 0.0)),
+		"run_battle_count": int(meta.get("run_battle_count", 0)),
 		"last_message": str(meta.get("last_message", ""))
 	}
 
@@ -130,6 +131,7 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		if migrated_seen_event_ids.is_empty():
 			migrated_seen_event_ids = _ensure_dict(run_payload.get("seen_events", {})).keys()
 		profile["seen_event_ids"] = _unique_string_array(migrated_seen_event_ids)
+		profile["run_history"] = _normalize_run_history(_ensure_array(profile.get("run_history", [])))
 		profile["statistics"] = _normalize_statistics(_ensure_dict(profile.get("statistics", {})))
 		var meta = _build_meta(_ensure_dict(payload.get("meta", {})), run_payload, profile, int(payload.get("updated_at_unix", 0)))
 		return {
@@ -149,6 +151,7 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		"tutorial_unlocked": false,
 		"seen_endings": [],
 		"seen_event_ids": _unique_string_array(_ensure_dict(legacy_state.get("seen_events", {})).keys()),
+		"run_history": [],
 		"statistics": _normalize_statistics({})
 	}
 	var legacy_meta = _build_meta({}, legacy_state, legacy_profile, int(payload.get("updated_at_unix", 0)))
@@ -180,6 +183,7 @@ func _build_meta(existing: Dictionary, run_payload: Dictionary, profile: Diction
 	meta["ending_id"] = str(meta.get("ending_id", run_payload.get("ending_id", "")))
 	meta["ending_title"] = str(meta.get("ending_title", run_payload.get("ending_title", "")))
 	meta["active_play_seconds"] = maxf(0.0, float(meta.get("active_play_seconds", run_payload.get("active_play_seconds", 0.0))))
+	meta["run_battle_count"] = maxi(0, int(meta.get("run_battle_count", run_payload.get("run_battle_count", 0))))
 	meta["last_message"] = str(meta.get("last_message", run_payload.get("last_message", "")))
 	meta["updated_at_unix"] = int(meta.get("updated_at_unix", updated_at))
 	return meta
@@ -203,6 +207,26 @@ func _unique_string_array(value: Array) -> Array:
 		var text = str(item)
 		if text != "" and not result.has(text):
 			result.append(text)
+	return result
+
+func _normalize_run_history(value: Array) -> Array:
+	var result = []
+	var start_index = maxi(0, value.size() - 100)
+	for index in range(start_index, value.size()):
+		var source = _ensure_dict(value[index])
+		if source.is_empty():
+			continue
+		result.append({
+			"loop_index": maxi(1, int(source.get("loop_index", 1))),
+			"group": str(source.get("group", "tutorial")),
+			"ending_id": str(source.get("ending_id", "")),
+			"active_play_seconds": maxf(0.0, float(source.get("active_play_seconds", 0.0))),
+			"battle_seconds": maxf(0.0, float(source.get("battle_seconds", 0.0))),
+			"story_seconds": maxf(0.0, float(source.get("story_seconds", 0.0))),
+			"battle_count": maxi(0, int(source.get("battle_count", 0))),
+			"battle_kinds": _ensure_dict(source.get("battle_kinds", {})).duplicate(true),
+			"completed_at_unix": maxi(0, int(source.get("completed_at_unix", 0)))
+		})
 	return result
 
 func _slot_path(slot_id: int = -1) -> String:

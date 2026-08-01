@@ -6987,7 +6987,7 @@ func _ending_result_detail() -> String:
 	if state == null:
 		return ""
 	var result = _ending_result_copy(str(state.ending_id))
-	return "%s\n%s\n\nLoop %d / Day %d　HP %d/%d　MP %d\nデッキ %d枚　レリック %d個　逆流累計 %d回\n実プレイ %s（戦闘 %s / 物語・選択 %s）" % [
+	return "%s\n%s\n\nLoop %d / Day %d　HP %d/%d　MP %d\nデッキ %d枚　レリック %d個　逆流累計 %d回　戦闘 %d回\n実プレイ %s（戦闘 %s / 物語・選択 %s）%s" % [
 		str(result.get("headline", "結末")),
 		str(result.get("reason", "この周回の結末が記録された。")),
 		_display_loop_number(),
@@ -6998,9 +6998,11 @@ func _ending_result_detail() -> String:
 		state.deck.size(),
 		state.relics.size(),
 		state.backflow_total_count,
+		state.run_battle_count,
 		_format_play_duration(state.active_play_seconds),
 		_format_play_duration(float(state.phase_play_seconds.get("battle", 0.0))),
-		_format_play_duration(_story_play_seconds())
+		_format_play_duration(_story_play_seconds()),
+		_run_history_comparison_text()
 	]
 
 func _story_play_seconds() -> float:
@@ -7019,6 +7021,26 @@ func _format_play_duration(seconds: float) -> String:
 	if hours > 0:
 		return "%d:%02d:%02d" % [hours, minutes, remaining_seconds]
 	return "%02d:%02d" % [minutes, remaining_seconds]
+
+func _run_history_comparison_text() -> String:
+	if director == null:
+		return ""
+	var parts = []
+	var loop2_average = director.run_history_average("loop2")
+	var loop3_average = director.run_history_average("loop3_plus")
+	if int(loop2_average.get("count", 0)) > 0:
+		parts.append("Loop2 %s / %.1f戦" % [
+			_format_play_duration(float(loop2_average.get("active_play_seconds", 0.0))),
+			float(loop2_average.get("battle_count", 0.0))
+		])
+	if int(loop3_average.get("count", 0)) > 0:
+		parts.append("Loop3+ %s / %.1f戦" % [
+			_format_play_duration(float(loop3_average.get("active_play_seconds", 0.0))),
+			float(loop3_average.get("battle_count", 0.0))
+		])
+	if parts.is_empty():
+		return ""
+	return "\n履歴平均：%s" % "　".join(parts)
 
 func _display_loop_number() -> int:
 	if director == null:
