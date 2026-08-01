@@ -671,7 +671,7 @@ func _test_save_version_matrix() -> void:
 	for version in range(1, SaveManager.SAVE_VERSION + 1):
 		var payload = {
 			"version": version,
-			"profile": {"loop_index": 2, "persistent_memory_flags": {}, "seen_endings": ["ed_hospital", "ed_hospital"]},
+			"profile": {"loop_index": 2, "persistent_memory_flags": {}, "seen_endings": ["ed_hospital", "ed_hospital"], "run_history": [{"loop_index": 2, "group": "loop2", "ending_id": "ed_normal_clear", "ending_title": "NORMAL END", "active_play_seconds": 600.0, "battle_count": 20}]},
 			"run": {"day": version, "phase": "day", "hp": 50, "max_hp": 70, "mp": 20, "seen_events": {"ev_matrix_seen": true}},
 			"meta": {}
 		}
@@ -682,6 +682,7 @@ func _test_save_version_matrix() -> void:
 		_expect(normalized.get("profile", {}).has("seen_event_ids"), "save version %d adds seen event IDs" % version)
 		_expect(normalized.get("profile", {}).get("seen_event_ids", []).has("ev_matrix_seen"), "save version %d migrates run event history" % version)
 		_expect(normalized.get("profile", {}).has("run_history"), "save version %d adds run history" % version)
+		_expect(str(normalized.get("profile", {}).get("run_history", [])[0].get("ending_title", "")) == "NORMAL END", "save version %d preserves run history ending title" % version)
 
 func _test_rng_state_survives_continue() -> void:
 	var slot_id = _slot(8)
@@ -991,6 +992,7 @@ func _test_ending_profile_persistence() -> void:
 	_expect(history.size() == 1, "ending appends one run history entry")
 	var history_item = _ensure_dict(history[0]) if not history.is_empty() else {}
 	_expect(float(history_item.get("active_play_seconds", 0.0)) == 600.0 and int(history_item.get("battle_count", 0)) == 10, "run history stores playtime and battle count")
+	_expect(str(history_item.get("ending_title", "")) == state.ending_title, "run history stores ending title")
 	_expect(int(payload.get("meta", {}).get("completed_loops", 0)) == 1, "save summary counts a loop only after reaching an ending")
 	_expect(int(payload.get("meta", {}).get("display_loop", 0)) == 1, "the tutorial ending remains displayed as loop 1")
 	director._finish_instant_ending("ed_hospital", "test hospital repeat")

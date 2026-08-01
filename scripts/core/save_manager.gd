@@ -6,7 +6,7 @@ const LEGACY_SAVE_PATH = "user://run_save.json"
 const SLOT_COUNT = 1
 const MAX_SLOT_ID = 99
 const DEFAULT_SLOT = 1
-const SAVE_VERSION = 10
+const SAVE_VERSION = 11
 
 var current_slot = DEFAULT_SLOT
 var suppress_recovery_warning = false
@@ -220,6 +220,7 @@ func _normalize_run_history(value: Array) -> Array:
 			"loop_index": maxi(1, int(source.get("loop_index", 1))),
 			"group": str(source.get("group", "tutorial")),
 			"ending_id": str(source.get("ending_id", "")),
+			"ending_title": str(source.get("ending_title", "")),
 			"active_play_seconds": maxf(0.0, float(source.get("active_play_seconds", 0.0))),
 			"battle_seconds": maxf(0.0, float(source.get("battle_seconds", 0.0))),
 			"story_seconds": maxf(0.0, float(source.get("story_seconds", 0.0))),

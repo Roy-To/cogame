@@ -3328,6 +3328,7 @@ func _record_run_history(ending_id: String) -> void:
 		"loop_index": state.loop_index,
 		"group": group,
 		"ending_id": ending_id,
+		"ending_title": state.ending_title,
 		"active_play_seconds": state.active_play_seconds,
 		"battle_seconds": float(state.phase_play_seconds.get("battle", 0.0)),
 		"story_seconds": story_seconds,

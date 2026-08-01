@@ -207,6 +207,7 @@ var config_fullscreen_option
 var config_window_size_option
 var config_animation_option
 var config_repeat_run_assist_option
+var config_run_history_label
 var config_status_label
 var config_tutorial_description
 var config_tutorial_replay_button
@@ -2549,6 +2550,20 @@ func _build_config_panel(parent: Control) -> void:
 	for option in [config_fullscreen_option, config_window_size_option, config_animation_option, config_repeat_run_assist_option]:
 		option.item_selected.connect(_on_config_option_changed)
 
+	var history_heading = Label.new()
+	history_heading.text = "Run History"
+	history_heading.modulate = GOLD
+	history_heading.add_theme_font_size_override("font_size", 19)
+	box.add_child(history_heading)
+
+	config_run_history_label = Label.new()
+	config_run_history_label.text = "完走すると、周回ごとの所要時間と戦闘数がここに記録されます。"
+	config_run_history_label.modulate = TEXT_MUTE
+	config_run_history_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	config_run_history_label.add_theme_font_size_override("font_size", 14)
+	config_run_history_label.custom_minimum_size = Vector2(0, 72)
+	box.add_child(config_run_history_label)
+
 	var tutorial_heading = Label.new()
 	tutorial_heading.text = "Tutorial"
 	tutorial_heading.modulate = GOLD
@@ -4729,6 +4744,7 @@ func _show_config_panel() -> void:
 	if title_status_label != null:
 		title_status_label.visible = false
 	_sync_config_controls(settings)
+	_refresh_config_run_history()
 	var tutorial_available = _tutorial_has_been_unlocked()
 	if config_tutorial_description != null:
 		config_tutorial_description.text = ("ループ数やED履歴を引き継いだまま、チュートリアルを再度開始します。\n現在プレイ中のラン進行は最初からになります。" if tutorial_available else "チュートリアルを完走せずに、本番モードを最初から開始できます。\n解除後の New Game も本番モードから始まります。")
@@ -7041,6 +7057,86 @@ func _run_history_comparison_text() -> String:
 	if parts.is_empty():
 		return ""
 	return "\n履歴平均：%s" % "　".join(parts)
+
+func _refresh_config_run_history() -> void:
+	if config_run_history_label == null:
+		return
+	var history = _run_history_entries()
+	if history.is_empty():
+		config_run_history_label.text = "完走すると、Loop 2 / Loop 3+ の平均と直近5周がここに記録されます。"
+		return
+	var lines = []
+	var loop2_average = _run_history_average_from_entries(history, "loop2")
+	var loop3_average = _run_history_average_from_entries(history, "loop3_plus")
+	if int(loop2_average.get("count", 0)) > 0:
+		lines.append("Loop 2 平均　%s / %.1f戦（n=%d）" % [
+			_format_play_duration(float(loop2_average.get("active_play_seconds", 0.0))),
+			float(loop2_average.get("battle_count", 0.0)),
+			int(loop2_average.get("count", 0))
+		])
+	if int(loop3_average.get("count", 0)) > 0:
+		lines.append("Loop 3+ 平均　%s / %.1f戦（n=%d）" % [
+			_format_play_duration(float(loop3_average.get("active_play_seconds", 0.0))),
+			float(loop3_average.get("battle_count", 0.0)),
+			int(loop3_average.get("count", 0))
+		])
+	lines.append("")
+	lines.append("直近の完走")
+	var first_index = maxi(0, history.size() - 5)
+	for index in range(history.size() - 1, first_index - 1, -1):
+		var item = _ensure_dict(history[index])
+		var loop_label = _run_history_loop_label(item)
+		var ending_label = _run_history_ending_label(item)
+		lines.append("%s　%s　%s / %d戦" % [
+			loop_label,
+			ending_label,
+			_format_play_duration(float(item.get("active_play_seconds", 0.0))),
+			int(item.get("battle_count", 0))
+		])
+	config_run_history_label.text = "\n".join(lines)
+
+func _run_history_entries() -> Array:
+	if session_active and director != null:
+		return director.run_history.duplicate(true)
+	var profile = _achievement_profile()
+	return _ensure_array(profile.get("run_history", [])).duplicate(true)
+
+func _run_history_average_from_entries(history: Array, group: String) -> Dictionary:
+	var count = 0
+	var active_total = 0.0
+	var battle_count_total = 0.0
+	for item_variant in history:
+		var item = _ensure_dict(item_variant)
+		if str(item.get("group", "")) != group:
+			continue
+		count += 1
+		active_total += float(item.get("active_play_seconds", 0.0))
+		battle_count_total += float(item.get("battle_count", 0.0))
+	if count <= 0:
+		return {"count": 0}
+	return {
+		"count": count,
+		"active_play_seconds": active_total / count,
+		"battle_count": battle_count_total / count
+	}
+
+func _run_history_loop_label(item: Dictionary) -> String:
+	var group = str(item.get("group", ""))
+	if group == "tutorial":
+		return "Tutorial"
+	if group == "loop2":
+		return "Loop 2"
+	return "Loop %d" % maxi(3, int(item.get("loop_index", 3)))
+
+func _run_history_ending_label(item: Dictionary) -> String:
+	var stored_title = str(item.get("ending_title", ""))
+	if stored_title != "":
+		return stored_title
+	var ending_id = str(item.get("ending_id", ""))
+	for achievement in ACHIEVEMENTS:
+		if str(achievement.get("id", "")) == ending_id:
+			return str(achievement.get("title", ending_id))
+	return ending_id if ending_id != "" else "Ending"
 
 func _display_loop_number() -> int:
 	if director == null:
