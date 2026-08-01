@@ -6,7 +6,7 @@ const LEGACY_SAVE_PATH = "user://run_save.json"
 const SLOT_COUNT = 1
 const MAX_SLOT_ID = 99
 const DEFAULT_SLOT = 1
-const SAVE_VERSION = 8
+const SAVE_VERSION = 9
 
 var current_slot = DEFAULT_SLOT
 var suppress_recovery_warning = false
@@ -125,6 +125,10 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		profile["tutorial_cleared"] = bool(profile.get("tutorial_cleared", false))
 		profile["tutorial_unlocked"] = bool(profile.get("tutorial_unlocked", false))
 		profile["seen_endings"] = _unique_string_array(_ensure_array(profile.get("seen_endings", [])))
+		var migrated_seen_event_ids = _ensure_array(profile.get("seen_event_ids", []))
+		if migrated_seen_event_ids.is_empty():
+			migrated_seen_event_ids = _ensure_dict(run_payload.get("seen_events", {})).keys()
+		profile["seen_event_ids"] = _unique_string_array(migrated_seen_event_ids)
 		profile["statistics"] = _normalize_statistics(_ensure_dict(profile.get("statistics", {})))
 		var meta = _build_meta(_ensure_dict(payload.get("meta", {})), run_payload, profile, int(payload.get("updated_at_unix", 0)))
 		return {
@@ -143,6 +147,7 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		"tutorial_cleared": false,
 		"tutorial_unlocked": false,
 		"seen_endings": [],
+		"seen_event_ids": _unique_string_array(_ensure_dict(legacy_state.get("seen_events", {})).keys()),
 		"statistics": _normalize_statistics({})
 	}
 	var legacy_meta = _build_meta({}, legacy_state, legacy_profile, int(payload.get("updated_at_unix", 0)))

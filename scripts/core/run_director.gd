@@ -15,6 +15,7 @@ var persistent_memory_flags = {}
 var tutorial_cleared = false
 var tutorial_unlocked = false
 var seen_endings = []
+var seen_event_ids = []
 var statistics = {}
 var loop_index = 1
 
@@ -28,6 +29,7 @@ func setup(run_state, slot_id: int = SaveManagerClass.DEFAULT_SLOT, autoload: bo
 	tutorial_cleared = false
 	tutorial_unlocked = false
 	seen_endings = []
+	seen_event_ids = []
 	statistics = _default_statistics()
 	loop_index = 1
 	if not autoload:
@@ -94,6 +96,7 @@ func save_run() -> bool:
 			"tutorial_cleared": tutorial_cleared,
 			"tutorial_unlocked": tutorial_unlocked,
 			"seen_endings": seen_endings.duplicate(true),
+			"seen_event_ids": seen_event_ids.duplicate(true),
 			"statistics": statistics.duplicate(true),
 			"rng_state": str(rng.state)
 		},
@@ -1299,11 +1302,15 @@ func _start_night() -> void:
 
 func _open_night_map() -> void:
 	state.phase = "night_map"
+	var repeat_route_mp = _apply_repeat_run_route_credit()
 	state.night_nodes = _build_night_nodes()
 	state.night_frontier = []
 	_set_night_frontier(_initial_night_frontier())
 	_apply_night_prep_buffs()
-	state.log_event("夜が来た。夢のダンジョンへ潜る。")
+	var night_message = "夜が来た。夢のダンジョンへ潜る。"
+	if repeat_route_mp > 0:
+		night_message += "\n周回短縮：既知の戦闘を迂回し、MP +%d。" % repeat_route_mp
+	state.log_event(night_message)
 
 func _start_new_day() -> void:
 	state.phase = "day"
@@ -1364,8 +1371,10 @@ func _build_night_nodes() -> Array:
 func night_template_tokens(day: int = -1) -> Array:
 	var resolved_day = state.day if day <= 0 and state != null else day
 	var tokens = _ensure_array(data.night_template_for_day(resolved_day)).duplicate()
-	if state != null and not _is_tutorial_loop() and state.loop_index >= 2:
+	if state != null and not _is_tutorial_loop() and state.loop_index == 2:
 		tokens = _extended_night_tokens(tokens)
+	elif state != null and not _is_tutorial_loop() and state.loop_index >= 3:
+		tokens = _repeat_run_night_tokens(tokens)
 	if [1, 3, 5].has(resolved_day):
 		tokens.append("CHEST")
 	return tokens
@@ -1474,6 +1483,36 @@ func _extended_night_tokens(tokens: Array) -> Array:
 			break
 	result.insert(insert_index, "?")
 	return result
+
+func _repeat_run_night_tokens(tokens: Array) -> Array:
+	var result = _ensure_array(tokens).duplicate()
+	# Keep the opening pressure and every elite/boss/final gate. Only remove the
+	# latest repeated common-combat column, at most once per night.
+	for index in range(result.size() - 2, 0, -1):
+		if str(result[index]) == "C":
+			result.remove_at(index)
+			break
+	return result
+
+func _apply_repeat_run_route_credit() -> int:
+	if state == null or _is_tutorial_loop() or state.loop_index < 3:
+		return 0
+	var flag_id = "repeat_route_credit_day_%d" % state.day
+	if bool(state.flags.get(flag_id, false)):
+		return 0
+	state.flags[flag_id] = true
+	var base_tokens = _ensure_array(data.night_template_for_day(state.day))
+	var compact_tokens = _repeat_run_night_tokens(base_tokens)
+	var skipped_common_count = 0
+	for token_variant in base_tokens:
+		if str(token_variant) == "C":
+			skipped_common_count += 1
+	for token_variant in compact_tokens:
+		if str(token_variant) == "C":
+			skipped_common_count -= 1
+	var mp_credit = maxi(0, skipped_common_count) * 3
+	state.mp += mp_credit
+	return mp_credit
 
 func _connect_night_columns(nodes: Array, columns: Array) -> void:
 	for depth in range(columns.size() - 1):
@@ -1623,10 +1662,14 @@ func _open_random_night_event() -> void:
 
 func _open_event(event: Dictionary, return_phase: String, advance_node: bool) -> void:
 	var event_id = str(event.get("id", ""))
+	var seen_before = event_id != "" and seen_event_ids.has(event_id)
 	if event_id != "":
 		state.seen_events[event_id] = true
+		if not seen_event_ids.has(event_id):
+			seen_event_ids.append(event_id)
 	state.phase = "event"
 	state.current_event = event.duplicate(true)
+	state.current_event["_seen_before"] = seen_before
 	state.pending_return_phase = return_phase
 	state.pending_advance_node = advance_node
 
@@ -4995,6 +5038,7 @@ func _load_saved_run() -> bool:
 	tutorial_cleared = bool(profile.get("tutorial_cleared", false))
 	tutorial_unlocked = bool(profile.get("tutorial_unlocked", false))
 	seen_endings = _ensure_array(profile.get("seen_endings", [])).duplicate(true)
+	seen_event_ids = _ensure_array(profile.get("seen_event_ids", [])).duplicate(true)
 	statistics = _ensure_statistics(_ensure_dict(profile.get("statistics", {})))
 	loop_index = int(profile.get("loop_index", run_payload.get("loop_index", 1)))
 	var saved_rng_state = str(profile.get("rng_state", ""))

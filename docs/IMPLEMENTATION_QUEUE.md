@@ -2227,3 +2227,28 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - Windows PCK / executable audit: 404 runtime pixel assets。
   - `scripts/dev/check.sh`: all checks passed。
   - `scripts/dev/pixel_landscape_qa.sh`: 27 screenshots passed。
+
+### TEMPO-2026-08-01: Repeat-run pacing assist
+
+- status: done
+- priority: high
+- target_files:
+  - `scripts/main.gd`
+  - `scripts/core/run_director.gd`
+  - `scripts/core/save_manager.gd`
+  - `scripts/core/settings_manager.gd`
+- changes:
+  - イベント既読IDをラン内ではなくプロフィールへ保存し、周回をまたいで判定できるようにした。
+  - Loop3以降に限り、既読の1択イベントを自動処理する。未読、Loop1、初回本編のLoop2、複数選択イベントは自動決定しない。
+  - モバイル系UIでは、Loop3以降の既読分岐イベントに限り選択確認を1段省略する。
+  - Configに既読イベント短縮のON/OFFと演出速度「最速」(2.0x)を追加した。
+  - Loop3以降は各夜の重複通常戦列を最大1つ削除する。エリート・ボス・宝箱・最終戦は維持し、通常戦で得る固定MP 3は夜開始時に補填する。
+- verification:
+  - `repeat_run_tempo_check.gd`: Loop2・未読・複数選択の誤スキップなし、Loop3既読1択の自動処理を確認。
+  - `settings_check.gd`: 設定移行、2.0x、周回短縮OFFの保持を確認。
+  - `spec_regression.gd`: 既読履歴の保存・復元を含め全項目合格。
+  - 同一5 seed実測: Loop2 avg 686.00 steps / 19.60 battles / 14.60 common、Loop3 avg 510.40 steps / 12.60 battles / 6.60 common。
+  - Loop3削減率: steps 25.6%、全戦闘35.7%、通常戦54.8%。全10 run clear。
+  - Loop3 route-targeted 10 seedずつ: TRUE 10/10 clear、FICTION 10/10 clear。
+  - `repeat_run_tempo_report.sh` を追加し、Loop3のstep 15%以上・全戦闘20%以上・通常戦35%以上の削減を回帰条件にした。
+  - `scripts/dev/check.sh`: all checks passed。

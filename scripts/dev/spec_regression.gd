@@ -37,6 +37,7 @@ func _init() -> void:
 	_test_tutorial_replay_preserves_loop_progress()
 	_test_new_game_keeps_tutorial_completion()
 	_test_ending_profile_persistence()
+	_test_seen_event_profile_persistence()
 	_test_relic_pools_do_not_include_legacy_boss()
 	_test_shared_relic_distribution_and_treasure_nodes()
 	_test_boss_relic_reward_adds_energy()
@@ -218,6 +219,21 @@ func _test_night_branching_and_day_heal() -> void:
 	var expected_night_lengths = [6, 5, 7, 6, 8, 7, 8]
 	for day_index in range(expected_night_lengths.size()):
 		_expect(director.night_template_tokens(day_index + 1).size() == expected_night_lengths[day_index], "night route length scales by day tier for Day%d" % (day_index + 1))
+	state.loop_index = 2
+	var loop2_night_lengths = [7, 6, 8, 7, 9, 8, 9]
+	for day_index in range(loop2_night_lengths.size()):
+		_expect(director.night_template_tokens(day_index + 1).size() == loop2_night_lengths[day_index], "Loop2 keeps the full main-route length for Day%d" % (day_index + 1))
+	state.loop_index = 3
+	var loop3_night_lengths = [5, 5, 6, 5, 7, 6, 7]
+	for day_index in range(loop3_night_lengths.size()):
+		_expect(director.night_template_tokens(day_index + 1).size() == loop3_night_lengths[day_index], "Loop3 compresses repeated route columns for Day%d" % (day_index + 1))
+	state.day = 3
+	var mp_before_repeat_route = state.mp
+	director._open_night_map()
+	_expect(state.mp == mp_before_repeat_route + 3, "Loop3 route compression refunds the skipped common battle MP")
+	director._open_night_map()
+	_expect(state.mp == mp_before_repeat_route + 3, "Loop3 route compression credit is granted once per day")
+	state.loop_index = 1
 	state.day = 3
 	state.phase = "night_map"
 	state.night_nodes = [
@@ -632,6 +648,7 @@ func _test_save_migration_shape() -> void:
 			"max_hp": 70,
 			"mp": 21,
 			"ap": 99,
+			"seen_events": {"ev_legacy_seen": true},
 			"st": 12
 		}
 	}, 1)
@@ -642,6 +659,8 @@ func _test_save_migration_shape() -> void:
 	_expect(migrated.get("profile", {}).has("tutorial_cleared"), "legacy profile gets tutorial_cleared")
 	_expect(migrated.get("profile", {}).has("tutorial_unlocked"), "legacy profile gets tutorial_unlocked")
 	_expect(migrated.get("profile", {}).has("seen_endings"), "legacy profile gets seen_endings")
+	_expect(migrated.get("profile", {}).has("seen_event_ids"), "legacy profile gets seen event IDs")
+	_expect(migrated.get("profile", {}).get("seen_event_ids", []).has("ev_legacy_seen"), "legacy run event history migrates to the profile")
 	_expect(migrated.get("profile", {}).has("statistics"), "legacy profile gets statistics")
 	_expect(str(migrated.get("meta", {}).get("phase", "")) == "night_map", "legacy state summary migrates to meta")
 
@@ -651,13 +670,15 @@ func _test_save_version_matrix() -> void:
 		var payload = {
 			"version": version,
 			"profile": {"loop_index": 2, "persistent_memory_flags": {}, "seen_endings": ["ed_hospital", "ed_hospital"]},
-			"run": {"day": version, "phase": "day", "hp": 50, "max_hp": 70, "mp": 20},
+			"run": {"day": version, "phase": "day", "hp": 50, "max_hp": 70, "mp": 20, "seen_events": {"ev_matrix_seen": true}},
 			"meta": {}
 		}
 		var normalized = manager.normalize_payload(payload, _slot(1))
 		_expect(int(normalized.get("version", 0)) == SaveManager.SAVE_VERSION, "save version %d normalizes to current version" % version)
 		_expect(int(normalized.get("run", {}).get("day", 0)) == version, "save version %d preserves run payload" % version)
 		_expect(_array_count(normalized.get("profile", {}).get("seen_endings", []), "ed_hospital") == 1, "save version %d normalizes duplicate endings" % version)
+		_expect(normalized.get("profile", {}).has("seen_event_ids"), "save version %d adds seen event IDs" % version)
+		_expect(normalized.get("profile", {}).get("seen_event_ids", []).has("ev_matrix_seen"), "save version %d migrates run event history" % version)
 
 func _test_rng_state_survives_continue() -> void:
 	var slot_id = _slot(8)
@@ -961,6 +982,32 @@ func _test_ending_profile_persistence() -> void:
 	_expect(profile.get("seen_endings", []).has("ed_bad1"), "bad ending is added to seen_endings")
 	_expect(int(stats.get("bad_count", 0)) == 1, "bad ending increments bad stat")
 	director.delete_saved_run(slot_id)
+
+func _test_seen_event_profile_persistence() -> void:
+	var slot_id = _slot(6)
+	var event = {
+		"id": "dev_repeat_event",
+		"title": "repeat",
+		"text": "repeat",
+		"choices": [{"label": "continue", "effects": []}]
+	}
+	var state = RunState.new()
+	var director = RunDirector.new()
+	director.setup(state, slot_id, false)
+	director.delete_saved_run(slot_id)
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {})
+	director._open_event(event, "day", false)
+	_expect(not bool(state.current_event.get("_seen_before", true)), "first event visit is not marked as a repeat")
+	_expect(director.seen_event_ids.has("dev_repeat_event"), "opened event is recorded in the profile history")
+	director.save_run()
+
+	var restored_state = RunState.new()
+	var restored_director = RunDirector.new()
+	restored_director.setup(restored_state, slot_id, true)
+	_expect(restored_director.seen_event_ids.has("dev_repeat_event"), "seen event history survives Continue")
+	restored_director._open_event(event, "day", false)
+	_expect(bool(restored_state.current_event.get("_seen_before", false)), "later event visit is marked as a repeat")
+	restored_director.delete_saved_run(slot_id)
 
 func _test_relic_pools_do_not_include_legacy_boss() -> void:
 	var state = RunState.new()

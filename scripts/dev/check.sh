@@ -36,6 +36,11 @@ COGAME_PIXEL_ART_PROTOTYPE=1 \
 echo "== Ended save navigation =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/ended_new_game_navigation_check.gd
 
+echo "== Repeat-run tempo =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/repeat_run_tempo_check.gd
+COGAME_TEMPO_SEEDS="${COGAME_CHECK_TEMPO_SEEDS:-101 202 303}" \
+scripts/dev/repeat_run_tempo_report.sh
+
 echo "== Enemy images =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/enemy_image_check.gd
 

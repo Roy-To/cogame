@@ -32,6 +32,11 @@ func _init() -> void:
 	var slow_settings = manager.normalize({"animation_speed": 0.75})
 	if float(slow_settings.get("animation_speed", -1)) != 0.75:
 		failures.append("slow animation speed is not preserved")
+	var fastest_settings = manager.normalize({"animation_speed": 2.0, "repeat_run_assist": false})
+	if float(fastest_settings.get("animation_speed", -1)) != 2.0:
+		failures.append("fastest animation speed is not preserved")
+	if bool(fastest_settings.get("repeat_run_assist", true)):
+		failures.append("repeat-run assist opt-out is not preserved")
 	manager.apply(normalized)
 	if AudioServer.get_bus_index("BGM") < 0:
 		failures.append("BGM audio bus is missing")

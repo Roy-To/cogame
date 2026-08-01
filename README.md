@@ -42,7 +42,9 @@ Godot 4 用のプロトタイプです。
   - 未完走中は Config のロック解除で本編へ移行でき、完走または解除後は Config からチュートリアルを再プレイ可能
   - チュートリアルありの場合のみ Loop1 の病院ルート固定
 - Config 画面
-  - Master / BGM / SE 音量、表示モード、ウィンドウサイズ、演出速度を設定可能
+  - Master / BGM / SE 音量、表示モード、ウィンドウサイズ、演出速度、既読イベント短縮を設定可能
+  - 周回短縮は Loop3 以降で既読1択イベントを自動処理し、既読の分岐選択は確認を1段省略。Loop1〜2と未読イベントは通常表示
+  - Loop3 以降の夜ルートは、ボス・エリート・宝箱を維持しつつ重複する通常戦列を各夜最大1つ省略。失う通常戦MPは自動補填
   - `user://settings.json` に保存し、セーブスロットとは独立して起動時に反映
   - BGM / SE Audio Bus は接続済み
   - 45種のSE音源とシーン別再生処理を収録。BGM音源とBGM再生処理は未収録
@@ -91,6 +93,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/dev/build_pixel_assets.py`: 全ランタイム画像を用途別の限定色ピクセル素材へ再生成・検証
 - `scripts/dev/pixel_landscape_qa.sh`: 1280×720の全14フェーズと戦闘境界ケースを撮影・回帰確認
 - `scripts/dev/windows_release_check.sh`: Windows設定、同梱素材、PCK、ライセンス、実行ファイルを検証
+- `scripts/dev/repeat_run_tempo_report.sh`: 同一seedのLoop2/3を比較し、実行時間・操作step・戦闘数・通常戦数を集計
 - `scripts/dev/package_windows_release.sh`: EXE・ライセンス・第三者表記を配布用ZIPへまとめ、SHA-256を生成
 - `scripts/dev/ai_content_report.sh`: AI プロファイル別勝率、デッキ傾向、カード / レリック取得率
 - `scripts/dev/special_behavior_report.sh`: 敵 special 別ターン数、被ダメ、発動ログ、敗北率

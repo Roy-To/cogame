@@ -26,6 +26,7 @@ var boss_names = []
 var last_retire_count = 0
 var sim_seed = 1337
 var sim_slot = 1
+var sim_loop_index = 0
 var verify_reload = true
 var print_battle_log = false
 var battle_only_id = ""
@@ -44,10 +45,14 @@ var power_activation_turn_total = {}
 var power_activation_count = {}
 var relic_trigger_count = {}
 var relic_effect_total = {}
+var phase_steps = {}
+var started_at_msec = 0
 
 func _init() -> void:
+	started_at_msec = Time.get_ticks_msec()
 	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
 	sim_slot = int(OS.get_environment("COGAME_SIM_SLOT")) if OS.has_environment("COGAME_SIM_SLOT") else 1
+	sim_loop_index = int(OS.get_environment("COGAME_SIM_LOOP_INDEX")) if OS.has_environment("COGAME_SIM_LOOP_INDEX") else 0
 	verify_reload = OS.get_environment("COGAME_SIM_VERIFY_RELOAD") != "0" if OS.has_environment("COGAME_SIM_VERIFY_RELOAD") else true
 	print_battle_log = OS.get_environment("COGAME_SIM_BATTLE_LOG") == "1" if OS.has_environment("COGAME_SIM_BATTLE_LOG") else false
 	battle_only_id = OS.get_environment("COGAME_SIM_BATTLE_ONLY_ID") if OS.has_environment("COGAME_SIM_BATTLE_ONLY_ID") else ""
@@ -70,6 +75,8 @@ func _boot_fresh(seed: int) -> void:
 	director = RunDirector.new()
 	director.setup(state, sim_slot, false)
 	director.rng.seed = seed
+	if sim_loop_index > 0:
+		director.loop_index = sim_loop_index
 	director.begin_new_run(not skip_tutorial)
 	if encounter_template_id != "":
 		_start_template_only()
@@ -83,6 +90,7 @@ func _run() -> void:
 		return
 	while state.phase != "ended" and steps < 5000:
 		steps += 1
+		phase_steps[state.phase] = int(phase_steps.get(state.phase, 0)) + 1
 		_track_retire_count()
 		_track_battle_phase()
 		if verify_reload and not did_reload and (steps > 40 and (state.phase == "battle" or state.day >= 3)):
@@ -1347,8 +1355,10 @@ func _print_summary() -> void:
 	print("seed %d" % sim_seed)
 	print("ai_profile %s" % ai_profile)
 	print("slot %d" % sim_slot)
+	print("runtime_seconds %.3f" % (float(Time.get_ticks_msec() - started_at_msec) / 1000.0))
 	print("ending %s %s" % [state.ending_id, state.ending_title])
 	print("steps %d" % steps)
+	print("phase_steps %s" % JSON.stringify(phase_steps))
 	print("reload_ok %s" % str(did_reload))
 	print("battles %d" % battle_count)
 	print("avg_battle_turns %s" % str(avg_turns))

@@ -206,6 +206,7 @@ var config_se_value
 var config_fullscreen_option
 var config_window_size_option
 var config_animation_option
+var config_repeat_run_assist_option
 var config_status_label
 var config_tutorial_description
 var config_tutorial_replay_button
@@ -2522,9 +2523,14 @@ func _build_config_panel(parent: Control) -> void:
 		{"label": "ゆっくり", "value": 0.75},
 		{"label": "標準", "value": 1.0},
 		{"label": "速い", "value": 1.5},
+		{"label": "最速", "value": 2.0},
 		{"label": "演出なし", "value": 0.0}
 	])
-	for option in [config_fullscreen_option, config_window_size_option, config_animation_option]:
+	config_repeat_run_assist_option = _make_config_option_row(box, "既読イベント", [
+		{"label": "既読を短縮する", "value": true},
+		{"label": "すべて通常表示", "value": false}
+	])
+	for option in [config_fullscreen_option, config_window_size_option, config_animation_option, config_repeat_run_assist_option]:
 		option.item_selected.connect(_on_config_option_changed)
 
 	var tutorial_heading = Label.new()
@@ -4727,6 +4733,7 @@ func _sync_config_controls(value: Dictionary) -> void:
 	_select_config_option(config_fullscreen_option, bool(normalized["fullscreen"]))
 	_select_config_option(config_window_size_option, str(normalized["window_size"]))
 	_select_config_option(config_animation_option, float(normalized["animation_speed"]))
+	_select_config_option(config_repeat_run_assist_option, bool(normalized["repeat_run_assist"]))
 	_refresh_config_labels()
 
 func _select_config_option(option: OptionButton, value) -> void:
@@ -4751,7 +4758,7 @@ func _refresh_config_labels() -> void:
 	config_se_value.text = "%d" % int(config_se_slider.value)
 	config_window_size_option.disabled = bool(config_fullscreen_option.get_selected_metadata())
 	if config_status_label != null:
-		config_status_label.text = "音量は0でミュート。SE音量は操作・戦闘・記憶演出へ反映されます。"
+		config_status_label.text = "周回短縮は Loop 3 以降のみ。未読イベントと重要な初回演出は省略しません。"
 
 func _config_from_controls() -> Dictionary:
 	return settings_manager.normalize({
@@ -4760,7 +4767,8 @@ func _config_from_controls() -> Dictionary:
 		"se_volume": config_se_slider.value,
 		"fullscreen": bool(config_fullscreen_option.get_selected_metadata()),
 		"window_size": str(config_window_size_option.get_selected_metadata()),
-		"animation_speed": float(config_animation_option.get_selected_metadata())
+		"animation_speed": float(config_animation_option.get_selected_metadata()),
+		"repeat_run_assist": bool(config_repeat_run_assist_option.get_selected_metadata())
 	})
 
 func _reset_config_defaults() -> void:
@@ -5162,6 +5170,36 @@ func _refresh_ui() -> void:
 	_refresh_hp_damage_effect()
 	_sync_card_delete_overlay()
 	_refresh_tutorial_overlay()
+	_try_schedule_seen_event_advance()
+
+func _repeat_run_assist_active() -> bool:
+	return state != null and state.loop_index >= 3 and bool(settings.get("repeat_run_assist", true))
+
+func _current_event_is_seen_repeat() -> bool:
+	return state != null and state.phase == "event" and bool(state.current_event.get("_seen_before", false))
+
+func _try_schedule_seen_event_advance() -> void:
+	if not _repeat_run_assist_active() or not _current_event_is_seen_repeat():
+		return
+	var choices = _ensure_array(state.current_event.get("choices", []))
+	if choices.size() != 1:
+		return
+	var event_id = str(state.current_event.get("id", ""))
+	call_deferred("_auto_advance_seen_event", event_id)
+
+func _auto_advance_seen_event(event_id: String) -> void:
+	if director == null or state == null or not _repeat_run_assist_active():
+		return
+	if state.phase != "event" or str(state.current_event.get("id", "")) != event_id or not _current_event_is_seen_repeat():
+		return
+	if _ensure_array(state.current_event.get("choices", [])).size() != 1:
+		return
+	var before = _audio_snapshot()
+	_reset_event_choice_confirmation()
+	director.resolve_event_choice(0)
+	director.save_run()
+	_refresh_ui()
+	_play_audio_after_action(before, "event_choice")
 
 func _refresh_tutorial_overlay() -> void:
 	if tutorial_overlay == null or state == null or director == null or not _is_tutorial_loop() or state.day != 1:
@@ -7533,6 +7571,8 @@ func _event_choice_requires_confirmation(index: int) -> bool:
 	if index < 0 or index >= choices.size():
 		return false
 	var choice = _ensure_dict(choices[index])
+	if _repeat_run_assist_active() and _current_event_is_seen_repeat():
+		return false
 	return not _ensure_array(choice.get("effects", [])).is_empty() or str(choice.get("goto", "")) != ""
 
 func _on_action_hovered(index: int) -> void:
