@@ -132,6 +132,13 @@ Web版は `Web Mobile Test` プリセットで `build/web/` へ書き出した�
 scripts/dev/package_web_release.sh
 ```
 
+実ブラウザで起動・Canvas描画・フレーム進行・コンソールエラーを検査し、スクリーンショットとJSONレポートを保存するには次を実行する。
+初回のみ `npm install` と `npx playwright install chromium` が必要。macOSでGoogle Chromeがある場合は自動利用する。
+
+```bash
+scripts/dev/web_runtime_smoke.sh
+```
+
 ## まだ簡略化している部分
 - UI 演出、立ち絵、マップ分岐表示の強化
 - BGM 実音源の選定・ループ加工と `data/bgm_tracks.json` への割り当て

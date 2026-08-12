@@ -68,6 +68,7 @@ echo "== Web image paths =="
 
 echo "== Web release hardening =="
 scripts/dev/web_release_hardening_check.sh
+node scripts/dev/web_runtime_smoke_contract.mjs
 
 echo "== Header distortion icon =="
 COGAME_PIXEL_ART_PROTOTYPE=1 \

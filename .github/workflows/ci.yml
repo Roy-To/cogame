@@ -82,7 +82,7 @@ jobs:
   release-audit:
     name: Release package audit
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -99,6 +99,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes jq ripgrep
           npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Export and smoke Web runtime
+        env:
+          COGAME_WEB_SMOKE_DIR: build/web
+        run: scripts/dev/web_runtime_smoke.sh | tee web-runtime.log
+      - name: Package Web release
+        run: scripts/dev/package_web_release.sh | tee web-package.log
+      - name: Upload Web runtime artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: web-runtime-audit
+          path: |
+            web-runtime.log
+            web-package.log
+            outputs/web_runtime_report.json
+            outputs/web_runtime.png
+            build/releases/*.zip
+            build/releases/*.sha256
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Audit Windows release export
         env:
           COGAME_WINDOWS_EXPORT: "1"

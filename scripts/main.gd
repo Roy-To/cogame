@@ -479,6 +479,8 @@ func _ready() -> void:
 	if OS.has_environment("COGAME_AUTO_CONFIG") and OS.get_environment("COGAME_AUTO_CONFIG") == "1":
 		_show_title_overlay()
 		_show_config_panel()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("globalThis.__cogameRuntimeReady = { version: 1 };")
 
 func _apply_bundled_ui_font() -> void:
 	var font_path = PIXEL_UI_FONT_PATH if _pixel_art_prototype_enabled() else UI_FONT_PATH
