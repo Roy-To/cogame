@@ -46,6 +46,11 @@ echo "== Gamepad input =="
 echo "== BGM system =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/bgm_system_check.gd
 
+echo "== Diagnostics and performance budgets =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/diagnostic_bundle_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/diagnostic_ui_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/performance_budget_check.gd
+
 echo "== Settings =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/settings_check.gd
 

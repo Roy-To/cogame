@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "global": {
+    "refresh_p95_ms": 50.0,
+    "static_memory_mb": 256.0,
+    "orphan_node_count": 0
+  },
+  "phases": {
+    "day": {"node_count": 1900, "object_count": 7500, "resource_count": 200},
+    "event": {"node_count": 1900, "object_count": 7500, "resource_count": 200},
+    "night_map": {"node_count": 2100, "object_count": 8000, "resource_count": 250},
+    "battle": {"node_count": 2100, "object_count": 8000, "resource_count": 250}
+  }
+}

@@ -40,6 +40,7 @@ jobs:
           "${GODOT_BIN}" --headless --path . -s res://scripts/dev/story_pagination_ui_check.gd
           "${GODOT_BIN}" --headless --path . -s res://scripts/dev/gamepad_ui_check.gd
           "${GODOT_BIN}" --headless --path . -s res://scripts/dev/bgm_system_check.gd
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/diagnostic_bundle_check.gd
           "${GODOT_BIN}" --headless --path . -s res://scripts/dev/data_reference_check.gd
           "${GODOT_BIN}" --headless --path . -s res://scripts/dev/spec_regression.gd
       - name: Check patch whitespace
@@ -75,6 +76,7 @@ jobs:
           path: |
             full-check.log
             outputs/fuzz_failure.json
+            outputs/performance_report.json
           if-no-files-found: ignore
 
   release-audit:

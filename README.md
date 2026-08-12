@@ -53,6 +53,7 @@ Godot 4 用のプロトタイプです。
   - BGM / SE Audio Bus は接続済み
   - 45種のSE音源とシーン別再生処理を収録
   - タイトル / 昼 / 夜 / 通常戦 / エリート / ボス / 最終戦 / ED のBGM切替とクロスフェード基盤を収録。実音源は `data/bgm_tracks.json` の空パスへ後から割り当てる
+  - Config の「診断ZIPを出力」から、保存データ・本文・端末識別子を含まない動作環境、集計値、直近64操作の診断ファイルを作成可能
 - 手札 / ドロー / 捨て札 / エナジーを持つターン制カード戦闘
 - `encounter_templates.json` による複数敵戦闘
   - 通常戦 / エリート戦はテンプレート抽選で敵グループを開始
@@ -95,6 +96,7 @@ Godot 4 用のプロトタイプです。
 
 ## 開発検証
 - `scripts/dev/check.sh`: データ契約、全カード / 全レリック実行、保存復帰、ルート smoke
+- `scripts/dev/performance_budget_check.gd`: day / event / night map / battle のUI更新時間、Node・Object・Resource数、メモリ予算を検証し `outputs/performance_report.json` を生成
 - `scripts/dev/build_pixel_assets.py`: 全ランタイム画像を用途別の限定色ピクセル素材へ再生成・検証
 - `scripts/dev/pixel_landscape_qa.sh`: 1280×720の全15フェーズと戦闘境界ケースを撮影・回帰確認
 - `scripts/dev/windows_release_check.sh`: Windows設定、同梱素材、PCK、ライセンス、実行ファイルを検証

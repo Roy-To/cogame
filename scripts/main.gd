@@ -10,6 +10,9 @@ const StoryPaginatorClass = preload("res://scripts/ui/story_paginator.gd")
 const InputModeManagerClass = preload("res://scripts/core/input_mode_manager.gd")
 const BgmPlayerClass = preload("res://scripts/core/bgm_player.gd")
 const PhaseCommandBusClass = preload("res://scripts/core/phase_command_bus.gd")
+const DiagnosticRecorderClass = preload("res://scripts/core/diagnostic_recorder.gd")
+const DiagnosticBundleClass = preload("res://scripts/core/diagnostic_bundle.gd")
+const RuntimeDiagnosticsClass = preload("res://scripts/core/runtime_diagnostics.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -162,6 +165,8 @@ var bgm_player = null
 var story_paginator = StoryPaginatorClass.new()
 var input_mode_manager = InputModeManagerClass.new()
 var phase_command_bus = PhaseCommandBusClass.new()
+var diagnostic_recorder = DiagnosticRecorderClass.new()
+var runtime_diagnostics = null
 
 var state = null
 var director = null
@@ -463,6 +468,8 @@ func _ready() -> void:
 	add_child(se_player)
 	bgm_player = BgmPlayerClass.new()
 	add_child(bgm_player)
+	runtime_diagnostics = RuntimeDiagnosticsClass.new()
+	add_child(runtime_diagnostics)
 	_build_ui()
 	if OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
 		_start_slot_with_tutorial(int(OS.get_environment("COGAME_AUTO_LOAD_SLOT")), true, false)
@@ -747,7 +754,7 @@ func _cycle_battle_enemy_target(direction: int) -> void:
 		position = 0
 	else:
 		position = posmod(position + direction, living_indices.size())
-	phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": living_indices[position]})
+	_execute_phase_command({"cmd": "select_enemy_target", "arg": living_indices[position]})
 	director.save_run()
 	_play_se("se_ui_confirm", -5.0, 0.01)
 	_refresh_ui()
@@ -1939,13 +1946,13 @@ func _battle_pile_cards(pile_kind: String) -> Array:
 
 func _on_deck_overlay_close_pressed() -> void:
 	if deck_delete_mode and director != null and state != null and state.phase == "card_delete":
-		phase_command_bus.execute(director, state, {"cmd": "cancel_delete"})
+		_execute_phase_command({"cmd": "cancel_delete"})
 		director.save_run()
 		_hide_deck_overlay()
 		_refresh_ui()
 		return
 	if deck_upgrade_mode and director != null and state != null and state.phase == "card_upgrade":
-		phase_command_bus.execute(director, state, {"cmd": "cancel_upgrade"})
+		_execute_phase_command({"cmd": "cancel_upgrade"})
 		director.save_run()
 		_hide_deck_overlay()
 		_refresh_ui()
@@ -2181,7 +2188,7 @@ func _confirm_card_reward_selection() -> void:
 	var choice_index = card_reward_preview_choice
 	_play_se("se_reward_card", -1.0, 0.025)
 	_hide_deck_card_preview()
-	phase_command_bus.execute(director, state, {"cmd": "pick_card", "arg": choice_index})
+	_execute_phase_command({"cmd": "pick_card", "arg": choice_index})
 	director.save_run()
 	_refresh_ui()
 
@@ -2200,9 +2207,9 @@ func _confirm_deck_delete_selection() -> void:
 	deck_delete_selected_choice = -1
 	deck_upgrade_selected_choice = -1
 	if deck_upgrade_mode:
-		phase_command_bus.execute(director, state, {"cmd": "upgrade_card", "arg": choice_index})
+		_execute_phase_command({"cmd": "upgrade_card", "arg": choice_index})
 	else:
-		phase_command_bus.execute(director, state, {"cmd": "delete_card", "arg": choice_index})
+		_execute_phase_command({"cmd": "delete_card", "arg": choice_index})
 	director.save_run()
 	_hide_deck_overlay()
 	_refresh_ui()
@@ -2789,6 +2796,14 @@ func _build_config_panel(parent: Control) -> void:
 	_style_button(save_button, "memory")
 	save_button.pressed.connect(_save_and_close_config)
 	button_row.add_child(save_button)
+
+	var diagnostic_button = Button.new()
+	diagnostic_button.text = "診断ZIPを出力"
+	diagnostic_button.custom_minimum_size = Vector2(210, 52)
+	diagnostic_button.tooltip_text = "保存データや物語本文を含まない、動作環境・集計値・直近操作の診断ZIPを作成する。"
+	_style_button(diagnostic_button, "neutral")
+	diagnostic_button.pressed.connect(_export_diagnostic_bundle)
+	button_row.add_child(diagnostic_button)
 
 func _make_config_slider_row(parent: VBoxContainer, label_text: String, default_value: float) -> Dictionary:
 	var row = HBoxContainer.new()
@@ -5011,6 +5026,18 @@ func _save_and_close_config() -> void:
 		title_status_label.visible = true
 		title_status_label.text = "設定を保存しました。" if saved else "設定の保存に失敗しました。"
 
+func _export_diagnostic_bundle() -> void:
+	var metrics = runtime_diagnostics.snapshot() if runtime_diagnostics != null else {}
+	var output_path = DiagnosticBundleClass.default_output_path()
+	var result = DiagnosticBundleClass.export_zip(output_path, state, director, settings, diagnostic_recorder, metrics)
+	if bool(result.get("ok", false)):
+		config_status_label.text = "診断ZIPを保存しました。\n%s" % str(result.get("absolute_path", output_path))
+		_play_se("se_save_complete", -3.0, 0.02)
+	else:
+		diagnostic_recorder.record_warning(str(result.get("error", "diagnostic_export_failed")))
+		config_status_label.text = "診断ZIPを作成できませんでした。（%s）" % str(result.get("error", "unknown"))
+		_play_se("se_ui_locked", -2.0, 0.02)
+
 func _show_skip_tutorial_new_game_confirm() -> void:
 	if config_tutorial_skip_confirm_panel == null:
 		return
@@ -5479,7 +5506,7 @@ func _auto_advance_seen_event(event_id: String) -> void:
 		return
 	var before = _audio_snapshot()
 	_reset_event_choice_confirmation()
-	phase_command_bus.execute(director, state, {"cmd": "event_choice", "arg": 0})
+	_execute_phase_command({"cmd": "event_choice", "arg": 0})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "event_choice")
@@ -9885,6 +9912,22 @@ func _action_hint() -> String:
 		_:
 			return "画面下のボタンから現在フェーズの処理を進める。"
 
+func _execute_phase_command(command: Dictionary) -> bool:
+	if director == null or state == null:
+		return false
+	var before_phase = str(state.phase)
+	var rng_state = director.rng.state
+	var handled = phase_command_bus.execute(director, state, command)
+	if handled:
+		diagnostic_recorder.record_command(
+			before_phase,
+			str(command.get("cmd", "")),
+			command.get("arg"),
+			str(state.phase),
+			rng_state
+		)
+	return handled
+
 func _on_action_pressed(index: int) -> void:
 	if index >= current_actions.size() or director == null:
 		return
@@ -9922,7 +9965,7 @@ func _on_action_pressed(index: int) -> void:
 		var command_arg = item.get("arg")
 		if command == "final":
 			command_arg = str(command_arg) == "see"
-		handled = phase_command_bus.execute(director, state, {"cmd": command, "arg": command_arg})
+		handled = _execute_phase_command({"cmd": command, "arg": command_arg})
 	if not handled:
 		return
 	director.save_run()
@@ -10002,7 +10045,7 @@ func _on_route_node_pressed(index: int) -> void:
 		return
 	var before = _audio_snapshot()
 	_play_se("se_map_node_select", -1.0, 0.02)
-	phase_command_bus.execute(director, state, {"cmd": "night_node", "arg": index})
+	_execute_phase_command({"cmd": "night_node", "arg": index})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "night_node")
@@ -10013,7 +10056,7 @@ func _on_enemy_slot_pressed(slot_index: int) -> void:
 	var enemy_index = _enemy_index_for_slot_index(_battle_enemies(), slot_index)
 	if enemy_index < 0:
 		return
-	phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": enemy_index})
+	_execute_phase_command({"cmd": "select_enemy_target", "arg": enemy_index})
 	_refresh_ui()
 
 func _on_mobile_battle_enemy_pressed(button_index: int) -> void:
@@ -10024,7 +10067,7 @@ func _on_mobile_battle_enemy_pressed(button_index: int) -> void:
 	var enemy_index = int(mobile_battle_enemy_buttons[button_index].get_meta("enemy_index", -1))
 	if enemy_index < 0:
 		return
-	phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": enemy_index})
+	_execute_phase_command({"cmd": "select_enemy_target", "arg": enemy_index})
 	_refresh_ui()
 
 func _on_mobile_battle_card_drag_started(button_index: int) -> void:
@@ -10114,7 +10157,7 @@ func _finish_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 			state.log_event("敵対象のカードは使用する敵へドロップする。")
 			_refresh_ui()
 			return
-		phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": enemy_index})
+		_execute_phase_command({"cmd": "select_enemy_target", "arg": enemy_index})
 		var target_reason = _battle_card_unavailable_reason(card)
 		if target_reason != "":
 			state.log_event(target_reason)
@@ -10124,7 +10167,7 @@ func _finish_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 	mobile_battle_selected_card_index = -1
 	var before = _audio_snapshot()
 	_play_card_type_se(card)
-	phase_command_bus.execute(director, state, {"cmd": "battle_card", "arg": action_index})
+	_execute_phase_command({"cmd": "battle_card", "arg": action_index})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "battle_card")
@@ -10180,7 +10223,7 @@ func _on_mobile_battle_end_turn_pressed() -> void:
 			return
 	var before = _audio_snapshot()
 	_play_se("se_turn_end", -1.0, 0.015)
-	phase_command_bus.execute(director, state, {"cmd": "battle_end_turn"})
+	_execute_phase_command({"cmd": "battle_end_turn"})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "battle_end_turn")
