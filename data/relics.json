@@ -1,5 +1,38 @@
 [
   {
+    "id": "book_sleep_bookmark",
+    "name": "眠りの栞",
+    "pool": "book_reward",
+    "rarity": "memory",
+    "desc": "『睡眠と夢』読了の証。戦闘終了時、HP+1。",
+    "image_path": "res://assets/images/relics/book_sleep_bookmark.png",
+    "passive": {
+      "battle_end_heal_add": 1
+    }
+  },
+  {
+    "id": "book_key_bookmark",
+    "name": "境界の鍵栞",
+    "pool": "book_reward",
+    "rarity": "memory",
+    "desc": "『鍵と境界』読了の証。通常戦闘勝利時、MP+1。",
+    "image_path": "res://assets/images/relics/book_key_bookmark.png",
+    "passive": {
+      "common_win_mp_add": 1
+    }
+  },
+  {
+    "id": "book_mirror_bookmark",
+    "name": "鏡面の栞",
+    "pool": "book_reward",
+    "rarity": "memory",
+    "desc": "『鏡の章』読了の証。各戦闘で最初のパワー使用時、Block+2。",
+    "image_path": "res://assets/images/relics/book_mirror_bookmark.png",
+    "passive": {
+      "first_power_play_block_add": 2
+    }
+  },
+  {
     "id": "elite_blood_ring",
     "name": "血の指輪",
     "pool": "elite",
@@ -36,7 +69,7 @@
     "rarity": "common",
     "desc": "敵を倒すたび、MP+2。",
     "passive": {
-      "battle_win_mp_add": 2
+      "enemy_defeat_mp_add": 2
     }
   },
   {
@@ -69,9 +102,10 @@
     "name": "影の杯",
     "pool": "elite",
     "rarity": "uncommon",
-    "desc": "戦闘開始時、カード+1ドロー。",
+    "desc": "戦闘開始時カード+1ドロー。各戦闘で最初のパワー使用時、カードを1枚引く。",
     "passive": {
-      "battle_start_draw_add": 1
+      "battle_start_draw_add": 1,
+      "first_power_play_draw_add": 1
     }
   },
   {
@@ -94,10 +128,11 @@
     "name": "黒曜の羽根",
     "pool": "elite",
     "rarity": "rare",
-    "desc": "毎ターン開始時、25%でBlock+6。",
+    "desc": "毎ターン開始時25%でBlock+6。パワー使用時Block+4。",
     "passive": {
       "turn_start_block_roll_amount": 6,
-      "turn_start_block_roll_chance": 0.25
+      "turn_start_block_roll_chance": 0.25,
+      "power_play_block_add": 4
     }
   },
   {
@@ -115,9 +150,10 @@
     "name": "永劫の砂時計",
     "pool": "elite",
     "rarity": "rare",
-    "desc": "ターン開始時、敵単体に3ダメージ。",
+    "desc": "ターン開始時、敵単体に3ダメージ。パワー使用時、敵単体に4ダメージ。",
     "passive": {
-      "turn_start_enemy_damage": 3
+      "turn_start_enemy_damage": 3,
+      "power_play_enemy_damage": 4
     }
   },
   {
@@ -146,9 +182,10 @@
     "name": "古びた写真",
     "pool": "shop",
     "rarity": "common",
-    "desc": "戦闘開始時、Block+6。",
+    "desc": "戦闘開始時Block+6。各戦闘で最初のパワー使用時Block+4。",
     "passive": {
-      "battle_start_block_add": 6
+      "battle_start_block_add": 6,
+      "first_power_play_block_add": 4
     }
   },
   {
@@ -156,9 +193,9 @@
     "name": "小さな羅針盤",
     "pool": "shop",
     "rarity": "common",
-    "desc": "？マスイベントで敵が出現しなくなる。",
+    "desc": "夜イベントで発生する不意打ち戦闘を回避する。",
     "passive": {
-      "question_no_enemy": 1
+      "question_ambush_avoid": 1
     }
   },
   {
@@ -251,9 +288,70 @@
     "name": "虚夢のペンダント",
     "pool": "shop",
     "rarity": "rare",
-    "desc": "？マス報酬を2回選べる（良い効果のみ）。",
+    "desc": "夜イベントの報酬を2回選べる（良い効果のみ）。",
     "passive": {
       "question_bonus_positive_choices": 1
+    }
+  },
+  {
+    "id": "shared_worn_coin",
+    "name": "擦れた硬貨",
+    "pool": "shared",
+    "rarity": "common",
+    "desc": "通常戦闘勝利時、MP+1。",
+    "passive": {
+      "common_win_mp_add": 1
+    }
+  },
+  {
+    "id": "shared_mended_bandage",
+    "name": "縫い直した包帯",
+    "pool": "shared",
+    "rarity": "common",
+    "desc": "夜の開始時、HP+4回復。",
+    "passive": {
+      "night_start_heal_add": 4
+    }
+  },
+  {
+    "id": "shared_chipped_buckle",
+    "name": "欠けたバックル",
+    "pool": "shared",
+    "rarity": "common",
+    "desc": "防御カードのBlock+1。",
+    "passive": {
+      "block_card_block_add": 1
+    }
+  },
+  {
+    "id": "shared_smoke_bead",
+    "name": "煙色の数珠玉",
+    "pool": "shared",
+    "rarity": "common",
+    "desc": "毎ターン開始時25%でBlock+3。",
+    "passive": {
+      "turn_start_block_roll_amount": 3,
+      "turn_start_block_roll_chance": 0.25
+    }
+  },
+  {
+    "id": "shared_rusted_whetstone",
+    "name": "赤錆の砥石",
+    "pool": "shared",
+    "rarity": "uncommon",
+    "desc": "攻撃カードの与ダメ+1。",
+    "passive": {
+      "attack_damage_add": 1
+    }
+  },
+  {
+    "id": "shared_white_thimble",
+    "name": "白磁の指ぬき",
+    "pool": "shared",
+    "rarity": "uncommon",
+    "desc": "スキルカード使用時、HP+1回復。",
+    "passive": {
+      "skill_play_heal_add": 1
     }
   },
   {
@@ -358,9 +456,10 @@
     "name": "月影の護符",
     "pool": "boss_day4",
     "rarity": "boss",
-    "desc": "エナジー+1、防御カードブロック+2。",
+    "desc": "エナジー+1。スキルのブロック+2。パワー使用時Block+2。",
     "passive": {
-      "block_card_block_add": 2
+      "block_card_block_add": 2,
+      "power_play_block_add": 2
     },
     "on_gain_effects": [
       {
@@ -523,9 +622,10 @@
     "name": "魔導の羽根ペン",
     "pool": "boss_day6",
     "rarity": "boss",
-    "desc": "エナジー+1、スキルカード使用時HP+2回復。",
+    "desc": "エナジー+1。スキル使用時HP+2、パワー使用時HP+1回復。",
     "passive": {
-      "skill_play_heal_add": 2
+      "skill_play_heal_add": 2,
+      "power_play_heal_add": 1
     },
     "on_gain_effects": [
       {

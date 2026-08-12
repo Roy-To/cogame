@@ -1,0 +1,152 @@
+{
+  "format_version": 1,
+  "scope": "401 generated logical paths",
+  "status": "valid automatic conversion; manual polish recommended",
+  "curated_pixel_master_count": 16,
+  "manual_review_top_20": [
+    {
+      "priority_score": 100,
+      "logical_path": "res://assets/images/events/night/ev_night_abandoned_station.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/events/night/ev_night_abandoned_station.png",
+      "category": "event",
+      "reason": "missing bespoke event art; currently uses night corridor fallback",
+      "uses_fallback_or_alias": true
+    },
+    {
+      "priority_score": 100,
+      "logical_path": "res://assets/images/events/night/ev_night_half_open_locker.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/events/night/ev_night_half_open_locker.png",
+      "category": "event",
+      "reason": "missing bespoke event art; currently uses night corridor fallback",
+      "uses_fallback_or_alias": true
+    },
+    {
+      "priority_score": 100,
+      "logical_path": "res://assets/images/events/night/ev_night_receding_footsteps.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/events/night/ev_night_receding_footsteps.png",
+      "category": "event",
+      "reason": "missing bespoke event art; currently uses night corridor fallback",
+      "uses_fallback_or_alias": true
+    },
+    {
+      "priority_score": 100,
+      "logical_path": "res://assets/images/events/night/ev_night_wheelchair_tracks.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/events/night/ev_night_wheelchair_tracks.png",
+      "category": "event",
+      "reason": "missing bespoke event art; currently uses night corridor fallback",
+      "uses_fallback_or_alias": true
+    },
+    {
+      "priority_score": 95,
+      "logical_path": "res://assets/images/bosses/boss5_key_red_ward.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss5_key_red_ward.png",
+      "category": "boss",
+      "reason": "very low foreground luminance in a large boss slot",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 94,
+      "logical_path": "res://assets/images/bosses/boss5_keyring_shadow.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss5_keyring_shadow.png",
+      "category": "boss",
+      "reason": "low foreground luminance and fine key silhouettes",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 93,
+      "logical_path": "res://assets/images/bosses/boss4_endless_corridor.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss4_endless_corridor.png",
+      "category": "boss",
+      "reason": "dark nested architecture loses depth at battle scale",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 92,
+      "logical_path": "res://assets/images/bosses/boss7_fiction_smile.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss7_fiction_smile.png",
+      "category": "boss",
+      "reason": "dark fine linework is vulnerable to palette reduction",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 91,
+      "logical_path": "res://assets/images/bosses/boss1_alley_shadow.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss1_alley_shadow.png",
+      "category": "boss",
+      "reason": "dark cloak silhouette needs battle-background contrast review",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 90,
+      "logical_path": "res://assets/images/bosses/boss7_normal_denial.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss7_normal_denial.png",
+      "category": "boss",
+      "reason": "narrow pale silhouette needs edge cleanup at battle scale",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 89,
+      "logical_path": "res://assets/images/bosses/boss1_alley_caller.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss1_alley_caller.png",
+      "category": "boss",
+      "reason": "cloth fringe and thin limbs need edge cleanup",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 88,
+      "logical_path": "res://assets/images/bosses/boss4_corridor_gate.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/bosses/boss4_corridor_gate.png",
+      "category": "boss",
+      "reason": "dense mechanical rim needs sprite-scale readability review",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 87,
+      "logical_path": "res://assets/images/backgrounds/night_classroom.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/backgrounds/night_classroom.png",
+      "category": "background",
+      "reason": "low-contrast full-screen background",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 86,
+      "logical_path": "res://assets/images/backgrounds/night_phone.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/backgrounds/night_phone.png",
+      "category": "background",
+      "reason": "large dark areas may merge with HUD scrim",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 85,
+      "logical_path": "res://assets/images/backgrounds/yoru.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/backgrounds/yoru.png",
+      "category": "background",
+      "reason": "legacy full-screen fallback with low visual specificity",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 83,
+      "logical_path": "res://assets/images/backgrounds/night_stairwell.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/backgrounds/night_stairwell.png",
+      "category": "background",
+      "reason": "large flat dark wall needs pixel-cluster review",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 81,
+      "logical_path": "res://assets/images/backgrounds/battle_elite.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/backgrounds/battle_elite.png",
+      "category": "background",
+      "reason": "frequent large-area elite background",
+      "uses_fallback_or_alias": false
+    },
+    {
+      "priority_score": 80,
+      "logical_path": "res://assets/images/backgrounds/battle_final_normal.png",
+      "output_path": "res://assets/generated/pixel_runtime/images/backgrounds/battle_final_normal.png",
+      "category": "background",
+      "reason": "ending-route battle background deserves bespoke polish",
+      "uses_fallback_or_alias": false
+    }
+  ]
+}

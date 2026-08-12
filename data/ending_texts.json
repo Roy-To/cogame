@@ -1,38 +1,62 @@
 {
   "ed_hospital": {
     "title": "白い天井",
+    "result_label": "プロローグ完了",
+    "result_reason": "最初の夜を越えた。次のループから、記憶をたどる本編が始まる。",
     "text_file": "res://docs/ED_HOSPITAL.txt"
   },
   "ed_true_clear": {
     "title": "TRUE END",
+    "result_label": "クリア（TRUE）",
+    "result_reason": "痛みを含む記憶と向き合い、現実への帰還を選んだ。",
     "text_file": "res://docs/ED_TRUE_CLEAR.txt"
   },
   "ed_true_fail": {
-    "title": "TRUE失敗",
+    "title": "TRUE END・届かなかった朝",
+    "result_label": "敗北（TRUE）",
+    "result_reason": "記憶の本体へ届いたが、最後まで受け止めきれなかった。",
     "text_file": "res://docs/ED_TRUE_FAIL.txt"
   },
   "ed_normal_clear": {
     "title": "NORMAL END",
+    "result_label": "クリア（NORMAL）",
+    "result_reason": "すべてを解決せずとも、生きて朝へ戻ることを選んだ。",
     "text_file": "res://docs/ED_NORMAL_CLEAR.txt"
   },
   "ed_bad1": {
     "title": "沈む前に",
+    "result_label": "途中結末",
+    "result_reason": "夜を進む力が尽き、最終の扉へ届く前に立ち止まった。",
     "text_file": "res://docs/ED_BAD1.txt"
   },
   "ed_bad2": {
     "title": "届かなかった結末",
+    "result_label": "未到達",
+    "result_reason": "記憶をつなぎ止められず、結末が形になる前に夜が閉じた。",
     "text_file": "res://docs/ED_BAD2.txt"
   },
   "ed_fiction_clear": {
-    "title": "虚構完成ED",
+    "title": "FICTION END・完成した幸福",
+    "result_label": "特殊クリア（FICTION）",
+    "result_reason": "幸福な虚構は完成した。勝利として記録されるが、現実への帰還ではない。",
     "text_file": "res://docs/ED_FICTION_CLEAR.txt"
   },
   "ed_fiction_fail": {
-    "title": "虚構崩壊ED",
+    "title": "FICTION END・崩れた理想",
+    "result_label": "敗北（FICTION）",
+    "result_reason": "完成しかけた理想世界が崩れ、その内側に取り残された。",
     "text_file": "res://docs/ED_FICTION_FAIL.txt"
   },
+  "ed_secret_margin": {
+    "title": "SECRET END・余白の外",
+    "result_label": "隠し結末",
+    "result_reason": "三冊の記憶を読み、逆流の果てで、現実と虚構のどちらにも書かれていない場所へ出た。",
+    "text_file": "res://docs/ED_SECRET_MARGIN.txt"
+  },
   "ed_midrun_break": {
-    "title": "途中終了ED",
+    "title": "夜の途中で",
+    "result_label": "周回終了",
+    "result_reason": "この周回は道半ばで終わった。",
     "text_file": "res://docs/ED_MIDRUN_BREAK.txt"
   }
 }

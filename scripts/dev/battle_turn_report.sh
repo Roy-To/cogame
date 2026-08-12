@@ -6,7 +6,7 @@ cd "$ROOT_DIR"
 
 GODOT_BIN="${GODOT_BIN:-/Applications/Godot.app/Contents/MacOS/Godot}"
 SEEDS="${COGAME_BATTLE_REPORT_SEEDS:-101 202 303 404 505 606 707 808 909 1001}"
-SLOT="${COGAME_BATTLE_REPORT_SLOT:-1}"
+SLOT="${COGAME_BATTLE_REPORT_SLOT:-61}"
 
 if [[ ! -x "$GODOT_BIN" ]]; then
   echo "Godot executable not found: $GODOT_BIN" >&2

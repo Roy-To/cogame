@@ -25,7 +25,10 @@
           "target": "target"
         }
       ]
-    }
+    },
+    "role": "single_high_damage",
+    "target_label": "単体",
+    "reward_excluded": true
   },
   {
     "id": "def_defend",
@@ -53,7 +56,10 @@
           "target": "actor"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分",
+    "reward_excluded": true
   },
   {
     "id": "skl_breath",
@@ -89,7 +95,9 @@
           "amount": 1
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_quick_cut",
@@ -117,7 +125,101 @@
           "target": "target"
         }
       ]
-    }
+    },
+    "role": "single_low_cost",
+    "target_label": "単体"
+  },
+  {
+    "id": "atk_heavy_strike",
+    "name": "強撃",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 2,
+    "target": "target",
+    "tags": [],
+    "image_path": "res://assets/images/cards/atk_front_break.png",
+    "text": "敵単体に12ダメージ。脆弱1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 12,
+        "target": "target"
+      },
+      {
+        "op": "status_add",
+        "status": "vulnerable",
+        "stacks": 1,
+        "target": "target"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 16,
+          "target": "target"
+        },
+        {
+          "op": "status_add",
+          "status": "vulnerable",
+          "stacks": 1,
+          "target": "target"
+        }
+      ]
+    },
+    "role": "single_debuff",
+    "target_label": "単体"
+  },
+  {
+    "id": "skl_meditation",
+    "name": "瞑想",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "tags": [],
+    "image_path": "res://assets/images/cards/skl_tidy.png",
+    "text": "ブロック3。守勢2。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 3,
+        "target": "actor"
+      },
+      {
+        "op": "buff_add",
+        "buff_id": "defense",
+        "turns": 0,
+        "meta": {
+          "amount": 2
+        },
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 5,
+          "target": "actor"
+        },
+        {
+          "op": "buff_add",
+          "buff_id": "defense",
+          "turns": 0,
+          "meta": {
+            "amount": 3
+          },
+          "target": "actor"
+        }
+      ]
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "skl_focus",
@@ -151,7 +253,9 @@
           }
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_double_tap",
@@ -181,7 +285,9 @@
           "times": 2
         }
       ]
-    }
+    },
+    "role": "single_multi_hit",
+    "target_label": "単体多段"
   },
   {
     "id": "skl_small_rest",
@@ -209,7 +315,9 @@
           "target": "actor"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "skl_clear_mind",
@@ -247,7 +355,9 @@
           "amount": 1
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_nudge",
@@ -287,7 +397,9 @@
           "target": "target"
         }
       ]
-    }
+    },
+    "role": "single_debuff",
+    "target_label": "単体妨害"
   },
   {
     "id": "skl_wall",
@@ -315,7 +427,9 @@
           "target": "actor"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_heavy_blow",
@@ -343,7 +457,9 @@
           "target": "target"
         }
       ]
-    }
+    },
+    "role": "single_high_damage",
+    "target_label": "単体高火力"
   },
   {
     "id": "skl_tidy",
@@ -387,7 +503,9 @@
           }
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "skl_pocket_note",
@@ -429,7 +547,9 @@
           }
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_scratch_all",
@@ -437,14 +557,14 @@
     "type": "attack",
     "rarity": "uncommon",
     "cost": 2,
-    "target": "target",
+    "target": "all_enemies",
     "tags": [],
-    "text": "敵単体に14ダメージ。",
+    "text": "敵全体に7ダメージ。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 14,
-        "target": "target"
+        "amount": 7,
+        "target": "all_enemies"
       }
     ],
     "upgrade": {
@@ -453,11 +573,13 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 18,
-          "target": "target"
+          "amount": 9,
+          "target": "all_enemies"
         }
       ]
-    }
+    },
+    "role": "aoe_low_damage",
+    "target_label": "全体"
   },
   {
     "id": "skl_shallow_sleep",
@@ -493,7 +615,9 @@
           "target": "actor"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_expose",
@@ -501,20 +625,22 @@
     "type": "attack",
     "rarity": "uncommon",
     "cost": 1,
-    "target": "target",
+    "target": "back_enemy",
     "tags": [],
-    "text": "敵単体に7ダメージ。脆弱2。",
+    "text": "後列の敵に7ダメージ。脆弱2。",
     "effects": [
       {
         "op": "hp_damage",
         "amount": 7,
-        "target": "target"
+        "target": "back_enemy",
+        "can_target_back_row": true
       },
       {
         "op": "status_add",
         "status": "vulnerable",
         "stacks": 2,
-        "target": "target"
+        "target": "back_enemy",
+        "can_target_back_row": true
       }
     ],
     "upgrade": {
@@ -533,7 +659,10 @@
           "target": "target"
         }
       ]
-    }
+    },
+    "role": "backline_pierce",
+    "target_label": "後列可",
+    "can_target_back_row": true
   },
   {
     "id": "skl_steady",
@@ -573,7 +702,9 @@
           "target": "target"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_three_slices",
@@ -581,14 +712,14 @@
     "type": "attack",
     "rarity": "uncommon",
     "cost": 1,
-    "target": "target",
+    "target": "random_enemy",
     "tags": [],
-    "text": "敵単体に4ダメージ×3。",
+    "text": "ランダムな敵に4ダメージ×3。",
     "effects": [
       {
         "op": "hp_damage",
         "amount": 4,
-        "target": "target",
+        "target": "random_enemy",
         "times": 3
       }
     ],
@@ -599,11 +730,13 @@
         {
           "op": "hp_damage",
           "amount": 5,
-          "target": "target",
+          "target": "random_enemy",
           "times": 3
         }
       ]
-    }
+    },
+    "role": "random_multi_hit",
+    "target_label": "ランダム多段"
   },
   {
     "id": "rare_stillness",
@@ -655,7 +788,9 @@
           "target": "actor"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "rare_flash",
@@ -663,20 +798,20 @@
     "type": "attack",
     "rarity": "rare",
     "cost": 2,
-    "target": "target",
+    "target": "all_enemies",
     "tags": [],
-    "text": "敵単体に22ダメージ。弱体1。",
+    "text": "敵全体に10ダメージ。弱体1。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 22,
-        "target": "target"
+        "amount": 10,
+        "target": "all_enemies"
       },
       {
         "op": "status_add",
         "status": "weak",
         "stacks": 1,
-        "target": "target"
+        "target": "all_enemies"
       }
     ],
     "upgrade": {
@@ -685,17 +820,19 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 28,
-          "target": "target"
+          "amount": 13,
+          "target": "all_enemies"
         },
         {
           "op": "status_add",
           "status": "weak",
           "stacks": 1,
-          "target": "target"
+          "target": "all_enemies"
         }
       ]
-    }
+    },
+    "role": "aoe_debuff",
+    "target_label": "全体妨害"
   },
   {
     "id": "rare_anchor",
@@ -739,7 +876,9 @@
           "target": "actor"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "rare_last_stand",
@@ -783,7 +922,218 @@
           }
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
+  },
+  {
+    "id": "mem_morning_breath",
+    "name": "朝を待つ呼吸",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 1,
+    "target": "actor",
+    "tags": [
+      "memory",
+      "book_exclusive"
+    ],
+    "reward_excluded": true,
+    "image_path": "res://assets/images/cards/skl_shallow_sleep.png",
+    "text": "【記憶】ブロック10。カードを2枚引く。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 10,
+        "target": "actor"
+      },
+      {
+        "op": "draw",
+        "amount": 2
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "pressure_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 12
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 14,
+          "target": "actor"
+        },
+        {
+          "op": "draw",
+          "amount": 2
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "pressure_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 12
+        }
+      ]
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
+  },
+  {
+    "id": "mem_returning_key",
+    "name": "帰還の鍵",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 1,
+    "target": "actor",
+    "tags": [
+      "memory",
+      "book_exclusive"
+    ],
+    "reward_excluded": true,
+    "image_path": "res://assets/images/cards/mem_keyhole.png",
+    "text": "【記憶】ブロック10。カードを1枚引く。次ターンのエナジー+1。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 10,
+        "target": "actor"
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      },
+      {
+        "op": "buff_add",
+        "buff_id": "next_turn_energy_add",
+        "turns": 1,
+        "meta": {
+          "amount": 1
+        }
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "pressure_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 14
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 1,
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 14,
+          "target": "actor"
+        },
+        {
+          "op": "draw",
+          "amount": 1
+        },
+        {
+          "op": "buff_add",
+          "buff_id": "next_turn_energy_add",
+          "turns": 1,
+          "meta": {
+            "amount": 1
+          }
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "pressure_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 14
+        }
+      ]
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
+  },
+  {
+    "id": "mem_unwounded_world",
+    "name": "傷のない世界",
+    "type": "memory",
+    "rarity": "memory",
+    "cost": 2,
+    "target": "all_enemies",
+    "tags": [
+      "memory",
+      "book_exclusive"
+    ],
+    "reward_excluded": true,
+    "image_path": "res://assets/images/cards/mem_mirror_shard.png",
+    "text": "【記憶】敵全体に10ダメージ。弱体1。戦闘後、逆流+1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 10,
+        "target": "all_enemies"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "all_enemies"
+      }
+    ],
+    "after_combat_effects": [
+      {
+        "op": "pressure_add",
+        "amount": 1
+      },
+      {
+        "op": "st_add",
+        "amount": 14
+      }
+    ],
+    "upgrade": {
+      "name": "+",
+      "cost": 2,
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 13,
+          "target": "all_enemies"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 1,
+          "target": "all_enemies"
+        }
+      ],
+      "after_combat_effects": [
+        {
+          "op": "pressure_add",
+          "amount": 1
+        },
+        {
+          "op": "st_add",
+          "amount": 14
+        }
+      ]
+    },
+    "role": "aoe_debuff",
+    "target_label": "全体妨害"
   },
   {
     "id": "mem_closed_door",
@@ -833,7 +1183,9 @@
           "amount": 12
         }
       ]
-    }
+    },
+    "role": "single_finisher",
+    "target_label": "単体高火力"
   },
   {
     "id": "mem_pressing_hand",
@@ -903,7 +1255,9 @@
           "amount": 18
         }
       ]
-    }
+    },
+    "role": "single_debuff",
+    "target_label": "単体妨害"
   },
   {
     "id": "mem_white_light",
@@ -965,7 +1319,9 @@
           "amount": 14
         }
       ]
-    }
+    },
+    "role": "single_debuff",
+    "target_label": "単体妨害"
   },
   {
     "id": "mem_presence_behind",
@@ -973,22 +1329,24 @@
     "type": "memory",
     "rarity": "memory",
     "cost": 1,
-    "target": "target",
+    "target": "back_enemy",
     "tags": [
       "memory"
     ],
-    "text": "【記憶】敵単体に24ダメージ。弱体2。戦闘後、逆流+1。",
+    "text": "【記憶】後列の敵に20ダメージ。弱体2。戦闘後、逆流+1。",
     "effects": [
       {
         "op": "hp_damage",
-        "amount": 24,
-        "target": "target"
+        "amount": 20,
+        "target": "back_enemy",
+        "can_target_back_row": true
       },
       {
         "op": "status_add",
         "status": "weak",
         "stacks": 2,
-        "target": "target"
+        "target": "back_enemy",
+        "can_target_back_row": true
       }
     ],
     "after_combat_effects": [
@@ -1007,7 +1365,7 @@
       "effects": [
         {
           "op": "hp_damage",
-          "amount": 30,
+          "amount": 24,
           "target": "target"
         },
         {
@@ -1027,7 +1385,10 @@
           "amount": 12
         }
       ]
-    }
+    },
+    "role": "backline_pierce",
+    "target_label": "後列可",
+    "can_target_back_row": true
   },
   {
     "id": "mem_attendance_number",
@@ -1083,7 +1444,9 @@
           "amount": 16
         }
       ]
-    }
+    },
+    "role": "memory_or_special",
+    "target_label": "自分"
   },
   {
     "id": "mem_keyhole",
@@ -1145,7 +1508,9 @@
           "amount": 16
         }
       ]
-    }
+    },
+    "role": "memory_or_special",
+    "target_label": "自分"
   },
   {
     "id": "mem_antiseptic_smell",
@@ -1207,7 +1572,9 @@
           "amount": 10
         }
       ]
-    }
+    },
+    "role": "memory_or_special",
+    "target_label": "自分"
   },
   {
     "id": "mem_mirror_shard",
@@ -1215,22 +1582,22 @@
     "type": "memory",
     "rarity": "memory",
     "cost": 1,
-    "target": "target",
+    "target": "same_row",
     "tags": [
       "memory"
     ],
-    "text": "【記憶】敵単体に10ダメージ。脆弱1。戦闘後、逆流+1。",
+    "text": "【記憶】同列の敵に10ダメージ。脆弱1。戦闘後、逆流+1。",
     "effects": [
       {
         "op": "hp_damage",
         "amount": 10,
-        "target": "target"
+        "target": "same_row"
       },
       {
         "op": "status_add",
         "status": "vulnerable",
         "stacks": 1,
-        "target": "target"
+        "target": "same_row"
       }
     ],
     "after_combat_effects": [
@@ -1269,7 +1636,9 @@
           "amount": 12
         }
       ]
-    }
+    },
+    "role": "same_row_debuff",
+    "target_label": "列妨害"
   },
   {
     "id": "atk_hesitation",
@@ -1305,7 +1674,9 @@
           "amount": 1
         }
       ]
-    }
+    },
+    "role": "single_cycle",
+    "target_label": "単体"
   },
   {
     "id": "skl_fold_sheet",
@@ -1345,7 +1716,9 @@
           "target": "actor"
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "atk_alarm_spike",
@@ -1353,20 +1726,20 @@
     "type": "attack",
     "rarity": "uncommon",
     "cost": 1,
-    "target": "target",
+    "target": "front_enemy",
     "tags": [],
-    "text": "敵単体に8ダメージ。弱体1。",
+    "text": "前列全体に8ダメージ。弱体1。",
     "effects": [
       {
         "op": "hp_damage",
         "amount": 8,
-        "target": "target"
+        "target": "front_enemy"
       },
       {
         "op": "status_add",
         "status": "weak",
         "stacks": 1,
-        "target": "target"
+        "target": "front_enemy"
       }
     ],
     "upgrade": {
@@ -1385,7 +1758,9 @@
           "target": "target"
         }
       ]
-    }
+    },
+    "role": "front_attack",
+    "target_label": "前列"
   },
   {
     "id": "skl_spare_key",
@@ -1437,7 +1812,9 @@
           }
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "rare_pulse_check",
@@ -1473,7 +1850,9 @@
           "amount": 3
         }
       ]
-    }
+    },
+    "role": "defense_or_support",
+    "target_label": "自分"
   },
   {
     "id": "mem_alarm_echo",
@@ -1530,6 +1909,707 @@
           "op": "st_add",
           "amount": 10
         }
+      ]
+    },
+    "role": "memory_or_special",
+    "target_label": "単体"
+  },
+  {
+    "id": "atk_front_sweep",
+    "name": "前列を払う",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "front_enemy",
+    "target_label": "前列",
+    "role": "front_attack",
+    "text": "前列全体に8ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 8,
+        "target": "front_enemy"
+      }
+    ],
+    "upgrade": {
+      "text": "前列全体に11ダメージ。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 11,
+          "target": "front_enemy"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_row_echo",
+    "name": "横切る反響",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "same_row",
+    "target_label": "列",
+    "role": "row_attack",
+    "text": "対象と同じ列の敵に6ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 6,
+        "target": "same_row"
+      }
+    ],
+    "upgrade": {
+      "text": "対象と同じ列の敵に8ダメージ。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 8,
+          "target": "same_row"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_back_probe",
+    "name": "奥を探る",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "back_enemy",
+    "target_label": "後列可",
+    "role": "backline_pierce",
+    "can_target_back_row": true,
+    "text": "後列の敵に9ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 9,
+        "target": "back_enemy",
+        "can_target_back_row": true
+      }
+    ],
+    "upgrade": {
+      "text": "後列の敵に12ダメージ。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 12,
+          "target": "back_enemy",
+          "can_target_back_row": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_group_flinch",
+    "name": "一斉に怯ませる",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "all_enemies",
+    "target_label": "全体妨害",
+    "role": "aoe_debuff",
+    "text": "敵全体に弱体1。ブロック5。",
+    "effects": [
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "all_enemies"
+      },
+      {
+        "op": "block_add",
+        "amount": 5,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "text": "敵全体に弱体1。ブロック8。",
+      "effects": [
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 1,
+          "target": "all_enemies"
+        },
+        {
+          "op": "block_add",
+          "amount": 8,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_scatter_needles",
+    "name": "散らばる針",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "random_enemy",
+    "target_label": "ランダム多段",
+    "role": "random_multi_hit",
+    "text": "ランダムな敵に3ダメージ×3。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 3,
+        "target": "random_enemy",
+        "times": 3
+      }
+    ],
+    "upgrade": {
+      "text": "ランダムな敵に4ダメージ×3。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 4,
+          "target": "random_enemy",
+          "times": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_guarded_step",
+    "name": "庇いながら進む",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "target",
+    "target_label": "単体+防御",
+    "role": "block_attack",
+    "text": "敵単体に5ダメージ。ブロック5。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 5,
+        "target": "target"
+      },
+      {
+        "op": "block_add",
+        "amount": 5,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "text": "敵単体に7ダメージ。ブロック7。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 7,
+          "target": "target"
+        },
+        {
+          "op": "block_add",
+          "amount": 7,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_line_cut",
+    "name": "列を切る",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "same_row",
+    "target_label": "列",
+    "role": "row_attack",
+    "text": "対象と同じ列の敵に5ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 5,
+        "target": "same_row"
+      }
+    ],
+    "upgrade": {
+      "text": "対象と同じ列の敵に7ダメージ。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 7,
+          "target": "same_row"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_front_break",
+    "name": "前列崩し",
+    "type": "attack",
+    "rarity": "common",
+    "cost": 1,
+    "target": "front_enemy",
+    "target_label": "前列",
+    "role": "front_attack",
+    "text": "前列全体に6ダメージ。脆弱1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 6,
+        "target": "front_enemy"
+      },
+      {
+        "op": "status_add",
+        "status": "vulnerable",
+        "stacks": 1,
+        "target": "front_enemy"
+      }
+    ],
+    "upgrade": {
+      "text": "前列全体に8ダメージ。脆弱1。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 8,
+          "target": "front_enemy"
+        },
+        {
+          "op": "status_add",
+          "status": "vulnerable",
+          "stacks": 1,
+          "target": "front_enemy"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_back_lantern",
+    "name": "奥の灯り",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "back_enemy",
+    "target_label": "後列可",
+    "role": "backline_pierce",
+    "can_target_back_row": true,
+    "text": "後列の敵に8ダメージ。弱体1。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 8,
+        "target": "back_enemy",
+        "can_target_back_row": true
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "back_enemy",
+        "can_target_back_row": true
+      }
+    ],
+    "upgrade": {
+      "text": "後列の敵に11ダメージ。弱体1。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 11,
+          "target": "back_enemy",
+          "can_target_back_row": true
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 1,
+          "target": "back_enemy",
+          "can_target_back_row": true
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_lowest_finish",
+    "name": "ほころびを突く",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "lowest_hp_enemy",
+    "target_label": "低HP",
+    "role": "execution",
+    "text": "HPが最も低い敵に11ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 11,
+        "target": "lowest_hp_enemy"
+      }
+    ],
+    "upgrade": {
+      "text": "HPが最も低い敵に15ダメージ。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 15,
+          "target": "lowest_hp_enemy"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_loud_noise",
+    "name": "大きな物音",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 2,
+    "target": "all_enemies",
+    "target_label": "全体",
+    "role": "aoe_low_damage",
+    "text": "敵全体に8ダメージ。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 8,
+        "target": "all_enemies"
+      }
+    ],
+    "upgrade": {
+      "text": "敵全体に11ダメージ。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 11,
+          "target": "all_enemies"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_row_screen",
+    "name": "列の遮蔽",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "target_label": "自分",
+    "role": "defense_or_support",
+    "text": "ブロック8。前列全体に弱体1。",
+    "effects": [
+      {
+        "op": "block_add",
+        "amount": 8,
+        "target": "actor"
+      },
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "front_enemy"
+      }
+    ],
+    "upgrade": {
+      "text": "ブロック11。前列全体に弱体1。",
+      "effects": [
+        {
+          "op": "block_add",
+          "amount": 11,
+          "target": "actor"
+        },
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 1,
+          "target": "front_enemy"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_back_warning",
+    "name": "背後注意",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "back_enemy",
+    "target_label": "後列可",
+    "role": "backline_control",
+    "can_target_back_row": true,
+    "text": "後列の敵に弱体2。カードを1枚引く。",
+    "effects": [
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 2,
+        "target": "back_enemy",
+        "can_target_back_row": true
+      },
+      {
+        "op": "draw",
+        "amount": 1
+      }
+    ],
+    "upgrade": {
+      "text": "後列の敵に弱体2。カードを2枚引く。",
+      "effects": [
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 2,
+          "target": "back_enemy",
+          "can_target_back_row": true
+        },
+        {
+          "op": "draw",
+          "amount": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_all_breathe",
+    "name": "みんな黙らせる",
+    "type": "skill",
+    "rarity": "rare",
+    "cost": 2,
+    "target": "all_enemies",
+    "target_label": "全体妨害",
+    "role": "aoe_debuff",
+    "text": "敵全体に弱体1と脆弱1。ブロック8。",
+    "effects": [
+      {
+        "op": "status_add",
+        "status": "weak",
+        "stacks": 1,
+        "target": "all_enemies"
+      },
+      {
+        "op": "status_add",
+        "status": "vulnerable",
+        "stacks": 1,
+        "target": "all_enemies"
+      },
+      {
+        "op": "block_add",
+        "amount": 8,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "text": "敵全体に弱体2と脆弱1。ブロック10。",
+      "effects": [
+        {
+          "op": "status_add",
+          "status": "weak",
+          "stacks": 2,
+          "target": "all_enemies"
+        },
+        {
+          "op": "status_add",
+          "status": "vulnerable",
+          "stacks": 1,
+          "target": "all_enemies"
+        },
+        {
+          "op": "block_add",
+          "amount": 10,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_many_scratches",
+    "name": "無数の傷",
+    "type": "attack",
+    "rarity": "rare",
+    "cost": 2,
+    "target": "random_enemy",
+    "target_label": "ランダム多段",
+    "role": "random_multi_hit",
+    "text": "ランダムな敵に4ダメージ×5。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 4,
+        "target": "random_enemy",
+        "times": 5
+      }
+    ],
+    "upgrade": {
+      "text": "ランダムな敵に5ダメージ×5。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 5,
+          "target": "random_enemy",
+          "times": 5
+        }
+      ]
+    }
+  },
+  {
+    "id": "atk_guard_pierce",
+    "name": "隙間を抜ける",
+    "type": "attack",
+    "rarity": "rare",
+    "cost": 1,
+    "target": "highest_attack_enemy",
+    "target_label": "高攻撃",
+    "role": "threat_pick",
+    "text": "攻撃力が最も高い敵に12ダメージ。ブロック6。",
+    "effects": [
+      {
+        "op": "hp_damage",
+        "amount": 12,
+        "target": "highest_attack_enemy"
+      },
+      {
+        "op": "block_add",
+        "amount": 6,
+        "target": "actor"
+      }
+    ],
+    "upgrade": {
+      "text": "攻撃力が最も高い敵に16ダメージ。ブロック8。",
+      "effects": [
+        {
+          "op": "hp_damage",
+          "amount": 16,
+          "target": "highest_attack_enemy"
+        },
+        {
+          "op": "block_add",
+          "amount": 8,
+          "target": "actor"
+        }
+      ]
+    }
+  },
+  {
+    "id": "skl_ready_stance",
+    "name": "臨戦態勢",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "target_label": "自分",
+    "role": "offense_setup",
+    "text": "ブロック3。攻勢2。",
+    "effects": [
+      {"op": "block_add", "amount": 3, "target": "actor"},
+      {"op": "buff_add", "buff_id": "offense", "turns": 0, "meta": {"amount": 2}, "target": "actor"}
+    ],
+    "upgrade": {
+      "text": "ブロック5。攻勢3。",
+      "effects": [
+        {"op": "block_add", "amount": 5, "target": "actor"},
+        {"op": "buff_add", "buff_id": "offense", "turns": 0, "meta": {"amount": 3}, "target": "actor"}
+      ]
+    }
+  },
+  {
+    "id": "atk_rising_combo",
+    "name": "畳みかける",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 2,
+    "target": "target",
+    "target_label": "単体多段",
+    "role": "single_multi_hit",
+    "text": "敵単体に3ダメージ×4。",
+    "effects": [
+      {"op": "hp_damage", "amount": 3, "times": 4, "target": "target"}
+    ],
+    "upgrade": {
+      "text": "敵単体に4ダメージ×4。",
+      "effects": [
+        {"op": "hp_damage", "amount": 4, "times": 4, "target": "target"}
+      ]
+    }
+  },
+  {
+    "id": "atk_press_advantage",
+    "name": "先手を取る",
+    "type": "attack",
+    "rarity": "uncommon",
+    "cost": 1,
+    "target": "target",
+    "target_label": "単体",
+    "role": "offense_setup",
+    "text": "敵単体に7ダメージ。その後、攻勢2。",
+    "effects": [
+      {"op": "hp_damage", "amount": 7, "target": "target"},
+      {"op": "buff_add", "buff_id": "offense", "turns": 0, "meta": {"amount": 2}, "target": "actor"}
+    ],
+    "upgrade": {
+      "text": "敵単体に10ダメージ。その後、攻勢3。",
+      "effects": [
+        {"op": "hp_damage", "amount": 10, "target": "target"},
+        {"op": "buff_add", "buff_id": "offense", "turns": 0, "meta": {"amount": 3}, "target": "actor"}
+      ]
+    }
+  },
+  {
+    "id": "skl_brace",
+    "name": "身構える",
+    "type": "skill",
+    "rarity": "common",
+    "cost": 1,
+    "target": "actor",
+    "target_label": "自分",
+    "role": "defense_setup",
+    "text": "守勢2。その後、ブロック4。",
+    "effects": [
+      {"op": "buff_add", "buff_id": "defense", "turns": 0, "meta": {"amount": 2}, "target": "actor"},
+      {"op": "block_add", "amount": 4, "target": "actor"}
+    ],
+    "upgrade": {
+      "text": "守勢3。その後、ブロック5。",
+      "effects": [
+        {"op": "buff_add", "buff_id": "defense", "turns": 0, "meta": {"amount": 3}, "target": "actor"},
+        {"op": "block_add", "amount": 5, "target": "actor"}
+      ]
+    }
+  },
+  {
+    "id": "skl_double_barrier",
+    "name": "二重防壁",
+    "type": "skill",
+    "rarity": "uncommon",
+    "cost": 2,
+    "target": "actor",
+    "target_label": "自分",
+    "role": "defense_payoff",
+    "text": "ブロック5を2回得る。",
+    "effects": [
+      {"op": "block_add", "amount": 5, "target": "actor"},
+      {"op": "block_add", "amount": 5, "target": "actor"}
+    ],
+    "upgrade": {
+      "text": "ブロック7を2回得る。",
+      "effects": [
+        {"op": "block_add", "amount": 7, "target": "actor"},
+        {"op": "block_add", "amount": 7, "target": "actor"}
+      ]
+    }
+  },
+  {
+    "id": "atk_unyielding_step",
+    "name": "不退の一歩",
+    "type": "attack",
+    "rarity": "rare",
+    "cost": 2,
+    "target": "target",
+    "target_label": "単体＋自分",
+    "role": "block_attack",
+    "text": "攻勢2。守勢2。敵単体に8ダメージ。ブロック6。",
+    "effects": [
+      {"op": "buff_add", "buff_id": "offense", "turns": 0, "meta": {"amount": 2}, "target": "actor"},
+      {"op": "buff_add", "buff_id": "defense", "turns": 0, "meta": {"amount": 2}, "target": "actor"},
+      {"op": "hp_damage", "amount": 8, "target": "target"},
+      {"op": "block_add", "amount": 6, "target": "actor"}
+    ],
+    "upgrade": {
+      "text": "攻勢3。守勢3。敵単体に10ダメージ。ブロック8。",
+      "effects": [
+        {"op": "buff_add", "buff_id": "offense", "turns": 0, "meta": {"amount": 3}, "target": "actor"},
+        {"op": "buff_add", "buff_id": "defense", "turns": 0, "meta": {"amount": 3}, "target": "actor"},
+        {"op": "hp_damage", "amount": 10, "target": "target"},
+        {"op": "block_add", "amount": 8, "target": "actor"}
       ]
     }
   }

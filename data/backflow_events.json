@@ -3,45 +3,52 @@
   "day_weights": {
     "1": {
       "mp_leak": 55,
-      "curse": 15,
-      "enemy_warp": 30,
-      "forced_event": 0
+      "vulnerable": 20,
+      "weak": 15,
+      "sedate": 10,
+      "combat_curse": 0
     },
     "2": {
       "mp_leak": 50,
-      "curse": 20,
-      "enemy_warp": 25,
-      "forced_event": 5
+      "vulnerable": 20,
+      "weak": 15,
+      "sedate": 10,
+      "combat_curse": 5
     },
     "3": {
       "mp_leak": 42,
-      "curse": 22,
-      "enemy_warp": 26,
-      "forced_event": 10
+      "vulnerable": 22,
+      "weak": 14,
+      "sedate": 12,
+      "combat_curse": 10
     },
     "4": {
       "mp_leak": 36,
-      "curse": 28,
-      "enemy_warp": 22,
-      "forced_event": 14
+      "vulnerable": 24,
+      "weak": 13,
+      "sedate": 13,
+      "combat_curse": 14
     },
     "5": {
       "mp_leak": 32,
-      "curse": 30,
-      "enemy_warp": 20,
-      "forced_event": 18
+      "vulnerable": 24,
+      "weak": 12,
+      "sedate": 14,
+      "combat_curse": 18
     },
     "6": {
       "mp_leak": 26,
-      "curse": 34,
-      "enemy_warp": 18,
-      "forced_event": 22
+      "vulnerable": 25,
+      "weak": 12,
+      "sedate": 15,
+      "combat_curse": 22
     },
     "7": {
       "mp_leak": 20,
-      "curse": 38,
-      "enemy_warp": 12,
-      "forced_event": 30
+      "vulnerable": 26,
+      "weak": 10,
+      "sedate": 14,
+      "combat_curse": 30
     }
   },
   "mp_leak_amount_by_day": {

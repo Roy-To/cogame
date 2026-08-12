@@ -9,14 +9,14 @@
     "atk_strike",
     "atk_strike",
     "atk_strike",
-    "atk_strike",
     "def_defend",
     "def_defend",
     "def_defend",
     "def_defend",
-    "def_defend",
-    "skl_breath",
-    "atk_quick_cut"
+    "atk_line_cut",
+    "atk_heavy_strike",
+    "skl_meditation",
+    "skl_breath"
   ],
   "shop": {
     "remove_cost_mp": 15,
@@ -30,8 +30,8 @@
     "buy_relic_rare_cost_mp": 40
   },
   "nap": {
-    "base_mp_gain": 2,
-    "dream_chance": 0.15
+    "base_mp_gain": 4,
+    "dream_chance": 0.25
   },
   "defeat": {
     "base_mp_loss": 8,

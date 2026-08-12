@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cogame.local/schemas/encounter-catalog.schema.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "kind", "slots"],
+    "properties": {
+      "id": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/id"},
+      "kind": {"enum": ["common", "elite", "boss", "final"]},
+      "weight": {"type": "number", "exclusiveMinimum": 0},
+      "slots": {
+        "type": "array", "minItems": 1, "maxItems": 5,
+        "items": {
+          "type": "object",
+          "required": ["slot_index", "row", "column", "enemy_id"],
+          "properties": {
+            "slot_index": {"type": "integer", "minimum": 0, "maximum": 4},
+            "row": {"enum": ["front", "back"]},
+            "column": {"enum": ["left", "center", "right"]},
+            "enemy_id": {"type": "string", "minLength": 1}
+          },
+          "additionalProperties": true
+        }
+      }
+    },
+    "additionalProperties": true
+  }
+}

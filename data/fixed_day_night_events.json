@@ -10,8 +10,8 @@
       "once_per_run": true,
       "allow_in_first_loop": true,
       "variants": {
-        "first_loop": {"title": "白い天井", "text_blocks": [{"speaker": null, "lines": ["天井が白い。目を開けるたび、ここがどこだったのか少しだけ遅れて思い出す。"]}]},
-        "loop_2_plus": {"title": "また、ここ", "text_blocks": [{"speaker": "ナオ", "lines": ["......また、ここ。", "病院なんかじゃない。", "わたしは、閉じ込められてるだけ......"]}]}
+        "first_loop": {"title": "いつもの朝", "text_blocks": [{"speaker": null, "lines": ["目覚ましを止めて、見慣れた自分の部屋で目を開ける。", "カーテンの隙間から、朝の光が細く差し込んでいた。", "昨夜も妙な夢を見た気がする。でも、顔を洗うころにはほとんど思い出せなくなっていた。"]}]},
+        "loop_2_plus": {"title": "また、ここ", "text_blocks": [{"speaker": null, "lines": ["目を開けた瞬間、またここだと思った。", "看護師「おはようございます。気分はどうですか」", "同じ声を知っている。けれど、知っているはずの理由だけが思い出せない。"]}]}
       },
       "effects": [],
       "set_flags": [],
@@ -46,8 +46,8 @@
       "once_per_run": true,
       "allow_in_first_loop": true,
       "variants": {
-        "first_loop": {"title": "白い匂い", "text_blocks": [{"speaker": null, "lines": ["風の向きが変わって、消毒の匂いが鼻の奥を刺した。"]}]},
-        "loop_2_plus": {"title": "昨日の夢の影", "text_blocks": [{"speaker": "ナオ", "lines": ["昨日の夢の......影が、まだ残ってる。", "頭が痛い......うまく、考えられない......"]}]}
+        "first_loop": {"title": "夢のあと", "text_blocks": [{"speaker": null, "lines": ["カーテンを開けると、昨日と変わらない朝の景色があった。", "朝食を口に運びながら、昨夜の夢を思い出そうとする。", "長い廊下を歩いていた気がするのに、どこへ向かっていたのかだけが思い出せない。"]}]},
+        "loop_2_plus": {"title": "昨日の夢の影", "text_blocks": [{"speaker": null, "lines": ["昨日の夢の影が、まだ瞼の裏に残っている。頭が重く、考えがまとまらない。", "看護師「眠れなかった？　記録しておきますね」", "ペン先が紙を擦る音だけが、妙にはっきり聞こえた。"]}]}
       },
       "effects": [],
       "set_flags": [],
@@ -82,8 +82,8 @@
       "once_per_run": true,
       "allow_in_first_loop": true,
       "variants": {
-        "first_loop": {"title": "呼ばれた気がした", "text_blocks": [{"speaker": null, "lines": ["誰かに名前を呼ばれた気がして振り返る。でも、誰もいない。"]}]},
-        "loop_2_plus": {"title": "診察室", "text_blocks": [{"speaker": "医師", "lines": ["薬を続ければ、症状は少しずつ落ち着いていきます"]}, {"speaker": "ナオ", "lines": ["落ち着くんじゃない。力を奪うつもりなんだ"]}]}
+        "first_loop": {"title": "書き残す", "text_blocks": [{"speaker": null, "lines": ["机の引き出しから、使いかけのノートを見つけた。", "夢は朝になるたび薄れていく。なら、覚えているうちに書いておけばいい。", "最初のページに日付を書き、昨夜見た扉の番号を思い出そうとした。"]}]},
+        "loop_2_plus": {"title": "診察室", "text_blocks": [{"speaker": null, "lines": ["診察室の時計の音を数えながら、医師の言葉を待つ。", "医師「薬を続ければ、症状は少しずつ落ち着いていきます」", "落ち着く、という言葉が胸に引っかかる。力を奪われるだけではないのか。"]}]}
       },
       "effects": [],
       "set_flags": [],
@@ -118,8 +118,8 @@
       "once_per_run": true,
       "allow_in_first_loop": true,
       "variants": {
-        "first_loop": {"title": "同じ角", "text_blocks": [{"speaker": null, "lines": ["角を曲がったはずなのに、また同じ看板が見える。歩数だけが増える。"]}]},
-        "loop_2_plus": {"title": "全部揃えれば", "text_blocks": [{"speaker": "保護者", "lines": ["何でも全部揃えれば解決するなんて、思い込みすぎないで"]}, {"speaker": "ナオ", "lines": ["やっぱり、全部集めればいいんだ"]}]}
+        "first_loop": {"title": "いつもの道", "text_blocks": [{"speaker": null, "lines": ["買い物に出る。見慣れた角を曲がり、いつもの道を歩く。", "横断歩道の向こうに、夢で見たのと同じ人影が立っていた気がした。", "信号が青に変わったときには、そこにはもう誰もいなかった。"]}]},
+        "loop_2_plus": {"title": "足りないもの", "text_blocks": [{"speaker": null, "lines": ["枕元に、集めた記録を並べる。空白があるたび、そこを埋めなければならない気がする。", "看護師「一度に全部思い出そうとしなくて大丈夫ですよ」", "それでも、足りない一つが答えなのだという考えを振り払えない。"]}]}
       },
       "effects": [],
       "set_flags": [],
@@ -154,8 +154,8 @@
       "once_per_run": true,
       "allow_in_first_loop": true,
       "variants": {
-        "first_loop": {"title": "鍵の音", "text_blocks": [{"speaker": null, "lines": ["どこかで鍵束が鳴った。手の中が空なのに、握りしめた気がした。"]}]},
-        "loop_2_plus": {"title": "退院", "text_blocks": [{"speaker": "医師", "lines": ["今の状態で無理に退院すれば、症状はもっと悪くなります"]}, {"speaker": "ナオ", "lines": ["退院させたくないだけでしょ"]}]}
+        "first_loop": {"title": "昼下がり", "text_blocks": [{"speaker": null, "lines": ["洗濯物を取り込み、冷蔵庫の中身を確かめる。変わり映えのしない昼下がり。", "玄関の外で鍵の鳴る音がして、なぜか胸がざわついた。", "扉を開けても、廊下には誰もいなかった。夢の続きを見ているような気がした。"]}]},
+        "loop_2_plus": {"title": "閉じた扉", "text_blocks": [{"speaker": null, "lines": ["医師「今の状態で無理に退院すれば、症状はもっと悪くなります」", "正しい説明なのかもしれない。けれど、閉じた扉と鍵の音を思い出すと、ここに留めるための言葉にも聞こえる。"]}]}
       },
       "effects": [],
       "set_flags": [],
@@ -190,8 +190,8 @@
       "once_per_run": true,
       "allow_in_first_loop": true,
       "variants": {
-        "first_loop": {"title": "鏡のひび", "text_blocks": [{"speaker": null, "lines": ["鏡の端に、昨日はなかったはずの細いひびが走っている。"]}]},
-        "loop_2_plus": {"title": "少しずつ", "text_blocks": [{"speaker": "看護師", "lines": ["焦らなくていいのよ。少しずつでいいから"]}, {"speaker": "ナオ", "lines": ["少しだけ、そうかもしれないって思った"]}]}
+        "first_loop": {"title": "鏡のひび", "text_blocks": [{"speaker": null, "lines": ["洗面台の鏡に、昨日はなかったはずの細いひびが走っている。", "指でなぞろうとして、触れる直前で手を止めた。", "鏡から目を離しても、ひびの形だけが頭に残った。今夜も同じ夢を見る気がした。"]}]},
+        "loop_2_plus": {"title": "少しずつ", "text_blocks": [{"speaker": null, "lines": ["看護師「焦らなくていいんです。今すぐ全部わからなくても大丈夫」", "すぐには信じられない。それでも、急がなくていいという言葉を、今日は否定せずに聞いていた。"]}]}
       },
       "effects": [],
       "set_flags": [],
@@ -226,8 +226,8 @@
       "once_per_run": true,
       "allow_in_first_loop": true,
       "variants": {
-        "first_loop": {"title": "低い太陽", "text_blocks": [{"speaker": null, "lines": ["朝なのに、太陽が妙に低い位置にある気がする。影が長い。"]}]},
-        "loop_2_plus": {"title": "受け止める", "text_blocks": [{"speaker": "医師", "lines": ["退院を考えられるかどうかは、君自身の状態次第です"]}, {"speaker": "ナオ", "lines": ["......わたしは......"]}]}
+        "first_loop": {"title": "低い太陽", "text_blocks": [{"speaker": null, "lines": ["窓の外を見る。朝なのに、太陽が妙に低い。長い影が部屋の床まで届いている。", "いつもの一日を始めるはずなのに、今日は何かが終わるような気がした。", "夢の奥で待っている白い光を、今夜こそ確かめなければならない。"]}]},
+        "loop_2_plus": {"title": "受け止める", "text_blocks": [{"speaker": null, "lines": ["医師「退院を考えるうえで大事なのは、今の状態を自分でどう受け止めるかです」", "白い机の上に手を置く。何を失い、何を覚えているのか。今度は誰かの答えではなく、自分の言葉を探す。"]}]}
       },
       "effects": [],
       "set_flags": [],

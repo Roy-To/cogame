@@ -1,0 +1,25 @@
+CoGame - Third-Party Notices
+============================
+
+This distribution includes the following font software.
+
+Noto Sans JP Variable
+---------------------
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font
+Name "Source".
+
+Licensed under the SIL Open Font License, Version 1.1. The complete
+license text is distributed as licenses/OFL-NotoSansJP.txt and is also
+embedded in the application package as assets/fonts/OFL-NotoSansJP.txt.
+
+x12y16pxMaruMonica (MaruMonica)
+--------------------------------
+Copyright 2021 hicc.
+
+The font may be bundled with and used in commercial games. The complete
+Japanese license and attribution text is distributed as
+licenses/x12y16pxMaruMonica_LICENSE.txt and is also embedded in the
+application package as assets/fonts/x12y16pxMaruMonica_LICENSE.txt.
+
+The application artwork under assets/generated/pixel_prototype was
+created specifically for this project using OpenAI image generation.

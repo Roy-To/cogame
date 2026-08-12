@@ -104,7 +104,7 @@ Answer these as design/spec decisions, not code patches:
    - `retire_count >= 3` causes bad/instant outcomes.
 
 5. Should MemoryChoices stay as the main route-shaping lever?
-   - `seal`: safer, lowers ST pressure.
+   - `seal`: safer, lowers 逆流値 pressure.
    - `touch`: TRUE-facing, increases Touch and small distortion.
    - `write`: FICTION-facing, increases distortion.
 

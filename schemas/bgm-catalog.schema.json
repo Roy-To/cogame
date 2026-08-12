@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cogame.local/schemas/bgm-catalog.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "tracks", "contexts"],
+  "properties": {
+    "version": {"const": 1},
+    "tracks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "loop", "resume"],
+        "properties": {
+          "path": {"type": "string"},
+          "loop": {"type": "boolean"},
+          "resume": {"type": "boolean"},
+          "volume_db": {"type": "number", "minimum": -60, "maximum": 12}
+        }
+      }
+    },
+    "contexts": {
+      "type": "object",
+      "required": ["title", "day", "night", "battle", "final", "ending"],
+      "additionalProperties": {"type": "string", "minLength": 1}
+    }
+  }
+}

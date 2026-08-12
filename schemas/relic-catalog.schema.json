@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cogame.local/schemas/relic-catalog.schema.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "pool", "rarity", "desc"],
+    "properties": {
+      "id": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/id"},
+      "name": {"type": "string", "minLength": 1},
+      "pool": {"type": "string", "minLength": 1},
+      "rarity": {"type": "string", "minLength": 1},
+      "desc": {"type": "string", "minLength": 1},
+      "image_path": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/resource_path"},
+      "passive": {"type": "object", "minProperties": 1}
+    },
+    "additionalProperties": true
+  }
+}

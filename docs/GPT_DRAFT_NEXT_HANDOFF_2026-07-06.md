@@ -147,9 +147,9 @@ Question:
 
 Current values:
 
-- `seal`: ST -20, MP +5
-- `touch`: ST +45, MP +15, Touch +1, Distortion +1
-- `write`: ST +15, MP +10, Distortion +3
+- `seal`: 逆流値 -20, MP +5
+- `touch`: 逆流値 +45, MP +15, Touch +1, Distortion +1
+- `write`: 逆流値 +15, MP +10, Distortion +3
 
 Current recommendation from previous GPT pass:
 
@@ -159,7 +159,7 @@ What GPT should decide now:
 
 - Whether to keep this draft, close it as no-op, or make a small ready tuning item.
 - If tuning is recommended, specify exact numeric changes and the route behavior it should produce.
-- Consider TRUE/FICTION accessibility, ST pressure, MP economy, and hidden distortion clarity.
+- Consider TRUE/FICTION accessibility, 逆流値 pressure, MP economy, and hidden distortion clarity.
 
 ### DRAFT-NEXT-004: Ending Text Consistency Review
 

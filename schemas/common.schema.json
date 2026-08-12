@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cogame.local/schemas/common.schema.json",
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "pattern": "^[a-zA-Z0-9_?+-]+$"},
+    "resource_path": {"type": "string", "pattern": "^res://"},
+    "effect": {
+      "type": "object",
+      "required": ["op"],
+      "properties": {
+        "op": {
+          "enum": [
+            "base_energy_add", "block_add", "buff_add", "card_add", "card_upgrade",
+            "distortion_add", "distortion_sub", "draw", "energy_add", "event_ambush",
+            "flag_add", "hand_discard_random", "hp_damage", "hp_heal", "max_hp_add",
+            "mp_add", "pressure_add", "queue_backflow_roll", "st_add", "st_sub",
+            "status_add", "status_remove"
+          ]
+        },
+        "amount": {"type": "number"},
+        "count": {"type": "integer", "minimum": 0},
+        "times": {"type": "integer", "minimum": 1},
+        "stacks": {"type": "integer"},
+        "target": {
+          "enum": [
+            "actor", "target", "none", "all_enemies", "front_enemy", "same_row",
+            "back_enemy", "lowest_hp_enemy", "highest_attack_enemy", "random_enemy"
+          ]
+        },
+        "status": {"type": "string", "minLength": 1},
+        "status_id": {"type": "string", "minLength": 1},
+        "card_id": {"type": "string", "minLength": 1},
+        "flag_id": {"type": "string", "minLength": 1},
+        "buff_id": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "minLength": 1},
+        "encounter_template_id": {"type": "string", "minLength": 1},
+        "effects": {"type": "array", "items": {"$ref": "#/$defs/effect"}},
+        "meta": {"type": "object"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"op": {"enum": ["hp_damage", "hp_heal", "block_add", "draw", "energy_add", "mp_add", "pressure_add", "st_add", "st_sub", "max_hp_add", "base_energy_add", "distortion_add", "distortion_sub"]}}},
+          "then": {"required": ["amount"]}
+        },
+        {
+          "if": {"properties": {"op": {"const": "card_add"}}},
+          "then": {"required": ["card_id"]}
+        },
+        {
+          "if": {"properties": {"op": {"enum": ["status_add", "status_remove"]}}},
+          "then": {"anyOf": [{"required": ["status"]}, {"required": ["status_id"]}]}
+        },
+        {
+          "if": {"properties": {"op": {"const": "flag_add"}}},
+          "then": {"required": ["flag_id"]}
+        },
+        {
+          "if": {"properties": {"op": {"const": "buff_add"}}},
+          "then": {"required": ["buff_id"]}
+        }
+      ],
+      "additionalProperties": true
+    },
+    "condition": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["stat_cmp", "flag_has", "flag_not", "chance", "any", "all"]},
+        "stat": {"type": "string"},
+        "cmp": {"enum": ["==", "!=", ">", ">=", "<", "<="]},
+        "value": {},
+        "flag": {"type": "string"},
+        "chance": {"type": "number", "minimum": 0, "maximum": 1},
+        "conditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}}
+      },
+      "additionalProperties": true
+    },
+    "choice": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "label": {"type": "string", "minLength": 1},
+        "effects": {"type": "array", "items": {"$ref": "#/$defs/effect"}},
+        "conditions": {"type": "array", "items": {"$ref": "#/$defs/condition"}},
+        "goto": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "action": {
+      "type": "object",
+      "required": ["intent", "effects"],
+      "properties": {
+        "intent": {"enum": ["attack", "defend", "buff", "debuff", "heal", "special", "mixed"]},
+        "effects": {"type": "array", "items": {"$ref": "#/$defs/effect"}}
+      },
+      "additionalProperties": true
+    }
+  }
+}

@@ -2,10 +2,12 @@
 
 Godot 4 用のプロトタイプです。
 
+画像・音声・フォントは Git LFS で管理する。初回取得前に `git lfs install` を実行する。
+
 ## 今回の更新
 - `/Users/tozawa/Downloads/memory_night_pack.zip` の `data/` と `docs/` を取り込み
 - JSON 駆動の進行に変更
-- 昼 2 行動、夜テンプレート、ST 発火型の逆流、ボスメモリ選択、ラスボス分岐、エンディング判定を追加
+- 昼 2 行動、夜テンプレート、逆流値発火型の逆流、ボスメモリ選択、ラスボス分岐、エンディング判定を追加
 - 実カード戦闘と自動保存を追加
 
 ## 含まれるもの
@@ -18,6 +20,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/core/run_director.gd`: ゲーム進行ロジック
 - `scripts/dev/simulate_run.gd`: 1 周自動検証
 - `scripts/dev/spec_regression.gd`: 仕様境界値の回帰検証
+- `scripts/dev/encounter_template_report.sh`: encounter template 別の戦闘ターン / 被ダメ / 敗北率レポート
 - `data/*.json`: ZIP から取り込んだゲームデータ
 - `docs/ED_*.txt`: エンディング本文
 - `docs/GAME_SPEC.md`: 人間向け仕様メモ
@@ -28,24 +31,45 @@ Godot 4 用のプロトタイプです。
 - 昼の 2 行動制
 - `walk / nap / chores / shop / book` の昼イベント
 - `day_schedule.json` に基づく夜ルート進行
-- `C / ? / E? / BOSS / FINAL` ノード進行
+- `C / ? / E? / CHEST / BOSS / FINAL` ノード進行
+  - 最初の列は全候補から選択可能。以降は一部の道だけが接続され、先のマスから逆算して入口を選ぶ疎なルート構造
+  - 中間マスは行き止まりにせず、宝箱 / ボス / 最終扉には直前の全ルートから合流可能
   - `E?` は確認フェーズを挟まず、危険候補列としてエリート / 戦闘 / 夜イベント / 小休止へ直接接続
+  - Day1 / 3 / 5 は既存ルート終端の後に宝箱が追加され、レリック3択を1つ獲得
 - タイトル画面と 3 スロットのセーブ導線
-  - 新規開始時にチュートリアルをプレイするか選べる
+  - New Game 時に `Normal（推奨）` / `Hard` を選択。Normal は物語・ボス・宝箱を維持した短い夜ルート、Hard は現行のフルルート
+  - New Game はラン進行だけを初期化し、チュートリアル完走などのプロフィール記録を保持
+  - チュートリアル完走後の New Game は本編ルールの Loop2 から開始
+  - 未完走中は Config のロック解除で本編へ移行でき、完走または解除後は Config からチュートリアルを再プレイ可能
   - チュートリアルありの場合のみ Loop1 の病院ルート固定
+- Config 画面
+  - Master / BGM / SE 音量、表示モード、ウィンドウサイズ、演出速度、既読イベント短縮を設定可能
+  - 周回短縮は Loop3 以降で既読1択イベントを自動処理し、既読の分岐選択は確認を1段省略。Loop1〜2と未読イベントは通常表示
+  - Normal の Loop2 は基礎夜ルートを使用し、Hard の Loop2 は各夜に追加候補列を持つ。Loop3 以降は両モードとも、ボス・エリート・宝箱を維持しつつ重複する通常戦列を各夜最大1つ省略。失う通常戦MPは自動補填
+  - ラン中のフォーカスされた実プレイ時間をフェーズ別に保存し、エンディングで総時間・戦闘時間・物語選択時間を表示
+  - 完走履歴を最大100件保持し、終了画面でLoop2とLoop3以降の平均時間・平均戦闘数を比較。Configでは両グループの平均と直近5周をいつでも確認可能
+  - 選択モードをランセーブ・タイトル要約・完走履歴へ保存し、Continueでは再選択せず復元
+  - `user://settings.json` に保存し、セーブスロットとは独立して起動時に反映
+  - BGM / SE Audio Bus は接続済み
+  - 45種のSE音源とシーン別再生処理を収録
+  - タイトル / 昼 / 夜 / 通常戦 / エリート / ボス / 最終戦 / ED のBGM切替とクロスフェード基盤を収録。実音源は `data/bgm_tracks.json` の空パスへ後から割り当てる
 - 手札 / ドロー / 捨て札 / エナジーを持つターン制カード戦闘
+- `encounter_templates.json` による複数敵戦闘
+  - 通常戦 / エリート戦はテンプレート抽選で敵グループを開始
+  - `target / all_enemies / front_enemy / same_row / back_enemy / lowest_hp_enemy / highest_attack_enemy / random_enemy` の対象ルールに対応
+  - 複数敵の HP / Block / 状態 / 行動順 / 選択対象を保存復帰
 - ステータスバー、ルート表示、ログ、戦闘意図を分けた UI
 - `cards.json` / `curses.json` の `effects`, `on_draw_effects`, `battle_start_effects`, `end_turn_effects` の一部反映
 - `cards.json` / `curses.json` ベースの開始デッキと報酬
 - 追加カード、追加敵、追加昼イベント、追加夜イベント
-- `backflow_events.json` ベースの ST 発火型逆流と Day 別の逆流テーブル
+- `backflow_events.json` ベースの逆流値発火型逆流と Day 別の逆流テーブル
 - 逆流の強制イベント / 敵歪みキューの保存と復帰
 - `seal / touch / write` のボスメモリ選択
   - `data/memory_choices.json` で Day2 / Day4 / Day6 の文言と効果を管理
-  - `seal`: ST -20、MP +5
-  - `touch`: ST +45、MP +15、Touch +1、Distortion +1
-  - `write`: ST +15、MP +10、Distortion +3
-- 3回読了型の読書進行
+  - `seal`: 逆流値 -20、MP +5
+  - `touch`: 逆流値 +45、MP +15、Touch +1、Distortion +1
+  - `write`: 逆流値 +15、MP +10、Distortion +3
+- 2回読了型の読書進行
   - 読書行動のたびに読む本を選べる
   - 読書コマンド上で各本の残り読書回数を表示
   - 毎回 MP +2
@@ -55,24 +79,64 @@ Godot 4 用のプロトタイプです。
   - Loop1 / Loop2+ の本文差分に対応
 - 高価格版ショップ経済
   - カード 12 / 18 MP、削除 15 MP、強化 10 MP、レリック 20 / 30 / 40 MP
+  - ショップとエリートは通常12 / アンコモン10 / レア8の共有レリックプールを使用し、入手先ごとに排出率が異なる
 - イベント選択肢はラベル上に主な効果を事前表示
 - カード報酬とショップのカード候補は tooltip でカード効果を確認可能
-- 内部パラメータ `Distortion` と ST によるラスボス分岐 / 逆流管理
-- Day7 の `TRUE / NORMAL / 虚構 / BAD1 / BAD2` 分岐
+- 内部パラメータ `Distortion` と逆流値によるラスボス分岐 / 逆流管理
+- Day7 の `TRUE / NORMAL / 虚構 / BAD1 / BAD2` 分岐と、三冊読了・高歪み・逆流25回で開く隠し結末
 - FINAL 敗北時はリタイア処理せず、ルート専用EDへ直行
-- 勝敗 / 即時終了を含む 9 種エンディング
+- 勝敗 / 即時終了を含む 10 種エンディング
 - `ending_rules.json` / `ending_texts.json` ベースのエンディング表示
 - `user://saves/slot_1.json` などへの自動保存
+  - 前世代を `.bak` に保持し、primary JSON 破損時は自動復旧
   - 保存 JSON は `version / slot_id / profile / run / meta` 構造
   - `profile` には `tutorial_cleared`, `seen_endings`, `statistics` も保持
   - 旧 `state` ベース save と旧 `user://run_save.json` は migration して読込
 
+## 開発検証
+- `scripts/dev/check.sh`: データ契約、全カード / 全レリック実行、保存復帰、ルート smoke
+- `scripts/dev/build_pixel_assets.py`: 全ランタイム画像を用途別の限定色ピクセル素材へ再生成・検証
+- `scripts/dev/pixel_landscape_qa.sh`: 1280×720の全15フェーズと戦闘境界ケースを撮影・回帰確認
+- `scripts/dev/windows_release_check.sh`: Windows設定、同梱素材、PCK、ライセンス、実行ファイルを検証
+- `scripts/dev/repeat_run_tempo_report.sh`: 同一seedのLoop2/3を比較し、実行時間・操作step・戦闘数・通常戦数を集計
+- `scripts/dev/run_mode_tempo_report.sh`: 同一seedのNormal/Hardを比較し、操作step・戦闘数・最終MP・デッキ・レリックを集計
+- `scripts/dev/package_windows_release.sh`: EXE・ライセンス・第三者表記を配布用ZIPへまとめ、SHA-256を生成
+- `scripts/dev/ai_content_report.sh`: AI プロファイル別勝率、デッキ傾向、カード / レリック取得率
+- `scripts/dev/special_behavior_report.sh`: 敵 special 別ターン数、被ダメ、発動ログ、敗北率
+- `scripts/dev/route_margin_report.sh`: ルート条件の到達余裕度
+- `scripts/dev/long_run_report.sh`: 100 seed 以上の長時間勝率検証
+- `scripts/dev/content_meta_report.sh`: カード提示/取得/使用/強化、パワー発動ターン、レリック所持/パワー連携発動量を集計
+- `scripts/dev/build_web_assets.mjs`: 原本画像を保持したまま、Web版専用の縮小 WebP を `assets_web/images/` と `assets_web/generated/` に生成
+
+## Windows リリース候補
+
+Windows版は1280×720横画面・`pixel_art_prototype`有効・x86-64・PCK埋め込みで書き出す。Godot 4.6のWindows export template導入後、次のコマンドで検査と実ビルドをまとめて実行できる。
+
+```bash
+COGAME_WINDOWS_EXPORT=1 scripts/dev/windows_release_check.sh
+```
+
+成果物は `build/windows/CoGame.exe`。同じフォルダの `THIRD_PARTY_NOTICES.txt` と `licenses/` を一緒に配布する。
+
+配布ZIPは次で作成する。
+
+```bash
+scripts/dev/package_windows_release.sh
+```
+
+Web版は `Web Mobile Test` プリセットで `build/web/` へ書き出した後、次で通常配布用・itch用ZIPとSHA-256を作成する。
+
+```bash
+scripts/dev/package_web_release.sh
+```
+
 ## まだ簡略化している部分
 - UI 演出、立ち絵、マップ分岐表示の強化
+- BGM 実音源の選定・ループ加工と `data/bgm_tracks.json` への割り当て
 - データ DSL の完全対応
-- 複数敵や対象選択を前提にした戦闘拡張
+- カード、レリック、敵の最終アート・名称とリリース向け最終数値
 
 ## 次の有力候補
-1. セーブスロットとリセット導線を追加する
-2. 対象選択付きカードと複数敵戦闘へ拡張する
+1. `encounter_template_report.sh` の結果を使って通常敵 / エリート敵の最終数値を調整する
+2. カード / レリック確定後に 1000 seed の最終レポートを取る
 3. 昼イベントと夜イベントの演出を UI に載せる

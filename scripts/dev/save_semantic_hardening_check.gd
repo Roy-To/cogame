@@ -1,0 +1,185 @@
+extends SceneTree
+
+const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
+const RunStateClass = preload("res://scripts/core/run_state.gd")
+
+const SEMANTIC_SLOT = 95
+const FUTURE_SLOT = 94
+
+var failures = []
+
+
+func _init() -> void:
+	_test_verified_legacy_migration()
+	var manager = SaveManagerClass.new()
+	manager.suppress_recovery_warning = true
+	_test_semantic_primary_falls_back_to_backup(manager)
+	_test_future_save_is_rejected_without_rewrite(manager)
+	_test_hybrid_payload_uses_legacy_state(manager)
+	_test_enemy_defeat_effect_round_trip()
+
+	if not failures.is_empty():
+		for failure in failures:
+			push_error(str(failure))
+		quit(1)
+		return
+	print("Save semantic hardening checks: ok")
+	quit()
+
+
+func _test_semantic_primary_falls_back_to_backup(manager) -> void:
+	var primary_path = manager._slot_path(SEMANTIC_SLOT)
+	var backup_path = manager._backup_slot_path(SEMANTIC_SLOT)
+	var original_primary = _snapshot_file(primary_path)
+	var original_backup = _snapshot_file(backup_path)
+	manager.delete_save(SEMANTIC_SLOT)
+
+	_expect(manager.save_game({"profile": {}, "run": {"day": 2}, "meta": {}}, SEMANTIC_SLOT), "semantic fallback fixture first write succeeds")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 6}, "meta": {}}, SEMANTIC_SLOT), "semantic fallback fixture second write succeeds")
+	_write_text(primary_path, JSON.stringify({"foo": 1}))
+	var invalid_primary = FileAccess.get_file_as_string(primary_path)
+	_expect(manager.has_save(SEMANTIC_SLOT), "a semantic-invalid primary does not hide a valid backup")
+	_expect(int(manager.load_game(SEMANTIC_SLOT).get("run", {}).get("day", 0)) == 2, "a semantic-invalid primary falls back to the valid backup")
+	_expect(FileAccess.get_file_as_string(primary_path) == invalid_primary, "reading preserves the semantic-invalid primary")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 3}, "meta": {}}, SEMANTIC_SLOT), "saving after semantic recovery succeeds")
+	_expect(int(manager.load_game(SEMANTIC_SLOT).get("run", {}).get("day", 0)) == 3, "saving after semantic recovery installs a valid primary")
+	_expect(int(_read_json(backup_path).get("run", {}).get("day", 0)) == 2, "saving after semantic recovery preserves the last valid backup")
+
+	manager.delete_save(SEMANTIC_SLOT)
+	_restore_file(primary_path, original_primary)
+	_restore_file(backup_path, original_backup)
+
+
+func _test_future_save_is_rejected_without_rewrite(manager) -> void:
+	var primary_path = manager._slot_path(FUTURE_SLOT)
+	var backup_path = manager._backup_slot_path(FUTURE_SLOT)
+	var original_primary = _snapshot_file(primary_path)
+	var original_backup = _snapshot_file(backup_path)
+	manager.delete_save(FUTURE_SLOT)
+
+	_expect(manager.save_game({"profile": {}, "run": {"day": 2}, "meta": {}}, FUTURE_SLOT), "future-version fixture first write succeeds")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 6}, "meta": {}}, FUTURE_SLOT), "future-version fixture second write succeeds")
+	var future_text = JSON.stringify({
+		"version": SaveManagerClass.SAVE_VERSION + 1,
+		"profile": {},
+		"run": {"day": 7},
+		"meta": {}
+	})
+	_write_text(primary_path, future_text)
+	var backup_before = FileAccess.get_file_as_string(backup_path)
+	_expect(manager.has_save(FUTURE_SLOT), "a valid backup remains available beside a future primary")
+	_expect(int(manager.load_game(FUTURE_SLOT).get("run", {}).get("day", 0)) == 2, "a future primary falls back to a supported backup")
+	_expect(not manager.save_game({"profile": {}, "run": {"day": 4}, "meta": {}}, FUTURE_SLOT), "autosave refuses to overwrite a future primary")
+	_expect(FileAccess.get_file_as_string(primary_path) == future_text, "future primary remains byte-for-byte unchanged")
+	_expect(FileAccess.get_file_as_string(backup_path) == backup_before, "future-version rejection preserves the backup")
+
+	_write_text(primary_path, backup_before)
+	_write_text(backup_path, future_text)
+	_expect(not manager.save_game({"profile": {}, "run": {"day": 4}, "meta": {}}, FUTURE_SLOT), "autosave refuses to overwrite a future backup")
+	_expect(FileAccess.get_file_as_string(primary_path) == backup_before, "future backup rejection preserves the supported primary")
+	_expect(FileAccess.get_file_as_string(backup_path) == future_text, "future backup remains byte-for-byte unchanged")
+
+	manager.delete_save(FUTURE_SLOT)
+	_restore_file(primary_path, original_primary)
+	_restore_file(backup_path, original_backup)
+
+
+func _test_hybrid_payload_uses_legacy_state(manager) -> void:
+	var normalized = manager.normalize_payload({
+		"version": 5,
+		"state": {"day": 6, "phase": "night_map", "hp": 12, "deck": [{"id": "atk_strike"}]},
+		"meta": {"day": 1}
+	}, SEMANTIC_SLOT)
+	_expect(int(normalized.get("run", {}).get("day", 0)) == 6, "state/meta hybrid migrates the legacy state instead of an empty run")
+	_expect(int(normalized.get("run", {}).get("hp", 0)) == 12, "state/meta hybrid preserves legacy run values")
+	_expect(str(normalized.get("meta", {}).get("phase", "")) == "night_map", "state/meta hybrid rebuilds summary metadata from the legacy state")
+
+
+func _test_enemy_defeat_effect_round_trip() -> void:
+	var state = RunStateClass.new()
+	state.enemy_defeat_effect_serial = 9
+	state.last_enemy_defeat_effect = {"enemy_id": "enemy_test", "damage": 14}
+	state.pending_enemy_defeat_effects = [{"serial": 8}, {"serial": 9}]
+	var restored = RunStateClass.new()
+	restored.from_dict(state.to_dict())
+	_expect(restored.enemy_defeat_effect_serial == 9, "enemy defeat effect serial survives a run-state round trip")
+	_expect(restored.last_enemy_defeat_effect == state.last_enemy_defeat_effect, "last enemy defeat effect survives a run-state round trip")
+	_expect(restored.pending_enemy_defeat_effects == state.pending_enemy_defeat_effects, "pending enemy defeat effects survive a run-state round trip")
+
+
+func _test_verified_legacy_migration() -> void:
+	var primary_path = "user://saves/slot_1.json"
+	var backup_path = "%s.bak" % primary_path
+	var legacy_path = SaveManagerClass.LEGACY_SAVE_PATH
+	var original_primary = _snapshot_file(primary_path)
+	var original_backup = _snapshot_file(backup_path)
+	var original_legacy = _snapshot_file(legacy_path)
+	_remove_file(primary_path)
+	_remove_file(backup_path)
+	_remove_file(legacy_path)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
+	_write_text(legacy_path, JSON.stringify({
+		"version": 5,
+		"state": {"day": 4, "phase": "night_map", "hp": 31},
+		"meta": {"day": 1}
+	}))
+
+	var manager = SaveManagerClass.new()
+	_expect(not FileAccess.file_exists(legacy_path), "verified legacy migration removes the source only after success")
+	_expect(FileAccess.file_exists(primary_path), "verified legacy migration creates the current slot")
+	var migrated = manager.load_game(1)
+	_expect(int(migrated.get("version", 0)) == SaveManagerClass.SAVE_VERSION, "legacy migration writes the current save version")
+	_expect(int(migrated.get("run", {}).get("day", 0)) == 4, "legacy migration preserves the legacy run state")
+
+	_remove_file(primary_path)
+	_write_text(legacy_path, JSON.stringify({"foo": 1}))
+	var invalid_legacy_text = FileAccess.get_file_as_string(legacy_path)
+	SaveManagerClass.new()
+	_expect(not FileAccess.file_exists(primary_path), "invalid legacy data does not create a current save")
+	_expect(FileAccess.get_file_as_string(legacy_path) == invalid_legacy_text, "failed legacy validation preserves the source byte-for-byte")
+
+	_remove_file(primary_path)
+	_remove_file(backup_path)
+	_remove_file(legacy_path)
+	_restore_file(primary_path, original_primary)
+	_restore_file(backup_path, original_backup)
+	_restore_file(legacy_path, original_legacy)
+
+
+func _snapshot_file(path: String) -> Dictionary:
+	return {
+		"exists": FileAccess.file_exists(path),
+		"content": FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	}
+
+
+func _restore_file(path: String, snapshot: Dictionary) -> void:
+	if bool(snapshot.get("exists", false)):
+		_write_text(path, str(snapshot.get("content", "")))
+	else:
+		_remove_file(path)
+
+
+func _remove_file(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _write_text(path: String, content: String) -> void:
+	var file = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		failures.append("failed to open fixture path: %s" % path)
+		return
+	file.store_string(content)
+	file.flush()
+	file = null
+
+
+func _read_json(path: String) -> Dictionary:
+	var value = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return value if typeof(value) == TYPE_DICTIONARY else {}
+
+
+func _expect(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)

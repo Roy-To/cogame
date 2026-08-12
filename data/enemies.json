@@ -31,7 +31,11 @@
       "a_swipe",
       "a_swipe",
       "a_glare"
-    ]
+    ],
+    "combat_role": "front_attacker",
+    "preferred_row": "front",
+    "guarding": true,
+    "image_path": "res://assets/images/enemies/enm_small_shadow.png"
   },
   {
     "id": "enm_whisper",
@@ -65,7 +69,10 @@
       "a_sink",
       "a_prick",
       "a_prick"
-    ]
+    ],
+    "combat_role": "back_debuffer",
+    "preferred_row": "back",
+    "image_path": "res://assets/images/enemies/enm_whisper.png"
   },
   {
     "id": "enm_paper_doll",
@@ -80,6 +87,11 @@
             "op": "block_add",
             "amount": 8,
             "target": "actor"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
           }
         ]
       },
@@ -98,7 +110,12 @@
       "a_fold",
       "a_poke",
       "a_poke"
-    ]
+    ],
+    "combat_role": "front_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "taunt": false,
+    "image_path": "res://assets/images/enemies/enm_paper_doll.png"
   },
   {
     "id": "enm_fluorescent",
@@ -131,6 +148,11 @@
             "status": "weak",
             "stacks": 1,
             "target": "target"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
           }
         ]
       }
@@ -138,7 +160,10 @@
     "pattern": [
       "a_flicker",
       "a_buzz"
-    ]
+    ],
+    "combat_role": "back_disruptor",
+    "preferred_row": "back",
+    "image_path": "res://assets/images/enemies/enm_fluorescent.png"
   },
   {
     "id": "enm_key_piece",
@@ -163,6 +188,11 @@
             "op": "block_add",
             "amount": 6,
             "target": "actor"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
           }
         ]
       }
@@ -171,7 +201,10 @@
       "a_ping",
       "a_shine",
       "a_ping"
-    ]
+    ],
+    "combat_role": "back_support",
+    "preferred_row": "back",
+    "image_path": "res://assets/images/enemies/enm_key_piece.png"
   },
   {
     "id": "enm_mirror_shard",
@@ -194,9 +227,14 @@
         "effects": [
           {
             "op": "status_add",
-            "status": "reflect",
-            "stacks": 2,
+            "status": "pursuit",
+            "stacks": 1,
             "target": "actor"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
           }
         ]
       }
@@ -207,7 +245,10 @@
       "a_cut"
     ],
     "distortion_on_win_chance": 0.2,
-    "distortion_on_win_amount": 1
+    "distortion_on_win_amount": 1,
+    "combat_role": "back_charger",
+    "preferred_row": "back",
+    "image_path": "res://assets/images/enemies/enm_mirror_shard.png"
   },
   {
     "id": "elv_corridor_guard",
@@ -256,7 +297,12 @@
       "a_hit",
       "a_plate",
       "a_shove"
-    ]
+    ],
+    "combat_role": "elite_front_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "taunt": true,
+    "image_path": "res://assets/images/enemies/elv_corridor_guard.png"
   },
   {
     "id": "elv_white_order",
@@ -307,7 +353,10 @@
       "a_check",
       "a_inject",
       "a_pulse"
-    ]
+    ],
+    "combat_role": "elite_back_debuffer",
+    "preferred_row": "back",
+    "image_path": "res://assets/images/enemies/elv_white_order.png"
   },
   {
     "id": "elv_keyring",
@@ -354,7 +403,8 @@
         "unlock_block_req": 14,
         "unlock_count": 1
       }
-    ]
+    ],
+    "image_path": "res://assets/images/enemies/elv_keyring.png"
   },
   {
     "id": "elv_mirror_roomlet",
@@ -409,7 +459,8 @@
         "dmg_per_charge": 3,
         "dmg_cap": 24
       }
-    ]
+    ],
+    "image_path": "res://assets/images/enemies/elv_mirror_roomlet.png"
   },
   {
     "id": "enm_curtain_breath",
@@ -453,7 +504,8 @@
       "a_brush",
       "a_wrap",
       "a_press"
-    ]
+    ],
+    "image_path": "res://assets/images/enemies/enm_curtain_breath.png"
   },
   {
     "id": "enm_rollcall_mark",
@@ -500,7 +552,8 @@
       "a_hide"
     ],
     "distortion_on_win_chance": 0.15,
-    "distortion_on_win_amount": 1
+    "distortion_on_win_amount": 1,
+    "image_path": "res://assets/images/enemies/enm_rollcall_mark.png"
   },
   {
     "id": "elv_stair_echo",
@@ -580,6 +633,302 @@
       }
     ],
     "distortion_on_win_chance": 0.2,
-    "distortion_on_win_amount": 1
+    "distortion_on_win_amount": 1,
+    "image_path": "res://assets/images/enemies/elv_stair_echo.png"
+  },
+  {
+    "id": "enm_bedrail",
+    "name": "ベッド柵",
+    "tier": "common",
+    "combat_role": "front_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "max_hp": 38,
+    "actions": {
+      "a_guard": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 7,
+            "target": "actor"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "a_bump": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_guard",
+      "a_bump",
+      "a_bump"
+    ],
+    "image_path": "res://assets/images/enemies/enm_bedrail.png"
+  },
+  {
+    "id": "enm_iv_drip",
+    "name": "点滴の雫",
+    "tier": "common",
+    "combat_role": "back_support",
+    "preferred_row": "back",
+    "max_hp": 34,
+    "actions": {
+      "a_drip": {
+        "intent": "buff",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 6,
+            "target": "actor"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "a_chill": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_drip",
+      "a_chill",
+      "a_drip"
+    ],
+    "image_path": "res://assets/images/enemies/enm_iv_drip.png"
+  },
+  {
+    "id": "enm_nurse_call",
+    "name": "ナースコール",
+    "tier": "common",
+    "combat_role": "back_disruptor",
+    "preferred_row": "back",
+    "max_hp": 36,
+    "actions": {
+      "a_ring": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "a_noise": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          },
+          {
+            "op": "card_add",
+            "card_id": "curse_noise",
+            "to": "discard",
+            "count": 1,
+            "permanent": false
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_ring",
+      "a_noise"
+    ],
+    "image_path": "res://assets/images/enemies/enm_nurse_call.png"
+  },
+  {
+    "id": "enm_wheel_shadow",
+    "name": "車輪の影",
+    "tier": "common",
+    "combat_role": "front_attacker",
+    "preferred_row": "front",
+    "guarding": true,
+    "max_hp": 44,
+    "actions": {
+      "a_roll": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      },
+      "a_creak": {
+        "intent": "buff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "pursuit",
+            "stacks": 1,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_roll",
+      "a_creak",
+      "a_roll"
+    ],
+    "image_path": "res://assets/images/enemies/enm_wheel_shadow.png"
+  },
+  {
+    "id": "elv_silent_cart",
+    "name": "無音のカート",
+    "tier": "elite",
+    "combat_role": "elite_front_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "taunt": true,
+    "max_hp": 92,
+    "actions": {
+      "a_ram": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 11,
+            "target": "target"
+          }
+        ]
+      },
+      "a_cover": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 13,
+            "target": "actor"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          }
+        ]
+      },
+      "a_squeal": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 2,
+            "target": "target"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_cover",
+      "a_ram",
+      "a_squeal",
+      "a_ram"
+    ],
+    "image_path": "res://assets/images/enemies/elv_silent_cart.png"
+  },
+  {
+    "id": "elv_long_hall",
+    "name": "長い廊下",
+    "tier": "elite",
+    "combat_role": "elite_back_debuffer",
+    "preferred_row": "back",
+    "max_hp": 88,
+    "actions": {
+      "a_extend": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          }
+        ]
+      },
+      "a_echo": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target",
+            "times": 2
+          }
+        ]
+      },
+      "a_pull": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 2,
+            "target": "target"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "a_extend",
+      "a_echo",
+      "a_pull",
+      "a_echo"
+    ],
+    "image_path": "res://assets/images/enemies/elv_long_hall.png"
   }
 ]

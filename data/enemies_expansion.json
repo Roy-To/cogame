@@ -1,0 +1,992 @@
+[
+  {
+    "id": "enm_red_thread",
+    "name": "赤い糸",
+    "tier": "common",
+    "max_hp": 38,
+    "combat_role": "front_enrager",
+    "preferred_row": "front",
+    "guarding": true,
+    "actions": {
+      "rt_pull": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      },
+      "rt_tighten": {
+        "intent": "buff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "pursuit",
+            "stacks": 2,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "rt_pull",
+      "rt_tighten",
+      "rt_pull"
+    ],
+    "image_path": "res://assets/images/enemies/enm_red_thread.png"
+  },
+  {
+    "id": "enm_blank_chart",
+    "name": "白紙のカルテ",
+    "tier": "common",
+    "max_hp": 36,
+    "combat_role": "back_power_reactor",
+    "preferred_row": "back",
+    "actions": {
+      "bc_mark": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "bc_cut": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "bc_mark",
+      "bc_cut",
+      "bc_cut"
+    ],
+    "specials": [
+      {
+        "id": "power_reaction",
+        "block": 5,
+        "pursuit": 1
+      }
+    ],
+    "image_path": "res://assets/images/enemies/enm_blank_chart.png"
+  },
+  {
+    "id": "enm_open_eye",
+    "name": "開いた目",
+    "tier": "common",
+    "max_hp": 34,
+    "combat_role": "back_card_watcher",
+    "preferred_row": "back",
+    "actions": {
+      "oe_watch": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "oe_strike": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "oe_watch",
+      "oe_strike",
+      "oe_strike"
+    ],
+    "specials": [
+      {
+        "id": "pursuit_on_many_cards",
+        "threshold": 4,
+        "stack_per_trigger": 1,
+        "attack_bonus_per_stack": 2
+      }
+    ],
+    "image_path": "res://assets/images/enemies/enm_open_eye.png"
+  },
+  {
+    "id": "enm_sleeping_mask",
+    "name": "眠る仮面",
+    "tier": "common",
+    "max_hp": 46,
+    "combat_role": "front_slow_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "actions": {
+      "sm_cover": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 9,
+            "target": "actor"
+          }
+        ]
+      },
+      "sm_wake": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "sm_cover",
+      "sm_cover",
+      "sm_wake"
+    ],
+    "image_path": "res://assets/images/enemies/enm_sleeping_mask.png"
+  },
+  {
+    "id": "enm_clock_hand",
+    "name": "時計の針",
+    "tier": "common",
+    "max_hp": 35,
+    "combat_role": "back_energy_disruptor",
+    "preferred_row": "back",
+    "actions": {
+      "ch_tick": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          }
+        ]
+      },
+      "ch_delay": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "ch_tick",
+      "ch_delay",
+      "ch_tick"
+    ],
+    "image_path": "res://assets/images/enemies/enm_clock_hand.png"
+  },
+  {
+    "id": "enm_door_chain",
+    "name": "扉の鎖",
+    "tier": "common",
+    "max_hp": 43,
+    "combat_role": "front_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "actions": {
+      "dc_hold": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 8,
+            "target": "actor"
+          }
+        ]
+      },
+      "dc_snap": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "dc_hold",
+      "dc_snap",
+      "dc_snap"
+    ],
+    "image_path": "res://assets/images/enemies/enm_door_chain.png"
+  },
+  {
+    "id": "enm_ceiling_stain",
+    "name": "天井の染み",
+    "tier": "common",
+    "max_hp": 38,
+    "combat_role": "back_debuffer",
+    "preferred_row": "back",
+    "actions": {
+      "cs_spread": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "cs_drop": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "cs_spread",
+      "cs_drop",
+      "cs_drop"
+    ],
+    "image_path": "res://assets/images/enemies/enm_ceiling_stain.png"
+  },
+  {
+    "id": "enm_retreating_steps",
+    "name": "遠ざかる足音",
+    "tier": "common",
+    "max_hp": 36,
+    "combat_role": "back_charger",
+    "preferred_row": "back",
+    "actions": {
+      "rs_wait": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 5,
+            "target": "actor"
+          }
+        ]
+      },
+      "rs_rush": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 9,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "rs_wait",
+      "rs_rush",
+      "rs_rush"
+    ],
+    "image_path": "res://assets/images/enemies/enm_retreating_steps.png"
+  },
+  {
+    "id": "enm_patient_band",
+    "name": "患者バンド",
+    "tier": "common",
+    "max_hp": 42,
+    "combat_role": "front_attacker",
+    "preferred_row": "front",
+    "actions": {
+      "pb_bind": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      },
+      "pb_check": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "pb_bind",
+      "pb_check",
+      "pb_bind"
+    ],
+    "image_path": "res://assets/images/enemies/enm_patient_band.png"
+  },
+  {
+    "id": "enm_call_button",
+    "name": "呼出ボタン",
+    "tier": "common",
+    "max_hp": 36,
+    "combat_role": "back_disruptor",
+    "preferred_row": "back",
+    "actions": {
+      "cb_ring": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "cb_shock": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "cb_ring",
+      "cb_shock",
+      "cb_shock"
+    ],
+    "image_path": "res://assets/images/enemies/enm_call_button.png"
+  },
+  {
+    "id": "enm_ward_clock",
+    "name": "病棟時計",
+    "tier": "common",
+    "max_hp": 40,
+    "combat_role": "back_charger",
+    "preferred_row": "back",
+    "actions": {
+      "wc_tick": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          }
+        ]
+      },
+      "wc_alarm": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 10,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "wc_tick",
+      "wc_tick",
+      "wc_alarm"
+    ],
+    "image_path": "res://assets/images/enemies/enm_ward_clock.png"
+  },
+  {
+    "id": "enm_black_thread",
+    "name": "黒い縫合糸",
+    "tier": "common",
+    "max_hp": 42,
+    "combat_role": "front_enrager",
+    "preferred_row": "front",
+    "guarding": true,
+    "actions": {
+      "bt_pull": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          }
+        ]
+      },
+      "bt_knot": {
+        "intent": "buff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "pursuit",
+            "stacks": 1,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "bt_pull",
+      "bt_knot",
+      "bt_pull"
+    ],
+    "image_path": "res://assets/images/enemies/enm_black_thread.png"
+  },
+  {
+    "id": "enm_erased_name",
+    "name": "消された名前",
+    "tier": "common",
+    "max_hp": 38,
+    "combat_role": "back_disruptor",
+    "preferred_row": "back",
+    "actions": {
+      "en_blank": {
+        "intent": "special",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "curse_blank",
+            "to": "discard",
+            "count": 1,
+            "permanent": false
+          }
+        ]
+      },
+      "en_scratch": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "en_blank",
+      "en_scratch",
+      "en_scratch"
+    ],
+    "image_path": "res://assets/images/enemies/enm_erased_name.png"
+  },
+  {
+    "id": "enm_ceiling_eye",
+    "name": "天井の目",
+    "tier": "common",
+    "max_hp": 36,
+    "combat_role": "back_card_watcher",
+    "preferred_row": "back",
+    "actions": {
+      "ce_watch": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "ce_blink": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 9,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "ce_watch",
+      "ce_blink",
+      "ce_blink"
+    ],
+    "specials": [
+      {
+        "id": "pursuit_on_many_cards",
+        "threshold": 4,
+        "stack_per_trigger": 1,
+        "attack_bonus_per_stack": 1
+      }
+    ],
+    "image_path": "res://assets/images/enemies/enm_ceiling_eye.png"
+  },
+  {
+    "id": "elv_closed_archive",
+    "name": "閉ざされた記録庫",
+    "tier": "elite",
+    "max_hp": 94,
+    "combat_role": "elite_power_reactor",
+    "preferred_row": "back",
+    "actions": {
+      "ca_lock": {
+        "intent": "special",
+        "effects": [
+          {
+            "op": "card_add",
+            "card_id": "curse_blank",
+            "to": "discard",
+            "count": 1,
+            "target": "target"
+          },
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          }
+        ]
+      },
+      "ca_crush": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 18,
+            "target": "target"
+          }
+        ]
+      },
+      "ca_index": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 14,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "ca_lock",
+      "ca_crush",
+      "ca_index",
+      "ca_crush"
+    ],
+    "specials": [
+      {
+        "id": "power_reaction",
+        "block": 8,
+        "pursuit": 2,
+        "player_sedate": 1
+      }
+    ],
+    "image_path": "res://assets/images/enemies/elv_closed_archive.png"
+  },
+  {
+    "id": "elv_echo_ward",
+    "name": "反響する病室",
+    "tier": "elite",
+    "max_hp": 90,
+    "combat_role": "elite_card_cadence_punisher",
+    "preferred_row": "back",
+    "actions": {
+      "ew_echo": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "times": 3,
+            "target": "target"
+          }
+        ]
+      },
+      "ew_hush": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 2,
+            "target": "target"
+          }
+        ]
+      },
+      "ew_wall": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 16,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "ew_hush",
+      "ew_echo",
+      "ew_wall",
+      "ew_echo"
+    ],
+    "specials": [
+      {
+        "id": "pursuit_on_many_cards",
+        "threshold": 3,
+        "stack_per_trigger": 2,
+        "attack_bonus_per_stack": 2
+      }
+    ],
+    "image_path": "res://assets/images/enemies/elv_echo_ward.png"
+  },
+  {
+    "id": "elv_corridor_whisper",
+    "name": "番人の呼び声",
+    "tier": "elite",
+    "max_hp": 40,
+    "combat_role": "elite_back_debuffer",
+    "preferred_row": "back",
+    "encounter_family": "elite",
+    "actions": {
+      "cw_call": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "cw_bite": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "cw_call",
+      "cw_bite",
+      "cw_bite"
+    ],
+    "image_path": "res://assets/images/enemies/elv_corridor_whisper.png"
+  },
+  {
+    "id": "elv_white_vanguard",
+    "name": "白線の執行役",
+    "tier": "elite",
+    "max_hp": 44,
+    "combat_role": "elite_front_attacker",
+    "preferred_row": "front",
+    "encounter_family": "elite",
+    "actions": {
+      "wv_cut": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      },
+      "wv_hold": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 8,
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "wv_cut",
+      "wv_hold",
+      "wv_cut"
+    ],
+    "image_path": "res://assets/images/enemies/elv_white_vanguard.png"
+  },
+  {
+    "id": "elv_cart_orderly",
+    "name": "カートの介助者",
+    "tier": "elite",
+    "max_hp": 40,
+    "combat_role": "elite_back_disruptor",
+    "preferred_row": "back",
+    "encounter_family": "elite",
+    "actions": {
+      "co_noise": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 4,
+            "target": "target"
+          },
+          {
+            "op": "card_add",
+            "card_id": "curse_noise",
+            "to": "discard",
+            "count": 1,
+            "permanent": false
+          }
+        ]
+      },
+      "co_press": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "co_noise",
+      "co_press",
+      "co_noise"
+    ],
+    "image_path": "res://assets/images/enemies/elv_cart_orderly.png"
+  },
+  {
+    "id": "elv_cart_drip",
+    "name": "無音の輸液架",
+    "tier": "elite",
+    "max_hp": 36,
+    "combat_role": "elite_back_debuffer",
+    "preferred_row": "back",
+    "encounter_family": "elite",
+    "actions": {
+      "cd_drop": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "cd_sting": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 6,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "cd_drop",
+      "cd_sting",
+      "cd_sting"
+    ],
+    "image_path": "res://assets/images/enemies/elv_cart_drip.png"
+  },
+  {
+    "id": "elv_hall_barrier",
+    "name": "廊下の隔壁",
+    "tier": "elite",
+    "max_hp": 42,
+    "combat_role": "elite_front_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "encounter_family": "elite",
+    "actions": {
+      "hb_close": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 10,
+            "target": "actor"
+          }
+        ]
+      },
+      "hb_crush": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "hb_close",
+      "hb_crush",
+      "hb_crush"
+    ],
+    "image_path": "res://assets/images/enemies/elv_hall_barrier.png"
+  },
+  {
+    "id": "elv_hall_runner",
+    "name": "廊下を走る影",
+    "tier": "elite",
+    "max_hp": 46,
+    "combat_role": "elite_front_attacker",
+    "preferred_row": "front",
+    "encounter_family": "elite",
+    "actions": {
+      "hr_dash": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          }
+        ]
+      },
+      "hr_trip": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 5,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "weak",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "hr_dash",
+      "hr_trip",
+      "hr_dash"
+    ],
+    "image_path": "res://assets/images/enemies/elv_hall_runner.png"
+  },
+  {
+    "id": "elv_echo_mask",
+    "name": "反響の寝顔",
+    "tier": "elite",
+    "max_hp": 48,
+    "combat_role": "elite_front_guard",
+    "preferred_row": "front",
+    "guarding": true,
+    "encounter_family": "elite",
+    "actions": {
+      "em_hush": {
+        "intent": "defend",
+        "effects": [
+          {
+            "op": "block_add",
+            "amount": 9,
+            "target": "actor"
+          }
+        ]
+      },
+      "em_wake": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 8,
+            "target": "target"
+          },
+          {
+            "op": "status_add",
+            "status": "sedate",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "em_hush",
+      "em_wake",
+      "em_hush"
+    ],
+    "image_path": "res://assets/images/enemies/elv_echo_mask.png"
+  },
+  {
+    "id": "elv_echo_eye",
+    "name": "反響を数える目",
+    "tier": "elite",
+    "max_hp": 36,
+    "combat_role": "elite_back_watcher",
+    "preferred_row": "back",
+    "encounter_family": "elite",
+    "actions": {
+      "ee_count": {
+        "intent": "debuff",
+        "effects": [
+          {
+            "op": "status_add",
+            "status": "vulnerable",
+            "stacks": 1,
+            "target": "target"
+          }
+        ]
+      },
+      "ee_flash": {
+        "intent": "attack",
+        "effects": [
+          {
+            "op": "hp_damage",
+            "amount": 7,
+            "target": "target"
+          }
+        ]
+      }
+    },
+    "pattern": [
+      "ee_count",
+      "ee_flash",
+      "ee_flash"
+    ],
+    "specials": [
+      {
+        "id": "pursuit_on_many_cards",
+        "threshold": 4,
+        "stack_per_trigger": 1,
+        "attack_bonus_per_stack": 1
+      }
+    ],
+    "image_path": "res://assets/images/enemies/elv_echo_eye.png"
+  }
+]

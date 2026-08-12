@@ -1,0 +1,12 @@
+{
+  "name": "cogame-development-tools",
+  "private": true,
+  "scripts": {
+    "validate:data": "node scripts/dev/validate_data_schemas.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "sharp": "0.35.3"
+  }
+}

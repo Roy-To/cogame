@@ -2,6 +2,8 @@ extends RefCounted
 class_name RunState
 
 const MAX_DAY = 7
+const RUN_MODE_NORMAL = "normal"
+const RUN_MODE_HARD = "hard"
 
 var day = 1
 var phase = "day"
@@ -12,6 +14,9 @@ var distortion = 0
 var energy = 3
 var st = 0
 var loop_index = 1
+var run_mode = RUN_MODE_NORMAL
+var tutorial_mode = false
+var tutorial_hints_seen = {}
 var retire_count = 0
 var escape_score = 0
 var touch_count = 0
@@ -28,6 +33,7 @@ var seen_events = {}
 
 var day_actions_left = 2
 var day_actions_used = []
+var day_action_cancel_snapshot = {}
 
 var night_nodes = []
 var night_frontier = []
@@ -40,6 +46,8 @@ var pending_advance_node = false
 var pending_card_choices = []
 var pending_relic_choices = []
 var pending_delete_choices = []
+var pending_upgrade_choices = []
+var pending_upgrade_count = 0
 var shop_card_offers = []
 var shop_relic_offers = []
 var shop_remove_used = 0
@@ -50,6 +58,13 @@ var pending_forced_event_id = ""
 var pending_enemy_warp = {}
 var pending_forced_events = []
 var pending_enemy_warps = []
+var pending_backflow_count = 0
+var backflow_total_count = 0
+var backflow_trigger_serial = 0
+var last_backflow_result = ""
+var enemy_defeat_effect_serial = 0
+var last_enemy_defeat_effect = {}
+var pending_enemy_defeat_effects = []
 
 var night_start_heal_bonus = 0
 var first_battle_block_bonus = 0
@@ -63,11 +78,15 @@ var ending_title = ""
 var ending_text = ""
 var final_route_id = ""
 var final_route_locked = ""
+var active_play_seconds = 0.0
+var phase_play_seconds = {}
+var run_battle_count = 0
+var run_battle_kinds = {}
 
 var log = []
 var last_message = ""
 
-func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persistent_flags: Dictionary) -> void:
+func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persistent_flags: Dictionary, new_tutorial_mode = null, new_run_mode = RUN_MODE_NORMAL) -> void:
 	var player = _ensure_dict(config.get("player", {}))
 	day = 1
 	phase = "day"
@@ -78,6 +97,9 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	energy = 3
 	st = 0
 	loop_index = new_loop_index
+	run_mode = _sanitize_run_mode(new_run_mode, RUN_MODE_NORMAL)
+	tutorial_mode = new_loop_index == 1 if new_tutorial_mode == null else bool(new_tutorial_mode)
+	tutorial_hints_seen = {}
 	retire_count = 0
 	escape_score = 0
 	touch_count = 0
@@ -94,6 +116,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	seen_events = {}
 	day_actions_left = 2
 	day_actions_used = []
+	day_action_cancel_snapshot = {}
 	night_nodes = []
 	night_frontier = []
 	current_node_index = 0
@@ -103,6 +126,8 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	pending_card_choices = []
 	pending_relic_choices = []
 	pending_delete_choices = []
+	pending_upgrade_choices = []
+	pending_upgrade_count = 0
 	shop_card_offers = []
 	shop_relic_offers = []
 	shop_remove_used = 0
@@ -112,6 +137,13 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	pending_enemy_warp = {}
 	pending_forced_events = []
 	pending_enemy_warps = []
+	pending_backflow_count = 0
+	backflow_total_count = 0
+	backflow_trigger_serial = 0
+	last_backflow_result = ""
+	enemy_defeat_effect_serial = 0
+	last_enemy_defeat_effect = {}
+	pending_enemy_defeat_effects = []
 	night_start_heal_bonus = 0
 	first_battle_block_bonus = 0
 	reward_choice_bonus = 0
@@ -122,8 +154,12 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	ending_text = ""
 	final_route_id = ""
 	final_route_locked = ""
+	active_play_seconds = 0.0
+	phase_play_seconds = {}
+	run_battle_count = 0
+	run_battle_kinds = {}
 	log = []
-	last_message = "Loop %d。昼の生活と、夜の夢がまた始まる。" % loop_index
+	last_message = "昼の生活と、夜の夢がまた始まる。"
 	log_event(last_message)
 
 func log_event(text: String) -> void:
@@ -149,6 +185,9 @@ func to_dict() -> Dictionary:
 		"energy": energy,
 		"st": st,
 		"loop_index": loop_index,
+		"run_mode": run_mode,
+		"tutorial_mode": tutorial_mode,
+		"tutorial_hints_seen": _clone(tutorial_hints_seen),
 		"retire_count": retire_count,
 		"escape_score": escape_score,
 		"touch_count": touch_count,
@@ -163,6 +202,7 @@ func to_dict() -> Dictionary:
 		"seen_events": _clone(seen_events),
 		"day_actions_left": day_actions_left,
 		"day_actions_used": _clone(day_actions_used),
+		"day_action_cancel_snapshot": _clone(day_action_cancel_snapshot),
 		"night_nodes": _clone(night_nodes),
 		"night_frontier": _clone(night_frontier),
 		"current_node_index": current_node_index,
@@ -172,6 +212,8 @@ func to_dict() -> Dictionary:
 		"pending_card_choices": _clone(pending_card_choices),
 		"pending_relic_choices": _clone(pending_relic_choices),
 		"pending_delete_choices": _clone(pending_delete_choices),
+		"pending_upgrade_choices": _clone(pending_upgrade_choices),
+		"pending_upgrade_count": pending_upgrade_count,
 		"shop_card_offers": _clone(shop_card_offers),
 		"shop_relic_offers": _clone(shop_relic_offers),
 		"shop_remove_used": shop_remove_used,
@@ -181,6 +223,13 @@ func to_dict() -> Dictionary:
 		"pending_enemy_warp": next_enemy_warp,
 		"pending_forced_events": _clone(pending_forced_events),
 		"pending_enemy_warps": _clone(pending_enemy_warps),
+		"pending_backflow_count": pending_backflow_count,
+		"backflow_total_count": backflow_total_count,
+		"backflow_trigger_serial": backflow_trigger_serial,
+		"last_backflow_result": last_backflow_result,
+		"enemy_defeat_effect_serial": enemy_defeat_effect_serial,
+		"last_enemy_defeat_effect": _clone(last_enemy_defeat_effect),
+		"pending_enemy_defeat_effects": _clone(pending_enemy_defeat_effects),
 		"night_start_heal_bonus": night_start_heal_bonus,
 		"first_battle_block_bonus": first_battle_block_bonus,
 		"reward_choice_bonus": reward_choice_bonus,
@@ -191,6 +240,10 @@ func to_dict() -> Dictionary:
 		"ending_text": ending_text,
 		"final_route_id": final_route_id,
 		"final_route_locked": final_route_locked,
+		"active_play_seconds": active_play_seconds,
+		"phase_play_seconds": _clone(phase_play_seconds),
+		"run_battle_count": run_battle_count,
+		"run_battle_kinds": _clone(run_battle_kinds),
 		"log": _clone(log),
 		"last_message": last_message
 	}
@@ -205,6 +258,9 @@ func from_dict(payload: Dictionary) -> void:
 	energy = int(payload.get("energy", 3))
 	st = int(payload.get("st", 0))
 	loop_index = int(payload.get("loop_index", 1))
+	run_mode = _sanitize_run_mode(payload.get("run_mode", RUN_MODE_HARD), RUN_MODE_HARD)
+	tutorial_mode = bool(payload.get("tutorial_mode", loop_index == 1))
+	tutorial_hints_seen = _clone(_ensure_dict(payload.get("tutorial_hints_seen", {})))
 	retire_count = int(payload.get("retire_count", 0))
 	escape_score = int(payload.get("escape_score", 0))
 	touch_count = int(payload.get("touch_count", 0))
@@ -221,6 +277,7 @@ func from_dict(payload: Dictionary) -> void:
 	seen_events = _clone(_ensure_dict(payload.get("seen_events", {})))
 	day_actions_left = int(payload.get("day_actions_left", 2))
 	day_actions_used = _clone(_ensure_array(payload.get("day_actions_used", [])))
+	day_action_cancel_snapshot = _clone(_ensure_dict(payload.get("day_action_cancel_snapshot", {})))
 	night_nodes = _clone(_ensure_array(payload.get("night_nodes", [])))
 	night_frontier = _clone(_ensure_array(payload.get("night_frontier", [])))
 	current_node_index = int(payload.get("current_node_index", 0))
@@ -237,6 +294,8 @@ func from_dict(payload: Dictionary) -> void:
 	pending_card_choices = _clone(_ensure_array(payload.get("pending_card_choices", [])))
 	pending_relic_choices = _clone(_ensure_array(payload.get("pending_relic_choices", [])))
 	pending_delete_choices = _clone(_ensure_array(payload.get("pending_delete_choices", [])))
+	pending_upgrade_choices = _clone(_ensure_array(payload.get("pending_upgrade_choices", [])))
+	pending_upgrade_count = maxi(0, int(payload.get("pending_upgrade_count", 0)))
 	shop_card_offers = _clone(_ensure_array(payload.get("shop_card_offers", [])))
 	shop_relic_offers = _clone(_ensure_array(payload.get("shop_relic_offers", [])))
 	shop_remove_used = int(payload.get("shop_remove_used", 0))
@@ -246,6 +305,13 @@ func from_dict(payload: Dictionary) -> void:
 	pending_enemy_warp = _clone(_ensure_dict(payload.get("pending_enemy_warp", {})))
 	pending_forced_events = _clone(_ensure_array(payload.get("pending_forced_events", [])))
 	pending_enemy_warps = _clone(_ensure_array(payload.get("pending_enemy_warps", [])))
+	pending_backflow_count = maxi(0, int(payload.get("pending_backflow_count", 0)))
+	backflow_total_count = maxi(0, int(payload.get("backflow_total_count", int(payload.get("backflow_trigger_serial", 0)) + pending_backflow_count)))
+	backflow_trigger_serial = maxi(0, int(payload.get("backflow_trigger_serial", 0)))
+	last_backflow_result = str(payload.get("last_backflow_result", ""))
+	enemy_defeat_effect_serial = maxi(0, int(payload.get("enemy_defeat_effect_serial", 0)))
+	last_enemy_defeat_effect = _clone(_ensure_dict(payload.get("last_enemy_defeat_effect", {})))
+	pending_enemy_defeat_effects = _clone(_ensure_array(payload.get("pending_enemy_defeat_effects", [])))
 	if pending_forced_events.is_empty() and pending_forced_event_id != "":
 		pending_forced_events.append(pending_forced_event_id)
 	if pending_enemy_warps.is_empty() and not pending_enemy_warp.is_empty():
@@ -260,6 +326,10 @@ func from_dict(payload: Dictionary) -> void:
 	ending_text = str(payload.get("ending_text", ""))
 	final_route_id = str(payload.get("final_route_id", ""))
 	final_route_locked = str(payload.get("final_route_locked", final_route_id))
+	active_play_seconds = maxf(0.0, float(payload.get("active_play_seconds", 0.0)))
+	phase_play_seconds = _clone(_ensure_dict(payload.get("phase_play_seconds", {})))
+	run_battle_count = maxi(0, int(payload.get("run_battle_count", 0)))
+	run_battle_kinds = _clone(_ensure_dict(payload.get("run_battle_kinds", {})))
 	log = _clone(_ensure_array(payload.get("log", [])))
 	last_message = str(payload.get("last_message", ""))
 
@@ -267,6 +337,12 @@ func _clone(value):
 	if typeof(value) == TYPE_DICTIONARY or typeof(value) == TYPE_ARRAY:
 		return value.duplicate(true)
 	return value
+
+func _sanitize_run_mode(value, fallback: String) -> String:
+	var candidate = str(value).to_lower()
+	if candidate == RUN_MODE_NORMAL or candidate == RUN_MODE_HARD:
+		return candidate
+	return fallback
 
 func _ensure_array(value) -> Array:
 	return value if typeof(value) == TYPE_ARRAY else []
