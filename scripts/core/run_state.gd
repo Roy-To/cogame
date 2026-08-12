@@ -2,6 +2,8 @@ extends RefCounted
 class_name RunState
 
 const MAX_DAY = 7
+const RUN_MODE_NORMAL = "normal"
+const RUN_MODE_HARD = "hard"
 
 var day = 1
 var phase = "day"
@@ -12,6 +14,7 @@ var distortion = 0
 var energy = 3
 var st = 0
 var loop_index = 1
+var run_mode = RUN_MODE_NORMAL
 var tutorial_mode = false
 var tutorial_hints_seen = {}
 var retire_count = 0
@@ -83,7 +86,7 @@ var run_battle_kinds = {}
 var log = []
 var last_message = ""
 
-func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persistent_flags: Dictionary, new_tutorial_mode = null) -> void:
+func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persistent_flags: Dictionary, new_tutorial_mode = null, new_run_mode = RUN_MODE_NORMAL) -> void:
 	var player = _ensure_dict(config.get("player", {}))
 	day = 1
 	phase = "day"
@@ -94,6 +97,7 @@ func reset(config: Dictionary, starting_deck: Array, new_loop_index: int, persis
 	energy = 3
 	st = 0
 	loop_index = new_loop_index
+	run_mode = _sanitize_run_mode(new_run_mode, RUN_MODE_NORMAL)
 	tutorial_mode = new_loop_index == 1 if new_tutorial_mode == null else bool(new_tutorial_mode)
 	tutorial_hints_seen = {}
 	retire_count = 0
@@ -181,6 +185,7 @@ func to_dict() -> Dictionary:
 		"energy": energy,
 		"st": st,
 		"loop_index": loop_index,
+		"run_mode": run_mode,
 		"tutorial_mode": tutorial_mode,
 		"tutorial_hints_seen": _clone(tutorial_hints_seen),
 		"retire_count": retire_count,
@@ -253,6 +258,7 @@ func from_dict(payload: Dictionary) -> void:
 	energy = int(payload.get("energy", 3))
 	st = int(payload.get("st", 0))
 	loop_index = int(payload.get("loop_index", 1))
+	run_mode = _sanitize_run_mode(payload.get("run_mode", RUN_MODE_HARD), RUN_MODE_HARD)
 	tutorial_mode = bool(payload.get("tutorial_mode", loop_index == 1))
 	tutorial_hints_seen = _clone(_ensure_dict(payload.get("tutorial_hints_seen", {})))
 	retire_count = int(payload.get("retire_count", 0))
@@ -331,6 +337,12 @@ func _clone(value):
 	if typeof(value) == TYPE_DICTIONARY or typeof(value) == TYPE_ARRAY:
 		return value.duplicate(true)
 	return value
+
+func _sanitize_run_mode(value, fallback: String) -> String:
+	var candidate = str(value).to_lower()
+	if candidate == RUN_MODE_NORMAL or candidate == RUN_MODE_HARD:
+		return candidate
+	return fallback
 
 func _ensure_array(value) -> Array:
 	return value if typeof(value) == TYPE_ARRAY else []

@@ -33,6 +33,7 @@ func _init() -> void:
 	_test_pending_run_effects_survive_reload()
 	_test_all_phase_payloads_roundtrip()
 	_test_active_playtime_roundtrip()
+	_test_run_mode_roundtrip_and_routes()
 	_test_tutorial_day1_guided_route()
 	_test_tutorial_skip_start()
 	_test_tutorial_replay_preserves_loop_progress()
@@ -221,6 +222,7 @@ func _test_night_branching_and_day_heal() -> void:
 	for day_index in range(expected_night_lengths.size()):
 		_expect(director.night_template_tokens(day_index + 1).size() == expected_night_lengths[day_index], "night route length scales by day tier for Day%d" % (day_index + 1))
 	state.loop_index = 2
+	state.run_mode = "hard"
 	var loop2_night_lengths = [7, 6, 8, 7, 9, 8, 9]
 	for day_index in range(loop2_night_lengths.size()):
 		_expect(director.night_template_tokens(day_index + 1).size() == loop2_night_lengths[day_index], "Loop2 keeps the full main-route length for Day%d" % (day_index + 1))
@@ -860,6 +862,46 @@ func _test_active_playtime_roundtrip() -> void:
 	_expect(is_equal_approx(restored.active_play_seconds, 754.5), "active playtime survives state roundtrip")
 	_expect(is_equal_approx(float(restored.phase_play_seconds.get("battle", 0.0)), 420.25), "phase playtime survives state roundtrip")
 	_expect(restored.run_battle_count == 12 and int(restored.run_battle_kinds.get("common", 0)) == 7, "run battle counts survive state roundtrip")
+
+func _test_run_mode_roundtrip_and_routes() -> void:
+	var state = RunState.new()
+	var director = RunDirector.new()
+	var slot_id = _slot(7)
+	director.setup(state, slot_id, false)
+	director.delete_saved_run(slot_id)
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "normal")
+	var normal_lengths = [6, 5, 7, 6, 8, 7, 8]
+	for day_index in range(normal_lengths.size()):
+		_expect(director.night_template_tokens(day_index + 1).size() == normal_lengths[day_index], "Normal uses the base route length for Day%d" % (day_index + 1))
+	var restored = RunState.new()
+	restored.from_dict(state.to_dict())
+	_expect(restored.run_mode == "normal", "Normal run mode survives state roundtrip")
+	director.loop_index = 2
+	director.save_run()
+	var saved_payload = director.save_manager.load_game(slot_id)
+	_expect(str(_ensure_dict(saved_payload.get("run", {})).get("run_mode", "")) == "normal", "save payload retains Normal mode")
+	_expect(str(_ensure_dict(saved_payload.get("meta", {})).get("run_mode", "")) == "normal", "save metadata retains Normal mode")
+	state.ending_title = "mode test"
+	director._record_run_history("ed_normal_clear")
+	_expect(str(_ensure_dict(director.run_history.back()).get("run_mode", "")) == "normal", "completed-run history retains the selected mode")
+
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "hard")
+	var hard_lengths = [7, 6, 8, 7, 9, 8, 9]
+	for day_index in range(hard_lengths.size()):
+		_expect(director.night_template_tokens(day_index + 1).size() == hard_lengths[day_index], "Hard preserves the extended route length for Day%d" % (day_index + 1))
+	var legacy_payload = state.to_dict()
+	legacy_payload.erase("run_mode")
+	restored.from_dict(legacy_payload)
+	_expect(restored.run_mode == "hard", "legacy run payload defaults to Hard")
+
+	for mode in ["normal", "hard"]:
+		state.reset(director.data.run_config, director.data.starting_deck(), 3, {}, false, mode)
+		var repeat_lengths = [5, 5, 6, 5, 7, 6, 7]
+		for day_index in range(repeat_lengths.size()):
+			_expect(director.night_template_tokens(day_index + 1).size() == repeat_lengths[day_index], "%s keeps the existing Loop3 route length for Day%d" % [mode, day_index + 1])
+	director.begin_new_run(false, false, "unknown")
+	_expect(state.run_mode == "normal", "an unknown explicit New Game mode falls back to Normal")
+	director.delete_saved_run(slot_id)
 
 func _test_tutorial_day1_guided_route() -> void:
 	var state = RunState.new()

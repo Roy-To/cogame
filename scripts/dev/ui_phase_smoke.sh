@@ -8,6 +8,7 @@ CAPTURE_DIR="$(mktemp -d)"
 trap 'rm -rf "${CAPTURE_DIR}"' EXIT
 PHASES=(
   title
+  run_mode
   config
   day
   event_day

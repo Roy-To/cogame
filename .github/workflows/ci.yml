@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    name: Fast contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: ./.github/actions/setup-godot
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Validate schemas and dependency audit
+        run: |
+          npm run --silent validate:data
+          npm audit --audit-level=moderate
+      - name: Run focused phase and replay checks
+        run: |
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/phase_boundaries_check.gd
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/deterministic_replay_fuzz_check.gd
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/story_pagination_ui_check.gd
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/gamepad_ui_check.gd
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/bgm_system_check.gd
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/data_reference_check.gd
+          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/spec_regression.gd
+      - name: Check patch whitespace
+        run: git diff --check
+
+  full:
+    name: Full gameplay regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: ./.github/actions/setup-godot
+      - name: Install system and Node dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes jq ripgrep
+          npm ci --ignore-scripts
+      - name: Run full suite
+        env:
+          COGAME_CHECK_SEEDS: "101 202 303"
+        run: scripts/dev/check.sh | tee full-check.log
+      - name: Upload full-check log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: full-check-log
+          path: |
+            full-check.log
+            outputs/fuzz_failure.json
+          if-no-files-found: ignore
+
+  release-audit:
+    name: Release package audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: ./.github/actions/setup-godot
+        with:
+          export-templates: "true"
+      - name: Install system and Node dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes jq ripgrep
+          npm ci --ignore-scripts
+      - name: Audit Windows release export
+        env:
+          COGAME_WINDOWS_EXPORT: "1"
+        run: scripts/dev/windows_release_check.sh | tee windows-release.log
+      - name: Upload Windows audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-release-audit
+          path: |
+            windows-release.log
+            build/windows/CoGame.exe
+            build/windows/THIRD_PARTY_NOTICES.txt
+            build/windows/licenses/
+          if-no-files-found: ignore
+          retention-days: 7

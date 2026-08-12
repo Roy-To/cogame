@@ -27,6 +27,7 @@ var last_retire_count = 0
 var sim_seed = 1337
 var sim_slot = 1
 var sim_loop_index = 0
+var sim_run_mode = "hard"
 var verify_reload = true
 var print_battle_log = false
 var battle_only_id = ""
@@ -53,6 +54,9 @@ func _init() -> void:
 	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
 	sim_slot = int(OS.get_environment("COGAME_SIM_SLOT")) if OS.has_environment("COGAME_SIM_SLOT") else 1
 	sim_loop_index = int(OS.get_environment("COGAME_SIM_LOOP_INDEX")) if OS.has_environment("COGAME_SIM_LOOP_INDEX") else 0
+	sim_run_mode = OS.get_environment("COGAME_SIM_RUN_MODE").strip_edges().to_lower() if OS.has_environment("COGAME_SIM_RUN_MODE") else "hard"
+	if not sim_run_mode in ["normal", "hard"]:
+		sim_run_mode = "hard"
 	verify_reload = OS.get_environment("COGAME_SIM_VERIFY_RELOAD") != "0" if OS.has_environment("COGAME_SIM_VERIFY_RELOAD") else true
 	print_battle_log = OS.get_environment("COGAME_SIM_BATTLE_LOG") == "1" if OS.has_environment("COGAME_SIM_BATTLE_LOG") else false
 	battle_only_id = OS.get_environment("COGAME_SIM_BATTLE_ONLY_ID") if OS.has_environment("COGAME_SIM_BATTLE_ONLY_ID") else ""
@@ -77,7 +81,7 @@ func _boot_fresh(seed: int) -> void:
 	director.rng.seed = seed
 	if sim_loop_index > 0:
 		director.loop_index = sim_loop_index
-	director.begin_new_run(not skip_tutorial)
+	director.begin_new_run(not skip_tutorial, false, sim_run_mode)
 	if encounter_template_id != "":
 		_start_template_only()
 	elif battle_only_id != "":
@@ -1355,6 +1359,7 @@ func _print_summary() -> void:
 	print("seed %d" % sim_seed)
 	print("ai_profile %s" % ai_profile)
 	print("slot %d" % sim_slot)
+	print("run_mode %s" % state.run_mode)
 	print("runtime_seconds %.3f" % (float(Time.get_ticks_msec() - started_at_msec) / 1000.0))
 	print("ending %s %s" % [state.ending_id, state.ending_title])
 	print("steps %d" % steps)
@@ -1368,6 +1373,9 @@ func _print_summary() -> void:
 	print("battle_turns_by_enemy %s" % JSON.stringify(_battle_turn_summary()))
 	print("battle_templates %s" % JSON.stringify(_battle_template_summary()))
 	print("final_route %s" % str(state.final_route_id))
+	print("final_mp %d" % state.mp)
+	print("deck_size %d" % state.deck.size())
+	print("relic_count %d" % state.relics.size())
 	print("day %d loop %d phase %s hp %d mp %d touch %d distortion %d st %d backflow_count %d retire_count %d energy %d relic_count %d relic_ids %s" % [state.day, state.loop_index, state.phase, state.hp, state.mp, state.touch_count, state.distortion, state.st, state.backflow_total_count, state.retire_count, state.energy, state.relics.size(), ",".join(state.relics)])
 	print("deck_ids %s" % ",".join(_final_deck_ids()))
 	var deck_profile = _final_deck_profile()

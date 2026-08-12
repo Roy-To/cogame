@@ -1,0 +1,50 @@
+name: Setup pinned Godot
+description: Download the project-pinned Godot editor and optional export templates.
+inputs:
+  export-templates:
+    description: Install export templates when true.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot
+      id: cache-godot
+      uses: actions/cache@v5
+      with:
+        path: |
+          ${{ runner.tool_cache }}/cogame-godot
+          ~/.local/share/godot/export_templates/4.6.stable
+        key: godot-4.6-stable-${{ runner.os }}-templates-${{ inputs.export-templates }}
+    - name: Download Godot editor
+      if: steps.cache-godot.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        tool_dir="${RUNNER_TOOL_CACHE}/cogame-godot"
+        mkdir -p "${tool_dir}"
+        curl --fail --location --retry 3 \
+          --output "${tool_dir}/godot.zip" \
+          "https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_linux.x86_64.zip"
+        unzip -q "${tool_dir}/godot.zip" -d "${tool_dir}"
+        mv "${tool_dir}/Godot_v4.6-stable_linux.x86_64" "${tool_dir}/godot"
+        chmod +x "${tool_dir}/godot"
+        rm "${tool_dir}/godot.zip"
+    - name: Download export templates
+      if: inputs.export-templates == 'true' && steps.cache-godot.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        template_root="${HOME}/.local/share/godot/export_templates"
+        mkdir -p "${template_root}"
+        curl --fail --location --retry 3 \
+          --output "${RUNNER_TEMP}/godot-templates.tpz" \
+          "https://github.com/godotengine/godot/releases/download/4.6-stable/Godot_v4.6-stable_export_templates.tpz"
+        unzip -q "${RUNNER_TEMP}/godot-templates.tpz" -d "${RUNNER_TEMP}/godot-templates"
+        rm -rf "${template_root}/4.6.stable"
+        mv "${RUNNER_TEMP}/godot-templates/templates" "${template_root}/4.6.stable"
+    - name: Export Godot path
+      shell: bash
+      run: |
+        echo "GODOT_BIN=${RUNNER_TOOL_CACHE}/cogame-godot/godot" >> "${GITHUB_ENV}"
+        echo "${RUNNER_TOOL_CACHE}/cogame-godot" >> "${GITHUB_PATH}"

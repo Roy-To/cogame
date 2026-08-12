@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cogame.local/schemas/enemy-catalog.schema.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "max_hp", "actions"],
+    "properties": {
+      "id": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/id"},
+      "name": {"type": "string", "minLength": 1},
+      "tier": {"enum": ["common", "elite", "boss", "final"]},
+      "max_hp": {"type": "integer", "minimum": 1},
+      "actions": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/action"}},
+      "pattern": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+      "phases": {
+        "type": "array", "minItems": 1,
+        "items": {
+          "type": "object", "required": ["id", "pattern"],
+          "properties": {
+            "id": {"type": "string", "minLength": 1},
+            "pattern": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+          },
+          "additionalProperties": true
+        }
+      },
+      "image_path": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/resource_path"}
+    },
+    "anyOf": [{"required": ["pattern"]}, {"required": ["phases"]}],
+    "additionalProperties": true
+  }
+}

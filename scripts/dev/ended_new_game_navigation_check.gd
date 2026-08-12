@@ -29,11 +29,20 @@ func _run_check(scene) -> void:
 	scene._start_slot(TEST_SLOT, true)
 	for _frame in range(3):
 		await process_frame
+	if scene.run_mode_prompt_panel == null or not scene.run_mode_prompt_panel.visible:
+		_fail(scene, scene.director, "An ended save did not open the New Game mode selection")
+		return
+	scene._start_pending_run_mode("normal")
+	for _frame in range(3):
+		await process_frame
 	if scene.state == null or scene.state.phase == "ended":
-		_fail(scene, scene.director, "Continue restored the ending instead of starting a New Game")
+		_fail(scene, scene.director, "Mode confirmation restored the ending instead of starting a New Game")
 		return
 	if scene.state.loop_index != 3:
 		_fail(scene, scene.director, "The New Game did not advance to the next loop")
+		return
+	if scene.state.run_mode != "normal":
+		_fail(scene, scene.director, "The selected mode was not applied to the New Game")
 		return
 
 	scene.director.delete_saved_run(TEST_SLOT)

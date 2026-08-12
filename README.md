@@ -37,6 +37,7 @@ Godot 4 用のプロトタイプです。
   - `E?` は確認フェーズを挟まず、危険候補列としてエリート / 戦闘 / 夜イベント / 小休止へ直接接続
   - Day1 / 3 / 5 は既存ルート終端の後に宝箱が追加され、レリック3択を1つ獲得
 - タイトル画面と 3 スロットのセーブ導線
+  - New Game 時に `Normal（推奨）` / `Hard` を選択。Normal は物語・ボス・宝箱を維持した短い夜ルート、Hard は現行のフルルート
   - New Game はラン進行だけを初期化し、チュートリアル完走などのプロフィール記録を保持
   - チュートリアル完走後の New Game は本編ルールの Loop2 から開始
   - 未完走中は Config のロック解除で本編へ移行でき、完走または解除後は Config からチュートリアルを再プレイ可能
@@ -44,12 +45,14 @@ Godot 4 用のプロトタイプです。
 - Config 画面
   - Master / BGM / SE 音量、表示モード、ウィンドウサイズ、演出速度、既読イベント短縮を設定可能
   - 周回短縮は Loop3 以降で既読1択イベントを自動処理し、既読の分岐選択は確認を1段省略。Loop1〜2と未読イベントは通常表示
-  - Loop3 以降の夜ルートは、ボス・エリート・宝箱を維持しつつ重複する通常戦列を各夜最大1つ省略。失う通常戦MPは自動補填
+  - Normal の Loop2 は基礎夜ルートを使用し、Hard の Loop2 は各夜に追加候補列を持つ。Loop3 以降は両モードとも、ボス・エリート・宝箱を維持しつつ重複する通常戦列を各夜最大1つ省略。失う通常戦MPは自動補填
   - ラン中のフォーカスされた実プレイ時間をフェーズ別に保存し、エンディングで総時間・戦闘時間・物語選択時間を表示
   - 完走履歴を最大100件保持し、終了画面でLoop2とLoop3以降の平均時間・平均戦闘数を比較。Configでは両グループの平均と直近5周をいつでも確認可能
+  - 選択モードをランセーブ・タイトル要約・完走履歴へ保存し、Continueでは再選択せず復元
   - `user://settings.json` に保存し、セーブスロットとは独立して起動時に反映
   - BGM / SE Audio Bus は接続済み
-  - 45種のSE音源とシーン別再生処理を収録。BGM音源とBGM再生処理は未収録
+  - 45種のSE音源とシーン別再生処理を収録
+  - タイトル / 昼 / 夜 / 通常戦 / エリート / ボス / 最終戦 / ED のBGM切替とクロスフェード基盤を収録。実音源は `data/bgm_tracks.json` の空パスへ後から割り当てる
 - 手札 / ドロー / 捨て札 / エナジーを持つターン制カード戦闘
 - `encounter_templates.json` による複数敵戦闘
   - 通常戦 / エリート戦はテンプレート抽選で敵グループを開始
@@ -93,9 +96,10 @@ Godot 4 用のプロトタイプです。
 ## 開発検証
 - `scripts/dev/check.sh`: データ契約、全カード / 全レリック実行、保存復帰、ルート smoke
 - `scripts/dev/build_pixel_assets.py`: 全ランタイム画像を用途別の限定色ピクセル素材へ再生成・検証
-- `scripts/dev/pixel_landscape_qa.sh`: 1280×720の全14フェーズと戦闘境界ケースを撮影・回帰確認
+- `scripts/dev/pixel_landscape_qa.sh`: 1280×720の全15フェーズと戦闘境界ケースを撮影・回帰確認
 - `scripts/dev/windows_release_check.sh`: Windows設定、同梱素材、PCK、ライセンス、実行ファイルを検証
 - `scripts/dev/repeat_run_tempo_report.sh`: 同一seedのLoop2/3を比較し、実行時間・操作step・戦闘数・通常戦数を集計
+- `scripts/dev/run_mode_tempo_report.sh`: 同一seedのNormal/Hardを比較し、操作step・戦闘数・最終MP・デッキ・レリックを集計
 - `scripts/dev/package_windows_release.sh`: EXE・ライセンス・第三者表記を配布用ZIPへまとめ、SHA-256を生成
 - `scripts/dev/ai_content_report.sh`: AI プロファイル別勝率、デッキ傾向、カード / レリック取得率
 - `scripts/dev/special_behavior_report.sh`: 敵 special 別ターン数、被ダメ、発動ログ、敗北率
@@ -128,7 +132,7 @@ scripts/dev/package_web_release.sh
 
 ## まだ簡略化している部分
 - UI 演出、立ち絵、マップ分岐表示の強化
-- BGM 音源とシーン別のBGM再生制御
+- BGM 実音源の選定・ループ加工と `data/bgm_tracks.json` への割り当て
 - データ DSL の完全対応
 - カード、レリック、敵の最終アート・名称とリリース向け最終数値
 

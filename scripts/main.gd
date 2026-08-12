@@ -5,6 +5,11 @@ const RunDirector = preload("res://scripts/core/run_director.gd")
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const SettingsManagerClass = preload("res://scripts/core/settings_manager.gd")
 const SePlayerClass = preload("res://scripts/core/se_player.gd")
+const PhaseRegistry = preload("res://scripts/core/phase_registry.gd")
+const StoryPaginatorClass = preload("res://scripts/ui/story_paginator.gd")
+const InputModeManagerClass = preload("res://scripts/core/input_mode_manager.gd")
+const BgmPlayerClass = preload("res://scripts/core/bgm_player.gd")
+const PhaseCommandBusClass = preload("res://scripts/core/phase_command_bus.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -153,12 +158,17 @@ var save_manager = SaveManagerClass.new()
 var settings_manager = SettingsManagerClass.new()
 var settings = {}
 var se_player = null
+var bgm_player = null
+var story_paginator = StoryPaginatorClass.new()
+var input_mode_manager = InputModeManagerClass.new()
+var phase_command_bus = PhaseCommandBusClass.new()
 
 var state = null
 var director = null
 var session_active = false
 var selected_slot = SaveManagerClass.DEFAULT_SLOT
 var pending_tutorial_slot = SaveManagerClass.DEFAULT_SLOT
+var pending_run_mode_slot = SaveManagerClass.DEFAULT_SLOT
 var pending_delete_slot = -1
 
 var game_root
@@ -184,6 +194,8 @@ var title_logo_rect
 var title_button_row
 var title_status_label
 var title_emblem_rect
+var run_mode_prompt_panel
+var run_mode_prompt_label
 var tutorial_prompt_panel
 var tutorial_prompt_label
 var tutorial_overlay
@@ -442,12 +454,15 @@ var main_touch_scroll_start_value = 0
 var main_touch_scroll_dragging = false
 
 func _ready() -> void:
+	input_mode_manager.ensure_actions()
 	_apply_bundled_ui_font()
 	debug_mode_enabled = OS.has_environment("COGAME_DEBUG_DEFAULT_ON") and OS.get_environment("COGAME_DEBUG_DEFAULT_ON") == "1" and _debug_tools_available()
 	settings = settings_manager.load_settings()
 	settings_manager.apply(settings)
 	se_player = SePlayerClass.new()
 	add_child(se_player)
+	bgm_player = BgmPlayerClass.new()
+	add_child(bgm_player)
 	_build_ui()
 	if OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
 		_start_slot_with_tutorial(int(OS.get_environment("COGAME_AUTO_LOAD_SLOT")), true, false)
@@ -621,16 +636,22 @@ func _track_active_playtime(delta: float) -> void:
 	state.phase_play_seconds[state.phase] = float(state.phase_play_seconds.get(state.phase, 0.0)) + active_delta
 
 func _input(event: InputEvent) -> void:
-	if relic_detail_overlay != null and relic_detail_overlay.visible and event.is_action_pressed("ui_cancel"):
+	if input_mode_manager.observe(event):
+		call_deferred("_ensure_phase_focus")
+		_refresh_input_prompt()
+	var cancel_pressed = event.is_action_pressed("ui_cancel") or event.is_action_pressed("game_cancel")
+	if relic_detail_overlay != null and relic_detail_overlay.visible and cancel_pressed:
 		_hide_relic_detail_popup()
 		get_viewport().set_input_as_handled()
 		return
-	if deck_overlay != null and deck_overlay.visible and event.is_action_pressed("ui_cancel"):
+	if deck_overlay != null and deck_overlay.visible and cancel_pressed:
 		if deck_preview_overlay != null and deck_preview_overlay.visible:
 			_hide_deck_card_preview()
 		else:
 			_on_deck_overlay_close_pressed()
 		get_viewport().set_input_as_handled()
+		return
+	if _handle_semantic_input(event):
 		return
 	if _handle_main_touch_scroll(event):
 		return
@@ -666,6 +687,97 @@ func _input(event: InputEvent) -> void:
 		_finish_mobile_battle_card_drag(event.position)
 	elif event is InputEventScreenTouch and not event.pressed:
 		_finish_mobile_battle_card_drag(event.position)
+
+func _handle_semantic_input(event: InputEvent) -> bool:
+	if not session_active or state == null or director == null:
+		return false
+	if event.is_action_pressed("game_context_previous"):
+		if _story_pagination_active() and story_paginator.has_previous():
+			_change_story_page(-1)
+		else:
+			_cycle_battle_enemy_target(-1)
+		get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_context_next"):
+		if _story_pagination_active() and story_paginator.has_next():
+			_change_story_page(1)
+		else:
+			_cycle_battle_enemy_target(1)
+		get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_end_turn") and state.phase == "battle":
+		_on_mobile_battle_end_turn_pressed()
+		get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_deck"):
+		_on_deck_button_pressed()
+		get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_cancel") and _story_pagination_active() and story_paginator.has_previous():
+		_change_story_page(-1)
+		get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_confirm"):
+		var focused = get_viewport().gui_get_focus_owner()
+		if focused is Button and focused.is_visible_in_tree() and not focused.disabled:
+			if focused in mobile_battle_card_buttons:
+				var action_index = int(focused.get_meta("action_index", -1))
+				if action_index >= 0:
+					_on_action_pressed(action_index)
+			else:
+				focused.pressed.emit()
+			get_viewport().set_input_as_handled()
+			return true
+	return false
+
+func _cycle_battle_enemy_target(direction: int) -> void:
+	if state.phase != "battle":
+		return
+	var enemies = _battle_enemies()
+	var living_indices = []
+	for i in range(enemies.size()):
+		var enemy_state = _ensure_dict(enemies[i])
+		if bool(enemy_state.get("alive", true)) and int(enemy_state.get("hp", 0)) > 0:
+			living_indices.append(i)
+	if living_indices.size() < 2:
+		return
+	var selected = int(state.battle.get("selected_enemy_index", living_indices[0]))
+	var position = living_indices.find(selected)
+	if position < 0:
+		position = 0
+	else:
+		position = posmod(position + direction, living_indices.size())
+	phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": living_indices[position]})
+	director.save_run()
+	_play_se("se_ui_confirm", -5.0, 0.01)
+	_refresh_ui()
+
+func _ensure_phase_focus() -> void:
+	if not input_mode_manager.uses_focus_navigation() or not session_active:
+		return
+	var focused = get_viewport().gui_get_focus_owner()
+	if focused is Control and focused.is_visible_in_tree() and focused.focus_mode != Control.FOCUS_NONE:
+		if not (focused is BaseButton) or not focused.disabled:
+			return
+	var candidates = []
+	if state != null and state.phase == "battle":
+		candidates.append_array(mobile_battle_card_buttons)
+		candidates.append(mobile_battle_end_turn_button)
+	else:
+		candidates.append_array(mobile_adv_choice_buttons)
+		candidates.append_array(action_buttons)
+	for candidate in candidates:
+		if candidate is Control and candidate.is_visible_in_tree() and candidate.focus_mode != Control.FOCUS_NONE:
+			if not (candidate is BaseButton) or not candidate.disabled:
+				candidate.grab_focus()
+				return
+
+func _refresh_input_prompt() -> void:
+	if action_hint_label == null or state == null:
+		return
+	var base_hint = _action_hint()
+	var prompt = input_mode_manager.prompt()
+	action_hint_label.text = base_hint if prompt == "" else "%s\n%s" % [base_hint, prompt]
 
 func _handle_main_touch_scroll(event: InputEvent) -> bool:
 	if game_scroll == null or not game_scroll.is_visible_in_tree():
@@ -1827,13 +1939,13 @@ func _battle_pile_cards(pile_kind: String) -> Array:
 
 func _on_deck_overlay_close_pressed() -> void:
 	if deck_delete_mode and director != null and state != null and state.phase == "card_delete":
-		director.cancel_card_delete()
+		phase_command_bus.execute(director, state, {"cmd": "cancel_delete"})
 		director.save_run()
 		_hide_deck_overlay()
 		_refresh_ui()
 		return
 	if deck_upgrade_mode and director != null and state != null and state.phase == "card_upgrade":
-		director.cancel_card_upgrade()
+		phase_command_bus.execute(director, state, {"cmd": "cancel_upgrade"})
 		director.save_run()
 		_hide_deck_overlay()
 		_refresh_ui()
@@ -2069,7 +2181,7 @@ func _confirm_card_reward_selection() -> void:
 	var choice_index = card_reward_preview_choice
 	_play_se("se_reward_card", -1.0, 0.025)
 	_hide_deck_card_preview()
-	director.choose_card_reward(choice_index)
+	phase_command_bus.execute(director, state, {"cmd": "pick_card", "arg": choice_index})
 	director.save_run()
 	_refresh_ui()
 
@@ -2088,9 +2200,9 @@ func _confirm_deck_delete_selection() -> void:
 	deck_delete_selected_choice = -1
 	deck_upgrade_selected_choice = -1
 	if deck_upgrade_mode:
-		director.choose_card_upgrade(choice_index)
+		phase_command_bus.execute(director, state, {"cmd": "upgrade_card", "arg": choice_index})
 	else:
-		director.choose_card_delete(choice_index)
+		phase_command_bus.execute(director, state, {"cmd": "delete_card", "arg": choice_index})
 	director.save_run()
 	_hide_deck_overlay()
 	_refresh_ui()
@@ -2230,6 +2342,57 @@ func _build_title_overlay() -> void:
 	_style_button(tutorial_no, "neutral")
 	tutorial_no.pressed.connect(_start_pending_tutorial_choice.bind(false))
 	prompt_buttons.add_child(tutorial_no)
+
+	run_mode_prompt_panel = PanelContainer.new()
+	_apply_panel_style(run_mode_prompt_panel, Color("101c2d"), GOLD, 14)
+	run_mode_prompt_panel.visible = false
+	run_mode_prompt_panel.anchor_left = 0.08
+	run_mode_prompt_panel.anchor_right = 0.92
+	run_mode_prompt_panel.offset_top = 988
+	run_mode_prompt_panel.offset_bottom = 1188
+	title_layout.add_child(run_mode_prompt_panel)
+
+	var mode_box = VBoxContainer.new()
+	mode_box.add_theme_constant_override("separation", 10)
+	run_mode_prompt_panel.add_child(mode_box)
+
+	run_mode_prompt_label = Label.new()
+	run_mode_prompt_label.text = "プレイモードを選択してください。"
+	run_mode_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run_mode_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	run_mode_prompt_label.modulate = TEXT_MAIN
+	mode_box.add_child(run_mode_prompt_label)
+
+	var mode_buttons = HBoxContainer.new()
+	mode_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_buttons.add_theme_constant_override("separation", 8)
+	mode_box.add_child(mode_buttons)
+
+	var normal_button = Button.new()
+	normal_button.text = "Normal（推奨）\nテンポ重視の短い夜ルート"
+	normal_button.tooltip_text = "物語・ボス・宝箱を維持し、夜のルートを短くします。"
+	normal_button.custom_minimum_size = Vector2(230, 64)
+	normal_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_button(normal_button, "memory")
+	normal_button.pressed.connect(_start_pending_run_mode.bind("normal"))
+	mode_buttons.add_child(normal_button)
+
+	var hard_button = Button.new()
+	hard_button.text = "Hard\n現行のフルルート"
+	hard_button.tooltip_text = "より多くの戦闘・イベント・報酬を巡ります。"
+	hard_button.custom_minimum_size = Vector2(210, 64)
+	hard_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_button(hard_button, "danger")
+	hard_button.pressed.connect(_start_pending_run_mode.bind("hard"))
+	mode_buttons.add_child(hard_button)
+
+	var mode_cancel_button = Button.new()
+	mode_cancel_button.text = "キャンセル"
+	mode_cancel_button.custom_minimum_size = Vector2(120, 64)
+	mode_cancel_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_button(mode_cancel_button, "neutral")
+	mode_cancel_button.pressed.connect(_cancel_run_mode_prompt)
+	mode_buttons.add_child(mode_cancel_button)
 
 	delete_confirm_panel = PanelContainer.new()
 	_apply_panel_style(delete_confirm_panel, Color("1b1720"), RED, 14)
@@ -2408,6 +2571,11 @@ func _apply_title_responsive_layout() -> void:
 		dialog_panel.anchor_right = 0.78 if landscape else 0.92
 		dialog_panel.offset_top = 365 if landscape else 988
 		dialog_panel.offset_bottom = 515 if landscape else 1118
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.anchor_left = 0.18 if landscape else 0.05
+		run_mode_prompt_panel.anchor_right = 0.82 if landscape else 0.95
+		run_mode_prompt_panel.offset_top = 345 if landscape else 970
+		run_mode_prompt_panel.offset_bottom = 535 if landscape else 1195
 
 func _build_config_panel(parent: Control) -> void:
 	config_overlay = ColorRect.new()
@@ -2844,14 +3012,11 @@ func _build_mobile_adventure_panel() -> void:
 	var choice_box = VBoxContainer.new()
 	choice_box.add_theme_constant_override("separation", 10)
 	box.add_child(choice_box)
-	mobile_adv_choice_rows = [
-		_build_centerable_choice_row(choice_box),
-		_build_centerable_choice_row(choice_box),
-		_build_centerable_choice_row(choice_box),
-		_build_centerable_choice_row(choice_box)
-	]
+	mobile_adv_choice_rows = []
+	for _index in range(5):
+		mobile_adv_choice_rows.append(_build_centerable_choice_row(choice_box))
 
-	for i in range(4):
+	for i in range(5):
 		var button = Button.new()
 		button.visible = false
 		button.custom_minimum_size = Vector2(0, 72)
@@ -4338,6 +4503,13 @@ func _style_button(button: Button, tone: String) -> void:
 	disabled.border_color = palette["disabled_border"]
 	button.add_theme_stylebox_override("disabled", disabled)
 
+	var focus = hover.duplicate()
+	focus.border_color = GOLD
+	focus.set_border_width_all(3)
+	focus.shadow_color = Color("09111d", 0.85)
+	focus.shadow_size = 4
+	button.add_theme_stylebox_override("focus", focus)
+
 func _button_palette(tone: String) -> Dictionary:
 	match tone:
 		"day":
@@ -4507,6 +4679,8 @@ func _show_title_overlay() -> void:
 	title_overlay.visible = true
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.visible = false
 	if delete_confirm_panel != null:
 		delete_confirm_panel.visible = false
 	if config_panel != null:
@@ -4520,6 +4694,7 @@ func _show_title_overlay() -> void:
 	_refresh_title_overlay()
 	_refresh_background_image()
 	game_root.visible = false
+	_sync_bgm_context()
 
 func _refresh_title_overlay() -> void:
 	_apply_title_progress_visuals()
@@ -4614,9 +4789,10 @@ func _slot_summary_text(summary: Dictionary) -> String:
 	if not bool(summary.get("has_save", false)):
 		return "空きスロット"
 	var title = str(summary.get("ending_title", ""))
+	var mode_label = _run_mode_label(summary.get("run_mode", "hard"))
 	if title != "":
-		return "Loop %d / Day %d\nEnding: %s" % [int(summary.get("display_loop", 1)), int(summary.get("day", 1)), title]
-	return "Loop %d / Day %d\n%s" % [int(summary.get("display_loop", 1)), int(summary.get("day", 1)), _phase_title(str(summary.get("phase", "day")))]
+		return "Loop %d / Day %d / %s\nEnding: %s" % [int(summary.get("display_loop", 1)), int(summary.get("day", 1)), mode_label, title]
+	return "Loop %d / Day %d / %s\n%s" % [int(summary.get("display_loop", 1)), int(summary.get("day", 1)), mode_label, _phase_title(str(summary.get("phase", "day")))]
 
 func _slot_meta_text(summary: Dictionary) -> String:
 	if bool(summary.get("is_corrupt", false)):
@@ -4660,6 +4836,8 @@ func _show_achievements_panel() -> void:
 	_play_se("se_ui_panel_open", -3.0, 0.02)
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.visible = false
 	if delete_confirm_panel != null:
 		delete_confirm_panel.visible = false
 	if config_panel != null:
@@ -4749,6 +4927,8 @@ func _show_config_panel() -> void:
 	_play_se("se_ui_panel_open", -3.0, 0.02)
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.visible = false
 	if delete_confirm_panel != null:
 		delete_confirm_panel.visible = false
 	if achievements_overlay != null:
@@ -4978,7 +5158,7 @@ func _start_slot(slot_id: int, continue_existing: bool) -> void:
 			_refresh_title_overlay()
 			return
 	if continue_existing and _slot_save_has_ended(slot_id):
-		_start_slot_with_tutorial(slot_id, false, null)
+		_show_run_mode_prompt(slot_id)
 		return
 	_start_slot_with_tutorial(slot_id, continue_existing, true)
 
@@ -4989,10 +5169,35 @@ func _slot_save_has_ended(slot_id: int) -> bool:
 	return str(payload.get("meta", {}).get("phase", "")) == "ended"
 
 func _start_single_new_game() -> void:
-	_start_slot_with_tutorial(SaveManagerClass.DEFAULT_SLOT, false, null)
+	_show_run_mode_prompt(SaveManagerClass.DEFAULT_SLOT)
+
+func _show_run_mode_prompt(slot_id: int) -> void:
+	pending_run_mode_slot = slot_id
+	if tutorial_prompt_panel != null:
+		tutorial_prompt_panel.visible = false
+	if delete_confirm_panel != null:
+		delete_confirm_panel.visible = false
+	pending_delete_slot = -1
+	if run_mode_prompt_panel == null:
+		_start_slot_with_tutorial(slot_id, false, null, "normal")
+		return
+	if save_manager.has_save(slot_id):
+		run_mode_prompt_label.text = "ランを最初から始めます。現在の続きは消えますが、プロフィール記録は保持されます。\nプレイモードを選択してください。"
+	else:
+		run_mode_prompt_label.text = "新しく始めます。プレイモードを選択してください。"
+	run_mode_prompt_panel.visible = true
+
+func _start_pending_run_mode(run_mode: String) -> void:
+	_start_slot_with_tutorial(pending_run_mode_slot, false, null, run_mode)
+
+func _cancel_run_mode_prompt() -> void:
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.visible = false
 
 func _show_tutorial_prompt(slot_id: int) -> void:
 	pending_tutorial_slot = slot_id
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.visible = false
 	if delete_confirm_panel != null:
 		delete_confirm_panel.visible = false
 	pending_delete_slot = -1
@@ -5008,7 +5213,7 @@ func _show_tutorial_prompt(slot_id: int) -> void:
 func _start_pending_tutorial_choice(play_tutorial: bool) -> void:
 	_start_slot_with_tutorial(pending_tutorial_slot, false, play_tutorial)
 
-func _start_slot_with_tutorial(slot_id: int, continue_existing: bool, play_tutorial) -> void:
+func _start_slot_with_tutorial(slot_id: int, continue_existing: bool, play_tutorial, run_mode = null) -> void:
 	selected_slot = slot_id
 	state = RunState.new()
 	director = RunDirector.new()
@@ -5019,15 +5224,18 @@ func _start_slot_with_tutorial(slot_id: int, continue_existing: bool, play_tutor
 		# A New Game replaces only the active run. Profile data such as
 		# tutorial_cleared, endings, statistics, and persistent memories survives.
 		director.setup(state, slot_id, has_existing_profile)
+		var resolved_run_mode = "normal" if run_mode == null else str(run_mode)
 		if play_tutorial == null:
-			director.begin_new_game()
+			director.begin_new_game(resolved_run_mode)
 		elif bool(play_tutorial) and has_existing_profile:
-			director.begin_tutorial_replay()
+			director.begin_tutorial_replay(resolved_run_mode)
 		else:
-			director.begin_new_run(bool(play_tutorial))
+			director.begin_new_run(bool(play_tutorial), false, resolved_run_mode)
 	session_active = true
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.visible = false
 	if delete_confirm_panel != null:
 		delete_confirm_panel.visible = false
 	pending_delete_slot = -1
@@ -5043,6 +5251,11 @@ func _apply_auto_phase_from_env() -> void:
 	match OS.get_environment("COGAME_AUTO_PHASE"):
 		"title":
 			_show_title_overlay()
+			_refresh_background_image()
+			return
+		"run_mode":
+			_show_title_overlay()
+			_show_run_mode_prompt(SaveManagerClass.DEFAULT_SLOT)
 			_refresh_background_image()
 			return
 		"day":
@@ -5099,6 +5312,8 @@ func _delete_slot(slot_id: int) -> void:
 	pending_delete_slot = slot_id
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
+	if run_mode_prompt_panel != null:
+		run_mode_prompt_panel.visible = false
 	if delete_confirm_panel == null:
 		save_manager.delete_save(slot_id)
 		_refresh_title_overlay()
@@ -5145,6 +5360,7 @@ func _refresh_ui() -> void:
 	if not session_active or director == null or state == null:
 		game_root.visible = false
 		_refresh_background_image()
+		_sync_bgm_context()
 		return
 	_sync_event_choice_confirmation_state()
 	game_root.visible = true
@@ -5160,7 +5376,7 @@ func _refresh_ui() -> void:
 	if not slot_badge.is_empty():
 		slot_badge["panel"].visible = false
 	phase_badge["label"].text = _phase_title(state.phase)
-	loop_badge["label"].text = "Loop %d / Day %d" % [_display_loop_number(), state.day]
+	loop_badge["label"].text = "Loop %d / Day %d / %s" % [_display_loop_number(), state.day, _run_mode_label(state.run_mode)]
 	var battle_header = state.phase == "battle"
 	if app_title_label != null:
 		app_title_label.visible = not battle_header
@@ -5217,12 +5433,27 @@ func _refresh_ui() -> void:
 	_refresh_background_image()
 	_apply_screen_layout()
 	_render_actions()
+	_refresh_input_prompt()
+	call_deferred("_ensure_phase_focus")
+	_sync_bgm_context()
 	_refresh_enemy_attack_effect()
 	_refresh_block_absorb_effect()
 	_refresh_hp_damage_effect()
 	_sync_card_delete_overlay()
 	_refresh_tutorial_overlay()
 	_try_schedule_seen_event_advance()
+
+func _sync_bgm_context() -> void:
+	if bgm_player == null:
+		return
+	if title_overlay != null and title_overlay.visible:
+		bgm_player.request_phase("__title__")
+		return
+	if state == null:
+		bgm_player.request_context("")
+		return
+	var battle_kind = str(state.battle.get("kind", "")) if state.phase == "battle" else ""
+	bgm_player.request_phase(str(state.phase), battle_kind)
 
 func _repeat_run_assist_active() -> bool:
 	return state != null and state.loop_index >= 3 and bool(settings.get("repeat_run_assist", true))
@@ -5248,7 +5479,7 @@ func _auto_advance_seen_event(event_id: String) -> void:
 		return
 	var before = _audio_snapshot()
 	_reset_event_choice_confirmation()
-	director.resolve_event_choice(0)
+	phase_command_bus.execute(director, state, {"cmd": "event_choice", "arg": 0})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "event_choice")
@@ -7022,19 +7253,91 @@ func _scene_detail() -> String:
 func _scene_body_text() -> String:
 	if state == null or director == null:
 		return ""
+	_sync_story_paginator()
+	if _story_pagination_active():
+		return story_paginator.current_text()
 	if state.phase != "ended":
 		return director.narrative_text()
 	return "結末本文\n\n%s" % state.ending_text
+
+func _sync_story_paginator() -> void:
+	if state == null or director == null or not _story_phase_supported() or _story_repeat_assist_bypass():
+		story_paginator.clear("phase:%s" % (str(state.phase) if state != null else "none"))
+		return
+	story_paginator.configure(_story_identity(), _story_source_text())
+
+func _story_phase_supported() -> bool:
+	return state != null and str(state.phase) in ["event", "memory_choice", "final_choice", "ended"]
+
+func _story_repeat_assist_bypass() -> bool:
+	return state != null and state.phase == "event" and _repeat_run_assist_active() and _current_event_is_seen_repeat()
+
+func _story_pagination_active() -> bool:
+	return _story_phase_supported() and not _story_repeat_assist_bypass() and story_paginator.pages.size() > 1
+
+func _story_identity() -> String:
+	if state == null:
+		return "none"
+	match str(state.phase):
+		"event":
+			return "event:%s" % str(state.current_event.get("id", "anonymous"))
+		"memory_choice":
+			return "memory:%d:%s" % [state.day, str(state.pending_memory_boss.get("id", "memory"))]
+		"final_choice":
+			return "final:%d:%s" % [state.day, str(state.final_route_id)]
+		"ended":
+			return "ending:%s" % str(state.ending_id)
+	return "phase:%s" % str(state.phase)
+
+func _story_source_text() -> String:
+	match str(state.phase):
+		"event":
+			return str(state.current_event.get("text", ""))
+		"memory_choice":
+			return _memory_choice_detail_text()
+		"final_choice":
+			return str(state.last_message)
+		"ended":
+			return "%s\n\n結末本文\n\n%s" % [_ending_result_detail(), state.ending_text]
+	return ""
+
+func _story_navigation_actions() -> Array:
+	var actions = []
+	if story_paginator.has_previous():
+		actions.append(_action("前のページへ\n%d / %d" % [story_paginator.page_index, story_paginator.pages.size()], "story_previous", "", false, "neutral", "直前の本文ページへ戻ります。", "◀"))
+	if story_paginator.has_next():
+		actions.append(_action("次のページへ\n%d / %d" % [story_paginator.page_index + 2, story_paginator.pages.size()], "story_next", "", false, "memory", "本文の続きを表示します。", "▶"))
+	return actions
+
+func _change_story_page(direction: int) -> void:
+	var changed = story_paginator.previous() if direction < 0 else story_paginator.next()
+	if not changed:
+		return
+	_reset_event_choice_confirmation()
+	_play_se("se_ui_cancel" if direction < 0 else "se_ui_confirm", -4.0, 0.01)
+	_refresh_ui()
+	_animate_story_page()
+
+func _animate_story_page() -> void:
+	if _animation_speed() <= 0.0:
+		return
+	for node in [scene_body_text, mobile_adv_body_text]:
+		if node == null or not node.visible:
+			continue
+		node.modulate.a = 0.35
+		var tween = create_tween()
+		tween.tween_property(node, "modulate:a", 1.0, 0.16 / _animation_speed())
 
 func _ending_result_detail() -> String:
 	if state == null:
 		return ""
 	var result = _ending_result_copy(str(state.ending_id))
-	return "%s\n%s\n\nLoop %d / Day %d　HP %d/%d　MP %d\nデッキ %d枚　レリック %d個　逆流累計 %d回　戦闘 %d回\n実プレイ %s（戦闘 %s / 物語・選択 %s）%s" % [
+	return "%s\n%s\n\nLoop %d / Day %d / %s　HP %d/%d　MP %d\nデッキ %d枚　レリック %d個　逆流累計 %d回　戦闘 %d回\n実プレイ %s（戦闘 %s / 物語・選択 %s）%s" % [
 		str(result.get("headline", "結末")),
 		str(result.get("reason", "この周回の結末が記録された。")),
 		_display_loop_number(),
 		state.day,
+		_run_mode_label(state.run_mode),
 		state.hp,
 		state.max_hp,
 		state.mp,
@@ -7149,11 +7452,15 @@ func _run_history_average_from_entries(history: Array, group: String) -> Diction
 
 func _run_history_loop_label(item: Dictionary) -> String:
 	var group = str(item.get("group", ""))
-	if group == "tutorial":
-		return "Tutorial"
+	var loop_label = "Tutorial"
 	if group == "loop2":
-		return "Loop 2"
-	return "Loop %d" % maxi(3, int(item.get("loop_index", 3)))
+		loop_label = "Loop 2"
+	elif group != "tutorial":
+		loop_label = "Loop %d" % maxi(3, int(item.get("loop_index", 3)))
+	return "%s / %s" % [loop_label, _run_mode_label(item.get("run_mode", "hard"))]
+
+func _run_mode_label(value) -> String:
+	return "Hard" if str(value).to_lower() == "hard" else "Normal"
 
 func _run_history_ending_label(item: Dictionary) -> String:
 	var stored_title = str(item.get("ending_title", ""))
@@ -7871,6 +8178,9 @@ func _render_mobile_adventure() -> void:
 func _mobile_adventure_body() -> String:
 	if state == null or director == null:
 		return ""
+	_sync_story_paginator()
+	if _story_pagination_active():
+		return story_paginator.current_text()
 	match state.phase:
 		"event":
 			return director.narrative_text()
@@ -8729,22 +9039,7 @@ func _style_action_button_for_surface(button: Button, item: Dictionary) -> void:
 func _action_surface_kind() -> String:
 	if state == null:
 		return "default"
-	match state.phase:
-		"day":
-			return "day_hub"
-		"battle":
-			return "battle_hand"
-		"card_reward":
-			return "reward_cards"
-		"relic_reward", "rest":
-			return "option_list"
-		"shop", "card_delete", "card_upgrade":
-			return "shop_shelf"
-		"event", "memory_choice", "final_choice", "ended":
-			return "adv_choices"
-		"night_map":
-			return "night_map"
-	return "default"
+	return PhaseRegistry.surface(str(state.phase))
 
 func _is_compact_view() -> bool:
 	var viewport_size = get_viewport_rect().size
@@ -8764,6 +9059,16 @@ func _ensure_array(value) -> Array:
 func _build_actions() -> Array:
 	if not session_active:
 		return []
+	_sync_story_paginator()
+	var phase_actions = _build_phase_actions()
+	if not _story_pagination_active():
+		return phase_actions
+	var navigation = _story_navigation_actions()
+	if not story_paginator.is_last_page():
+		return navigation
+	return phase_actions + navigation
+
+func _build_phase_actions() -> Array:
 	match state.phase:
 		"event":
 			var event_actions = []
@@ -9588,55 +9893,38 @@ func _on_action_pressed(index: int) -> void:
 		_play_se("se_ui_locked", -2.0, 0.02)
 		return
 	var command = str(item.get("cmd", ""))
+	if command == "story_previous" or command == "story_next":
+		_change_story_page(-1 if command == "story_previous" else 1)
+		return
 	var before = _audio_snapshot()
 	_play_action_se_before(item)
-	match command:
-		"event_choice":
-			_reset_event_choice_confirmation()
-			director.resolve_event_choice(int(item.get("arg", "0")))
-		"day_action":
-			director.perform_day_action(str(item.get("arg", "")))
-		"cancel_day_action":
-			_reset_event_choice_confirmation()
-			director.cancel_day_action()
-		"shop":
-			director.resolve_shop(str(item.get("arg", "")))
-		"night_node":
-			director.enter_night_node(int(item.get("arg", "0")))
-		"rest":
-			director.resolve_rest(str(item.get("arg", "")))
-		"final":
-			director.resolve_final_choice(str(item.get("arg", "")) == "see")
-		"battle_card":
-			director.play_battle_card(int(item.get("arg", "0")))
-		"battle_end_turn":
-			director.end_battle_turn()
-		"debug_win_battle":
-			if _debug_tools_available() and debug_mode_enabled:
-				director.debug_win_battle()
-		"debug_template":
-			if _debug_tools_available() and debug_mode_enabled and director.has_method("debug_start_encounter_template"):
-				director.debug_start_encounter_template(str(item.get("arg", "")))
-		"pick_card":
-			_show_card_reward_preview(int(item.get("arg", "0")))
-			return
-		"pick_relic":
-			director.choose_relic_reward(int(item.get("arg", "0")))
-		"skip_card":
-			director.skip_card_reward()
-		"delete_card":
-			director.choose_card_delete(int(item.get("arg", "0")))
-		"upgrade_card":
-			director.choose_card_upgrade(int(item.get("arg", "0")))
-		"cancel_delete":
-			director.cancel_card_delete()
-		"memory":
-			director.resolve_memory_choice(str(item.get("arg", "")))
-		"new_run":
-			director.begin_new_run()
-		"back_to_title":
-			_show_title_overlay()
-			return
+	if command == "pick_card":
+		_show_card_reward_preview(int(item.get("arg", "0")))
+		return
+	if command == "back_to_title":
+		_show_title_overlay()
+		return
+	if command in ["event_choice", "cancel_day_action"]:
+		_reset_event_choice_confirmation()
+	var handled = false
+	if command == "debug_win_battle":
+		if _debug_tools_available() and debug_mode_enabled:
+			director.debug_win_battle()
+			handled = true
+	elif command == "debug_template":
+		if _debug_tools_available() and debug_mode_enabled and director.has_method("debug_start_encounter_template"):
+			director.debug_start_encounter_template(str(item.get("arg", "")))
+			handled = true
+	elif command == "new_run":
+		director.begin_new_run()
+		handled = true
+	else:
+		var command_arg = item.get("arg")
+		if command == "final":
+			command_arg = str(command_arg) == "see"
+		handled = phase_command_bus.execute(director, state, {"cmd": command, "arg": command_arg})
+	if not handled:
+		return
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, command)
@@ -9649,6 +9937,11 @@ func _on_mobile_day_action_pressed(index: int) -> void:
 	_on_action_pressed(index)
 
 func _on_mobile_adventure_choice_pressed(index: int) -> void:
+	if index >= 0 and index < current_actions.size():
+		var item = _ensure_dict(current_actions[index])
+		if str(item.get("cmd", "")) in ["story_previous", "story_next"]:
+			_on_action_pressed(index)
+			return
 	if state != null and state.phase == "event":
 		if index < 0 or index >= current_actions.size():
 			return
@@ -9690,13 +9983,8 @@ func _on_mobile_event_choice_execute_pressed() -> void:
 	var choices = _ensure_array(state.current_event.get("choices", []))
 	if index < 0 or index >= choices.size():
 		return
-	var before = _audio_snapshot()
 	_reset_event_choice_confirmation()
-	_play_se("se_event_choice", -1.0, 0.02)
-	director.resolve_event_choice(index)
-	director.save_run()
-	_refresh_ui()
-	_play_audio_after_action(before, "event_choice")
+	_on_action_pressed(index)
 
 func _on_mobile_night_node_pressed(button_index: int) -> void:
 	if mobile_night_scroll_drag_moved:
@@ -9714,7 +10002,7 @@ func _on_route_node_pressed(index: int) -> void:
 		return
 	var before = _audio_snapshot()
 	_play_se("se_map_node_select", -1.0, 0.02)
-	director.enter_night_node(index)
+	phase_command_bus.execute(director, state, {"cmd": "night_node", "arg": index})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "night_node")
@@ -9725,7 +10013,7 @@ func _on_enemy_slot_pressed(slot_index: int) -> void:
 	var enemy_index = _enemy_index_for_slot_index(_battle_enemies(), slot_index)
 	if enemy_index < 0:
 		return
-	director.select_enemy_target(enemy_index)
+	phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": enemy_index})
 	_refresh_ui()
 
 func _on_mobile_battle_enemy_pressed(button_index: int) -> void:
@@ -9736,7 +10024,7 @@ func _on_mobile_battle_enemy_pressed(button_index: int) -> void:
 	var enemy_index = int(mobile_battle_enemy_buttons[button_index].get_meta("enemy_index", -1))
 	if enemy_index < 0:
 		return
-	director.select_enemy_target(enemy_index)
+	phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": enemy_index})
 	_refresh_ui()
 
 func _on_mobile_battle_card_drag_started(button_index: int) -> void:
@@ -9826,7 +10114,7 @@ func _finish_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 			state.log_event("敵対象のカードは使用する敵へドロップする。")
 			_refresh_ui()
 			return
-		director.select_enemy_target(enemy_index)
+		phase_command_bus.execute(director, state, {"cmd": "select_enemy_target", "arg": enemy_index})
 		var target_reason = _battle_card_unavailable_reason(card)
 		if target_reason != "":
 			state.log_event(target_reason)
@@ -9836,7 +10124,7 @@ func _finish_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 	mobile_battle_selected_card_index = -1
 	var before = _audio_snapshot()
 	_play_card_type_se(card)
-	director.play_battle_card(action_index)
+	phase_command_bus.execute(director, state, {"cmd": "battle_card", "arg": action_index})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "battle_card")
@@ -9892,7 +10180,7 @@ func _on_mobile_battle_end_turn_pressed() -> void:
 			return
 	var before = _audio_snapshot()
 	_play_se("se_turn_end", -1.0, 0.015)
-	director.end_battle_turn()
+	phase_command_bus.execute(director, state, {"cmd": "battle_end_turn"})
 	director.save_run()
 	_refresh_ui()
 	_play_audio_after_action(before, "battle_end_turn")
@@ -9909,37 +10197,9 @@ func _on_debug_defeat_enemy_pressed() -> void:
 	_refresh_ui()
 
 func _phase_title(phase: String) -> String:
-	match phase:
-		"event":
-			return "Event"
-		"day":
-			return "Day Hub"
-		"shop":
-			if _is_loop2_plus():
-				return "Record Notes"
-			return "Dream Diary"
-		"night_map":
-			return "Night Route"
-		"rest":
-			return "Rest Site"
-		"final_choice":
-			return "Final Gate"
-		"battle":
-			return "Battle"
-		"card_reward":
-			return "Card Reward"
-		"relic_reward":
-			return "Relic Reward"
-		"card_delete":
-			return "Card Delete"
-		"card_upgrade":
-			return "Card Upgrade"
-		"memory_choice":
-			return "Memory Choice"
-		"ended":
-			return "Result"
-		_:
-			return phase.capitalize()
+	if phase == "shop" and _is_loop2_plus():
+		return "Record Notes"
+	return PhaseRegistry.title(phase)
 
 func _debug_tools_available() -> bool:
 	return OS.is_debug_build()

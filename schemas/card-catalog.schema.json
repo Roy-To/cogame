@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cogame.local/schemas/card-catalog.schema.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "type", "cost", "effects"],
+    "properties": {
+      "id": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/id"},
+      "name": {"type": "string", "minLength": 1},
+      "type": {"enum": ["attack", "skill", "power", "memory", "curse"]},
+      "rarity": {"type": "string", "minLength": 1},
+      "cost": {"type": "integer", "minimum": -1},
+      "target": {"type": "string", "minLength": 1},
+      "text": {"type": "string"},
+      "effects": {"type": "array", "items": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/effect"}},
+      "on_draw_effects": {"type": "array", "items": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/effect"}},
+      "battle_start_effects": {"type": "array", "items": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/effect"}},
+      "end_turn_effects": {"type": "array", "items": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/effect"}},
+      "upgrade": {
+        "anyOf": [
+          {"type": "null"},
+          {
+            "type": "object",
+            "properties": {
+              "cost": {"type": "integer", "minimum": -1},
+              "effects": {"type": "array", "items": {"$ref": "https://cogame.local/schemas/common.schema.json#/$defs/effect"}}
+            },
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    "additionalProperties": true
+  }
+}

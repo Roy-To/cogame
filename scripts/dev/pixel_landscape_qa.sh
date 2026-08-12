@@ -10,6 +10,7 @@ HEIGHT=720
 
 PHASES=(
   title
+  run_mode
   config
   day
   event_day

@@ -12,6 +12,17 @@ This project is a data-driven 7-day roguelike with:
 - Win/loss-based ending resolution and loop structure
 - Save slots: normalized `profile / run / meta` JSON with legacy migration
 
+## Run Modes
+
+- New Game requires a run-mode choice. `Normal` is the recommended default presentation; `Hard` keeps the previous full-route baseline.
+- Mode is scoped to the run, saved immediately, restored unchanged by Continue, and recorded in title metadata and completed-run history.
+- Tutorial rules take precedence over the selected mode.
+- Normal Loop 2 uses the base `day_schedule.json` night route. It keeps all seven days, fixed events, bosses, treasures, and memory choices, but does not add Hard's extra `?` column to every night.
+- Hard Loop 2 keeps the previous extended night route.
+- Loop 3+ keeps the existing repeated-route compression and common-battle MP credit in both modes during the first Normal tuning pass.
+- Existing saves without a mode field load as Hard so an active route does not change under the player.
+- Hard-specific enemy, economy, and reward tuning is deferred until Normal pacing has been measured.
+
 See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 
 ## Relic Reward Policy
@@ -78,8 +89,8 @@ Route IDs, ending IDs, and statistics keys are stable implementation identifiers
 - Supported settings are Master / BGM / SE volume, windowed / fullscreen mode, landscape or portrait window size, animation speed, and repeat-run assist. The Windows-first default is 1280x720; portrait layouts remain available for mobile use and explicit selection.
 - Repeat-run assist never changes Loop 1 or Loop 2. From Loop 3 onward it auto-resolves previously seen single-choice events and removes one confirmation step from previously seen branching events; unseen events and first-time main-loop story remain fully visible.
 - From Loop 3 onward, night routes remove at most one repeated common-combat column per night. Elite, boss, treasure, and final gates remain; the skipped common battle's fixed MP reward is credited on night entry.
-- Runtime guarantees `BGM` and `SE` Audio Bus names. Future music players must use `BGM`; future sound-effect players must use `SE`.
-- No BGM or SE audio assets are currently bundled. The volume controls and buses are functional infrastructure for later audio integration.
+- Runtime guarantees `BGM` and `SE` Audio Bus names. Music uses `BGM`; sound effects use `SE`.
+- Scene-aware BGM routing and crossfades are catalog-driven through `data/bgm_tracks.json`. Its production music paths are intentionally empty until licensed audio is supplied; SE assets are bundled.
 
 ## Route Foreshadow Policy
 

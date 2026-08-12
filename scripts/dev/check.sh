@@ -23,8 +23,28 @@ fi
 echo "== JSON syntax =="
 jq empty data/*.json
 
+echo "== JSON Schema =="
+npm run --silent validate:data
+
 echo "== Data references =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/data_reference_check.gd
+
+echo "== Phase boundaries =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/phase_boundaries_check.gd
+
+echo "== Deterministic replay and fuzz =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/deterministic_replay_fuzz_check.gd
+
+echo "== Story pagination =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_pagination_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_pagination_ui_check.gd
+
+echo "== Gamepad input =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/gamepad_input_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/gamepad_ui_check.gd
+
+echo "== BGM system =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/bgm_system_check.gd
 
 echo "== Settings =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/settings_check.gd
@@ -53,8 +73,16 @@ echo "== Ended save navigation =="
 
 echo "== Repeat-run tempo =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/repeat_run_tempo_check.gd
+
+echo "== Run mode =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/run_mode_check.gd
+
 COGAME_TEMPO_SEEDS="${COGAME_CHECK_TEMPO_SEEDS:-101 202 303}" \
 scripts/dev/repeat_run_tempo_report.sh
+
+echo "== Normal / Hard tempo =="
+COGAME_RUN_MODE_SEEDS="${COGAME_CHECK_TEMPO_SEEDS:-101 202 303}" \
+scripts/dev/run_mode_tempo_report.sh
 
 echo "== Enemy images =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/enemy_image_check.gd

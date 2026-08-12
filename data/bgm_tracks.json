@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "tracks": {
+    "bgm_title": {"path": "", "loop": true, "resume": true},
+    "bgm_day": {"path": "", "loop": true, "resume": true},
+    "bgm_night": {"path": "", "loop": true, "resume": true},
+    "bgm_battle": {"path": "", "loop": true, "resume": false},
+    "bgm_battle_elite": {"path": "", "loop": true, "resume": false},
+    "bgm_battle_boss": {"path": "", "loop": true, "resume": false},
+    "bgm_final": {"path": "", "loop": true, "resume": false},
+    "bgm_ending": {"path": "", "loop": true, "resume": false}
+  },
+  "contexts": {
+    "title": "bgm_title",
+    "day": "bgm_day",
+    "night": "bgm_night",
+    "battle": "bgm_battle",
+    "battle_elite": "bgm_battle_elite",
+    "battle_boss": "bgm_battle_boss",
+    "battle_final": "bgm_final",
+    "final": "bgm_final",
+    "ending": "bgm_ending"
+  }
+}

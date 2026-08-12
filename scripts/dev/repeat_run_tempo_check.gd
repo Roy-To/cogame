@@ -79,8 +79,8 @@ func _run_check(scene) -> void:
 	scene.state.phase_play_seconds = {"battle": 420.0, "event": 125.0, "card_reward": 15.0}
 	scene.state.run_battle_count = 12
 	scene.director.run_history = [
-		{"loop_index": 2, "group": "loop2", "ending_id": "ed_normal_clear", "ending_title": "NORMAL END", "active_play_seconds": 900.0, "battle_count": 20},
-		{"loop_index": 3, "group": "loop3_plus", "ending_id": "ed_true_clear", "ending_title": "TRUE END", "active_play_seconds": 600.0, "battle_count": 12}
+		{"loop_index": 2, "run_mode": "normal", "group": "loop2", "ending_id": "ed_normal_clear", "ending_title": "NORMAL END", "active_play_seconds": 900.0, "battle_count": 20},
+		{"loop_index": 3, "run_mode": "hard", "group": "loop3_plus", "ending_id": "ed_true_clear", "ending_title": "TRUE END", "active_play_seconds": 600.0, "battle_count": 12}
 	]
 	var ending_detail = scene._ending_result_detail()
 	if not ending_detail.contains("12:34") or not ending_detail.contains("戦闘 07:00") or not ending_detail.contains("物語・選択 02:20") or not ending_detail.contains("戦闘 12回"):
@@ -94,7 +94,7 @@ func _run_check(scene) -> void:
 	if not history_text.contains("Loop 2 平均　15:00 / 20.0戦（n=1）") or not history_text.contains("Loop 3+ 平均　10:00 / 12.0戦（n=1）"):
 		_fail(scene, "Config run history did not format Loop2 and Loop3+ averages")
 		return
-	if not history_text.contains("Loop 3　TRUE END　10:00 / 12戦") or not history_text.contains("Loop 2　NORMAL END　15:00 / 20戦"):
+	if not history_text.contains("Loop 3 / Hard　TRUE END　10:00 / 12戦") or not history_text.contains("Loop 2 / Normal　NORMAL END　15:00 / 20戦"):
 		_fail(scene, "Config run history did not list recent completed runs")
 		return
 

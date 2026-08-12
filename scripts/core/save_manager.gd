@@ -124,6 +124,7 @@ func slot_summary(slot_id: int) -> Dictionary:
 		"day": int(meta.get("day", 1)),
 		"phase": str(meta.get("phase", "day")),
 		"loop_index": int(meta.get("loop_index", 1)),
+		"run_mode": str(meta.get("run_mode", "hard")),
 		"completed_loops": int(meta.get("completed_loops", 0)),
 		"display_loop": int(meta.get("display_loop", 1)),
 		"hp": int(meta.get("hp", 0)),
@@ -146,6 +147,7 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 	if payload.has("run"):
 		var run_payload = _ensure_dict(payload.get("run", {})).duplicate(true)
 		run_payload.erase("ap")
+		run_payload["run_mode"] = _normalize_run_mode(run_payload.get("run_mode", "hard"), "hard")
 		var profile = _ensure_dict(payload.get("profile", {})).duplicate(true)
 		profile["loop_index"] = int(profile.get("loop_index", run_payload.get("loop_index", payload.get("loop_index", 1))))
 		profile["persistent_memory_flags"] = _ensure_dict(profile.get("persistent_memory_flags", payload.get("persistent_memory_flags", {}))).duplicate(true)
@@ -169,6 +171,7 @@ func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dict
 		}
 	var legacy_state = _ensure_dict(payload.get("state", {})).duplicate(true)
 	legacy_state.erase("ap")
+	legacy_state["run_mode"] = _normalize_run_mode(legacy_state.get("run_mode", "hard"), "hard")
 	var legacy_profile = {
 		"loop_index": int(payload.get("loop_index", legacy_state.get("loop_index", 1))),
 		"persistent_memory_flags": _ensure_dict(payload.get("persistent_memory_flags", {})).duplicate(true),
@@ -194,6 +197,7 @@ func _build_meta(existing: Dictionary, run_payload: Dictionary, profile: Diction
 	meta["day"] = int(meta.get("day", run_payload.get("day", 1)))
 	meta["phase"] = str(meta.get("phase", run_payload.get("phase", "day")))
 	meta["loop_index"] = int(meta.get("loop_index", profile.get("loop_index", run_payload.get("loop_index", 1))))
+	meta["run_mode"] = _normalize_run_mode(meta.get("run_mode", run_payload.get("run_mode", "hard")), "hard")
 	meta["completed_loops"] = maxi(0, int(_ensure_dict(profile.get("statistics", {})).get("total_runs", meta.get("completed_loops", 0))))
 	meta["display_loop"] = maxi(1, int(meta.get("completed_loops", 0)) + (0 if str(meta.get("phase", "day")) == "ended" else 1))
 	meta["hp"] = int(meta.get("hp", run_payload.get("hp", 0)))
@@ -243,6 +247,7 @@ func _normalize_run_history(value: Array) -> Array:
 			continue
 		result.append({
 			"loop_index": maxi(1, int(source.get("loop_index", 1))),
+			"run_mode": _normalize_run_mode(source.get("run_mode", "hard"), "hard"),
 			"group": str(source.get("group", "tutorial")),
 			"ending_id": str(source.get("ending_id", "")),
 			"ending_title": str(source.get("ending_title", "")),
@@ -254,6 +259,12 @@ func _normalize_run_history(value: Array) -> Array:
 			"completed_at_unix": maxi(0, int(source.get("completed_at_unix", 0)))
 		})
 	return result
+
+func _normalize_run_mode(value, fallback: String) -> String:
+	var candidate = str(value).to_lower()
+	if candidate == "normal" or candidate == "hard":
+		return candidate
+	return fallback
 
 func _slot_path(slot_id: int = -1) -> String:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
