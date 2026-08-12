@@ -102,7 +102,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/dev/route_margin_report.sh`: ルート条件の到達余裕度
 - `scripts/dev/long_run_report.sh`: 100 seed 以上の長時間勝率検証
 - `scripts/dev/content_meta_report.sh`: カード提示/取得/使用/強化、パワー発動ターン、レリック所持/パワー連携発動量を集計
-- `scripts/dev/build_web_assets.mjs`: 原本画像を保持したまま、Web版専用の縮小 WebP を `assets_web/images/` に生成
+- `scripts/dev/build_web_assets.mjs`: 原本画像を保持したまま、Web版専用の縮小 WebP を `assets_web/images/` と `assets_web/generated/` に生成
 
 ## Windows リリース候補
 

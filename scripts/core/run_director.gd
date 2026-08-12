@@ -632,6 +632,7 @@ func escape_battle() -> void:
 	var gain = _battle_escape_gain_for_kind(kind)
 	_apply_after_combat_effects(battle)
 	state.battle = {}
+	_apply_relic_battle_end_effects(false)
 	state.phase = "night_map"
 	_add_escape_score(gain, "%s から逃げ出した。" % enemy_name)
 	state.log_event("%s から逃走した。" % enemy_name)
@@ -1472,9 +1473,23 @@ func _positive_event_effects(effects: Array) -> Array:
 	var result = []
 	for effect_variant in effects:
 		var effect = _ensure_dict(effect_variant)
-		if str(effect.get("op", "")) in ["hp_heal", "mp_add", "st_sub", "card_add", "card_upgrade", "buff_add"]:
+		if _is_positive_event_effect(effect):
 			result.append(effect.duplicate(true))
 	return result
+
+func _is_positive_event_effect(effect: Dictionary) -> bool:
+	match str(effect.get("op", "")):
+		"hp_heal", "mp_add", "st_sub":
+			return int(effect.get("amount", 0)) > 0
+		"card_add":
+			var card = data.get_card(str(effect.get("card_id", "")))
+			return not card.is_empty() and str(card.get("type", "")) != "curse" and str(card.get("rarity", "")) != "curse"
+		"card_upgrade":
+			return int(effect.get("count", 1)) > 0
+		"buff_add":
+			return str(effect.get("buff_id", "")) != "" and int(effect.get("turns", 1)) > 0
+		_:
+			return false
 
 func _extended_night_tokens(tokens: Array) -> Array:
 	var result = _ensure_array(tokens).duplicate()
@@ -2166,9 +2181,10 @@ func _begin_player_turn(is_first_turn: bool = false) -> void:
 	if is_first_turn:
 		draw_bonus += _relic_bonus_total("battle_start_draw_add")
 	_apply_relic_turn_start_effects()
+	var pre_draw_hand_size = _ensure_array(battle.get("hand", [])).size()
 	var draw_count = maxi(0, 5 + draw_bonus)
 	_draw_cards(draw_count)
-	_handle_power_turn_start()
+	_handle_power_turn_start(pre_draw_hand_size)
 	_apply_relic_hand_cost_adjustments()
 	_apply_card_locking_turn_start()
 	_update_enemy_intent()
@@ -2378,6 +2394,7 @@ func _deal_damage(attacker_side: String, target_side: String, amount: int, times
 		if attacker_side == "enemy":
 			dmg += _enemy_attack_bonus()
 			dmg = int(round(float(dmg) * _enemy_group_attack_multiplier()))
+			dmg = int(round(float(dmg) * _enemy_damage_multiplier()))
 			consume_pursuit = _status_value("enemy", "pursuit") > 0
 		if _status_value(target_side, "vulnerable") > 0:
 			dmg = int(round(dmg * 1.5))
@@ -2503,6 +2520,10 @@ func _handle_enemy_defeated(defeated_index: int = -1) -> void:
 	enemies[index] = defeated
 	_battle()["enemies"] = enemies
 	state.log_event("%s を倒した。" % _enemy_display_name(defeated))
+	var relic_mp = _relic_bonus_total("enemy_defeat_mp_add")
+	if relic_mp != 0:
+		state.mp += relic_mp
+		state.log_event("レリック効果で MP %s%d。" % ["+" if relic_mp >= 0 else "", relic_mp])
 	_handle_power_enemy_defeated()
 	var living = _living_enemy_indices()
 	if living.is_empty():
@@ -2835,6 +2856,9 @@ func _enemy_attack_bonus() -> int:
 			var special = _ensure_dict(special_variant)
 			if str(special.get("id", "")) == "pursuit_on_many_cards":
 				bonus += pursuit_stacks * int(special.get("attack_bonus_per_stack", 2))
+	return bonus
+
+func _enemy_damage_multiplier() -> float:
 	var multiplier = 1.0
 	for card_variant in _ensure_array(_battle().get("discard_pile", [])):
 		var card = _ensure_dict(card_variant)
@@ -2842,7 +2866,7 @@ func _enemy_attack_bonus() -> int:
 			var mod = _ensure_dict(mod_variant)
 			if str(mod.get("mod", "")) == "enemy_damage_mul" and str(mod.get("active_if", "")) == "in_discard":
 				multiplier *= float(mod.get("mul", 1.0))
-	return int(round(bonus * multiplier))
+	return multiplier
 
 func _update_enemy_intent() -> void:
 	if state.phase != "battle":
@@ -2901,7 +2925,7 @@ func _on_battle_victory() -> void:
 	state.phase = "night_map"
 	state.log_event("%s に勝利した。" % enemy_name)
 	_apply_enemy_distortion_risk(enemy)
-	_apply_relic_battle_end_effects()
+	_apply_relic_battle_end_effects(true)
 	match kind:
 		"common":
 			var common_mp_reward = 3
@@ -3233,6 +3257,7 @@ func _handle_defeat(source: String) -> void:
 	if state.phase == "battle":
 		battle_snapshot = _battle().duplicate(true)
 		_apply_after_combat_effects(battle_snapshot)
+		_apply_relic_battle_end_effects(false)
 	if str(battle_snapshot.get("kind", "")) == "final":
 		state.battle = {}
 		_finish_run(false)
@@ -3766,9 +3791,11 @@ func _apply_relic_hand_cost_adjustments() -> void:
 		state.log_event("レリック効果で『%s』のコストが 1 下がった。" % str(card.get("name", "カード")))
 	_battle()["hand"] = hand
 
-func _apply_relic_battle_end_effects() -> void:
+func _apply_relic_battle_end_effects(include_win_effects: bool = false) -> void:
 	var heal_amount = _relic_bonus_total("battle_end_heal_add")
-	var mp_amount = _relic_bonus_total("battle_end_mp_add") + _relic_bonus_total("battle_win_mp_add")
+	var mp_amount = _relic_bonus_total("battle_end_mp_add")
+	if include_win_effects:
+		mp_amount += _relic_bonus_total("battle_win_mp_add")
 	if heal_amount > 0:
 		state.hp = mini(state.max_hp, state.hp + heal_amount)
 		state.log_event("レリック効果で HP +%d。" % heal_amount)
@@ -3837,10 +3864,11 @@ func _power_vulnerable_duration_add() -> int:
 	_battle()["power_turn_flags"] = flags
 	return _power_total("vulnerable_duration_add")
 
-func _handle_power_turn_start() -> void:
+func _handle_power_turn_start(pre_draw_hand_size: int = -1) -> void:
 	var extra_draw = _power_total("turn_start_draw")
 	var threshold = _power_total("low_hand_threshold")
-	if threshold > 0 and _ensure_array(_battle().get("hand", [])).size() <= threshold:
+	var hand_size = pre_draw_hand_size if pre_draw_hand_size >= 0 else _ensure_array(_battle().get("hand", [])).size()
+	if threshold > 0 and hand_size <= threshold:
 		extra_draw += _power_total("low_hand_draw")
 	if extra_draw > 0:
 		_draw_cards(extra_draw)
@@ -4300,8 +4328,12 @@ func enqueue_backflow_roll() -> void:
 		"combat_curse":
 			var curse_id = data.random_curse_id(rng)
 			if curse_id != "":
-				_add_battle_card(curse_id, "discard", false, 1)
-				_mark_backflow_result("ノイズが混ざり、一時的な呪いが捨て札に加わった。")
+				var configured_counts = _ensure_array(_ensure_dict(data.backflow_events.get("curse_counts_by_day", {})).get(day_key, [1]))
+				var curse_count = 1
+				if not configured_counts.is_empty():
+					curse_count = maxi(1, int(configured_counts[rng.randi_range(0, configured_counts.size() - 1)]))
+				_add_battle_card(curse_id, "discard", false, curse_count)
+				_mark_backflow_result("ノイズが混ざり、一時的な呪いが捨て札に%d枚加わった。" % curse_count)
 
 func _prime_battle_special_state() -> void:
 	if _battle_has_special("corridor_loop"):

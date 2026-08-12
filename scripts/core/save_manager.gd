@@ -22,14 +22,24 @@ func get_current_slot() -> int:
 	return current_slot
 
 func has_save(slot_id: int = -1) -> bool:
-	return FileAccess.file_exists(_slot_path(slot_id)) or FileAccess.file_exists(_backup_slot_path(slot_id))
+	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
+	return _is_semantically_valid_save(_read_save_dictionary(_slot_path(resolved_slot))) or _is_semantically_valid_save(_read_save_dictionary(_backup_slot_path(resolved_slot)))
 
 func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 	_ensure_save_dir()
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	var path = _slot_path(resolved_slot)
+	var backup_path = _backup_slot_path(resolved_slot)
+	if _has_future_version(payload) or _has_future_version(_read_save_dictionary(path)) or _has_future_version(_read_save_dictionary(backup_path)):
+		push_warning("Refusing to overwrite a save created by a newer version in slot %d." % resolved_slot)
+		return false
+	if not _is_semantically_valid_save(payload):
+		push_warning("Refusing to write an invalid save payload for slot %d." % resolved_slot)
+		return false
 	var temp_path = _temp_slot_path(resolved_slot)
 	var wrapped = normalize_payload(payload, resolved_slot)
+	if wrapped.is_empty():
+		return false
 	var updated_at = int(Time.get_unix_time_from_system())
 	wrapped["updated_at_unix"] = updated_at
 	var meta = _ensure_dict(wrapped.get("meta", {}))
@@ -48,15 +58,15 @@ func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 
 func load_game(slot_id: int = -1) -> Dictionary:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
-	if not has_save(resolved_slot):
+	if not _has_save_files(resolved_slot):
 		return {}
 	var path = _slot_path(resolved_slot)
 	var parsed = _read_save_dictionary(path)
-	if parsed.is_empty():
+	if not _is_semantically_valid_save(parsed):
 		var backup_path = _backup_slot_path(resolved_slot)
 		parsed = _read_save_dictionary(backup_path)
-		if parsed.is_empty():
-			push_warning("Failed to parse save and backup for slot %d" % resolved_slot)
+		if not _is_semantically_valid_save(parsed):
+			push_warning("Failed to validate save and backup for slot %d" % resolved_slot)
 			return {}
 		if not suppress_recovery_warning:
 			push_warning("Recovered slot %d from backup save." % resolved_slot)
@@ -80,18 +90,31 @@ func list_slots() -> Array:
 
 func slot_summary(slot_id: int) -> Dictionary:
 	var resolved_slot = _sanitize_slot(slot_id)
-	if not has_save(resolved_slot):
+	if not _has_save_files(resolved_slot):
 		return {
 			"slot_id": resolved_slot,
 			"has_save": false,
+			"has_files": false,
+			"is_corrupt": false,
 			"label": "Empty",
 			"updated_at_unix": 0
 		}
 	var payload = load_game(resolved_slot)
+	if payload.is_empty():
+		return {
+			"slot_id": resolved_slot,
+			"has_save": false,
+			"has_files": true,
+			"is_corrupt": true,
+			"label": "Corrupt",
+			"updated_at_unix": 0
+		}
 	var meta = _ensure_dict(payload.get("meta", {}))
 	return {
 		"slot_id": resolved_slot,
 		"has_save": true,
+		"has_files": true,
+		"is_corrupt": false,
 		"label": "Loop %d / Day %d / %s" % [
 			int(meta.get("display_loop", 1)),
 			int(meta.get("day", 1)),
@@ -117,8 +140,10 @@ func slot_summary(slot_id: int) -> Dictionary:
 	}
 
 func normalize_payload(payload: Dictionary, slot_id: int = DEFAULT_SLOT) -> Dictionary:
+	if _has_future_version(payload):
+		return {}
 	var resolved_slot = _sanitize_slot(slot_id)
-	if payload.has("profile") or payload.has("run") or payload.has("meta"):
+	if payload.has("run"):
 		var run_payload = _ensure_dict(payload.get("run", {})).duplicate(true)
 		run_payload.erase("ap")
 		var profile = _ensure_dict(payload.get("profile", {})).duplicate(true)
@@ -240,6 +265,9 @@ func _temp_slot_path(slot_id: int) -> String:
 func _backup_slot_path(slot_id: int = -1) -> String:
 	return "%s.bak" % _slot_path(slot_id)
 
+func _has_save_files(slot_id: int = -1) -> bool:
+	return FileAccess.file_exists(_slot_path(slot_id)) or FileAccess.file_exists(_backup_slot_path(slot_id))
+
 func _sanitize_slot(slot_id: int) -> int:
 	return clampi(slot_id, 1, MAX_SLOT_ID)
 
@@ -248,7 +276,9 @@ func _ensure_save_dir() -> void:
 
 func _commit_temp_save(temp_path: String, path: String, save_text: String) -> bool:
 	if FileAccess.file_exists(path):
-		_write_save_direct("%s.bak" % path, FileAccess.get_file_as_string(path))
+		var existing_payload = _read_save_dictionary(path)
+		if _is_semantically_valid_save(existing_payload):
+			_write_save_direct("%s.bak" % path, FileAccess.get_file_as_string(path))
 		var remove_error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		if remove_error != OK:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
@@ -301,16 +331,83 @@ func _remove_stale_temp_files(slot_id: int) -> void:
 func _migrate_legacy_save_if_needed() -> void:
 	if not FileAccess.file_exists(LEGACY_SAVE_PATH):
 		return
-	if has_save(DEFAULT_SLOT):
+	if _has_save_files(DEFAULT_SLOT):
 		return
-	var legacy_text = FileAccess.get_file_as_string(LEGACY_SAVE_PATH)
-	if legacy_text == "":
+	var legacy_payload = _read_save_dictionary(LEGACY_SAVE_PATH)
+	if not _is_semantically_valid_save(legacy_payload):
 		return
-	var legacy_file = FileAccess.open(_slot_path(DEFAULT_SLOT), FileAccess.WRITE)
-	if legacy_file == null:
+	var migrated_payload = normalize_payload(legacy_payload, DEFAULT_SLOT)
+	if migrated_payload.is_empty() or not _write_verified_legacy_migration(migrated_payload):
 		return
-	legacy_file.store_string(legacy_text)
+	if not _is_semantically_valid_save(_read_save_dictionary(_slot_path(DEFAULT_SLOT))):
+		return
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(LEGACY_SAVE_PATH))
+
+func _write_verified_legacy_migration(payload: Dictionary) -> bool:
+	_ensure_save_dir()
+	var path = _slot_path(DEFAULT_SLOT)
+	if FileAccess.file_exists(path) or FileAccess.file_exists(_backup_slot_path(DEFAULT_SLOT)):
+		return false
+	_remove_stale_temp_files(DEFAULT_SLOT)
+	var temp_path = _temp_slot_path(DEFAULT_SLOT)
+	var save_text = JSON.stringify(payload)
+	var file = FileAccess.open(temp_path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(save_text)
+	file.flush()
+	file = null
+	if not _is_semantically_valid_save(_read_save_dictionary(temp_path)):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		return false
+	var rename_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(path))
+	if rename_error != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		return false
+	if _is_semantically_valid_save(_read_save_dictionary(path)):
+		return true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	return false
+
+func _is_semantically_valid_save(payload: Dictionary) -> bool:
+	if payload.is_empty() or not _has_supported_version(payload):
+		return false
+	if payload.has("run"):
+		if typeof(payload.get("run")) != TYPE_DICTIONARY or not _is_usable_run_payload(payload.get("run")):
+			return false
+		if payload.has("profile") and typeof(payload.get("profile")) != TYPE_DICTIONARY:
+			return false
+		if payload.has("meta") and typeof(payload.get("meta")) != TYPE_DICTIONARY:
+			return false
+		return true
+	if payload.has("state"):
+		return typeof(payload.get("state")) == TYPE_DICTIONARY and _is_usable_run_payload(payload.get("state"))
+	return false
+
+func _is_usable_run_payload(run_payload: Dictionary) -> bool:
+	if not run_payload.has("day"):
+		return false
+	var day_value = run_payload.get("day")
+	if typeof(day_value) != TYPE_INT and typeof(day_value) != TYPE_FLOAT:
+		return false
+	if int(day_value) < 1:
+		return false
+	return not run_payload.has("phase") or typeof(run_payload.get("phase")) == TYPE_STRING
+
+func _has_supported_version(payload: Dictionary) -> bool:
+	if not payload.has("version"):
+		return true
+	var version_value = payload.get("version")
+	if typeof(version_value) != TYPE_INT and typeof(version_value) != TYPE_FLOAT:
+		return false
+	var version = int(version_value)
+	return version >= 1 and version <= SAVE_VERSION and float(version) == float(version_value)
+
+func _has_future_version(payload: Dictionary) -> bool:
+	if not payload.has("version"):
+		return false
+	var version_value = payload.get("version")
+	return (typeof(version_value) == TYPE_INT or typeof(version_value) == TYPE_FLOAT) and float(version_value) > float(SAVE_VERSION)
 
 func _ensure_dict(value) -> Dictionary:
 	return value if typeof(value) == TYPE_DICTIONARY else {}

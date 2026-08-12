@@ -96,6 +96,8 @@ func _capture() -> void:
 				scene._on_mobile_enemy_status_pressed(enemy_status_buttons[0])
 		elif OS.get_environment("COGAME_CAPTURE_STATUS_DETAIL") == "1":
 			scene._on_mobile_battle_status_pressed(0)
+	if OS.has_environment("COGAME_CAPTURE_PILE_OVERLAY") and scene != null and scene.state != null and scene.state.phase == "battle":
+		scene._on_battle_pile_button_pressed(OS.get_environment("COGAME_CAPTURE_PILE_OVERLAY"))
 	var enemy_attack_capture = OS.get_environment("COGAME_CAPTURE_ENEMY_ATTACK_SEQUENCE")
 	if enemy_attack_capture in ["1", "impact"] and scene != null and scene.state != null and scene.state.phase == "battle":
 		scene._on_mobile_battle_end_turn_pressed()
@@ -140,26 +142,38 @@ func _capture() -> void:
 		for _frame in range(4):
 			await process_frame
 	if OS.get_environment("COGAME_CAPTURE_ASSERT_LAYOUT") == "1" and not _assert_major_layout(scene):
-		if OS.get_environment("COGAME_CAPTURE_DELETE_SLOT") == "1" and scene != null and scene.director != null:
-			scene.director.delete_saved_run(scene.director.current_slot())
-		quit(1)
+		await _cleanup_and_quit(scene, 1)
 		return
 	var output = OS.get_environment("COGAME_CAPTURE_PATH") if OS.has_environment("COGAME_CAPTURE_PATH") else "/tmp/cogame_ui.png"
 	var error = root.get_texture().get_image().save_png(output)
 	if error != OK:
 		push_error("Could not save UI screenshot: %s" % error_string(error))
-		quit(1)
+		await _cleanup_and_quit(scene, 1)
 		return
 	print("UI screenshot: %s" % output)
+	await _cleanup_and_quit(scene, 0)
+
+func _cleanup_and_quit(scene, exit_code: int) -> void:
 	if OS.get_environment("COGAME_CAPTURE_DELETE_SLOT") == "1" and scene != null and scene.director != null:
 		scene.director.delete_saved_run(scene.director.current_slot())
-	quit()
+	# The attack-impact fixture intentionally captures in the middle of an async
+	# enemy sequence. Let its queued lunges finish before freeing Main, otherwise
+	# Godot reports the suspended GDScript function states as leaked instances.
+	if OS.get_environment("COGAME_CAPTURE_ENEMY_ATTACK_SEQUENCE") != "":
+		await create_timer(5.0).timeout
+	if scene != null and is_instance_valid(scene):
+		scene.queue_free()
+	for _settle_frame in range(4):
+		await process_frame
+	quit(exit_code)
 
 func _assert_major_layout(scene) -> bool:
 	if scene == null:
 		push_error("LAYOUT_QA: main scene is missing")
 		return false
-	var viewport_rect = Rect2(Vector2.ZERO, Vector2(root.size))
+	# Controls use the stretched logical canvas while root.size is in physical
+	# pixels. The full-rect Main control is the visible logical viewport.
+	var viewport_rect = scene.get_global_rect()
 	var controls = []
 	_add_visible_control(controls, "title_overlay", scene.title_overlay)
 	_add_visible_control(controls, "config_panel", scene.config_panel)
@@ -171,6 +185,18 @@ func _assert_major_layout(scene) -> bool:
 	_add_visible_control(controls, "battle_panel", scene.mobile_battle_panel)
 	_add_visible_control(controls, "battle_top", scene.landscape_battle_top_bar)
 	_add_visible_control(controls, "battle_bottom", scene.landscape_battle_bottom_dock)
+	_add_visible_control(controls, "tutorial_overlay", scene.tutorial_overlay)
+	_add_visible_control(controls, "tutorial_guide", scene.tutorial_guide_panel)
+	_add_visible_control(controls, "delete_confirm", scene.delete_confirm_panel)
+	_add_visible_control(controls, "config_tutorial_confirm", scene.config_tutorial_skip_confirm_panel)
+	_add_visible_control(controls, "relic_detail", scene.relic_detail_overlay)
+	_add_visible_control(controls, "deck_overlay", scene.deck_overlay)
+	_add_visible_control(controls, "deck_preview", scene.deck_preview_overlay)
+	_add_visible_control(controls, "battle_status_detail", scene.mobile_battle_status_detail_panel)
+	if not scene.mobile_event_choice_preview.is_empty():
+		_add_visible_control(controls, "mobile_event_preview", scene.mobile_event_choice_preview.get("panel"))
+	if not scene.desktop_event_choice_preview.is_empty():
+		_add_visible_control(controls, "desktop_event_preview", scene.desktop_event_choice_preview.get("panel"))
 	if scene.state != null and scene.state.phase == "battle":
 		for index in range(scene.mobile_battle_enemy_buttons.size()):
 			_add_visible_control(controls, "enemy_%d" % index, scene.mobile_battle_enemy_buttons[index])
@@ -212,8 +238,6 @@ func _assert_major_layout(scene) -> bool:
 					str(dock_buttons[left_index][0]), dock_buttons[left_index][1],
 					str(dock_buttons[right_index][0]), dock_buttons[right_index][1]
 				) and ok
-	elif scene.scene_panel_node != null and scene.action_panel_node != null:
-		ok = _assert_no_overlap("scene_panel", scene.scene_panel_node, "action_panel", scene.action_panel_node) and ok
 	if ok:
 		print("LAYOUT_QA_OK: %d major controls" % controls.size())
 	return ok

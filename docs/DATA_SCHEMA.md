@@ -48,7 +48,7 @@ The `book` day action is handled by runtime state rather than a normal one-shot 
 - `current_book_id` / `current_book_progress`: last selected book, kept for summary and legacy save migration.
 - `completed_books`: books completed this run.
 - Each book action opens the book choice event; the player can choose any unfinished book each time.
-- Each read grants `MP +2`; the third read applies the book completion reward.
+- Each read grants `MP +2`; the second read applies the book completion reward.
 - `book_key` completion sets `run_book_key_complete`, which is required for TRUE route checks.
 
 ## Fixed Day/Night Events

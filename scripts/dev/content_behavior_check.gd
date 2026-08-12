@@ -46,6 +46,8 @@ func _test_card_variant(card: Dictionary, upgraded: bool) -> void:
 		return
 	state.battle["energy"] = 99
 	state.battle["hand"] = [card.duplicate(true)]
+	if str(card.get("id", "")) == "skl_shake_off":
+		state.battle["player_statuses"] = {"weak": 3, "vulnerable": 3}
 	director.select_enemy_target(0)
 	var cost = int(card.get("cost", -1))
 	director.play_battle_card(0)
@@ -55,6 +57,11 @@ func _test_card_variant(card: Dictionary, upgraded: bool) -> void:
 		_expect(played == 1, "playable card was not executed: %s" % label)
 	else:
 		_expect(state.phase == "battle", "unplayable card changed battle phase: %s" % label)
+	if str(card.get("id", "")) == "skl_shake_off":
+		var expected_remaining = 1 if upgraded else 2
+		var player_statuses = _ensure_dict(state.battle.get("player_statuses", {}))
+		_expect(int(player_statuses.get("weak", 0)) == expected_remaining, "shake off weak removal mismatch: %s" % label)
+		_expect(int(player_statuses.get("vulnerable", 0)) == expected_remaining, "shake off vulnerable removal mismatch: %s" % label)
 	card_runs += 1
 
 func _test_curse_draw(card: Dictionary) -> void:

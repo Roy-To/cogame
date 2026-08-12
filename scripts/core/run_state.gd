@@ -222,6 +222,9 @@ func to_dict() -> Dictionary:
 		"backflow_total_count": backflow_total_count,
 		"backflow_trigger_serial": backflow_trigger_serial,
 		"last_backflow_result": last_backflow_result,
+		"enemy_defeat_effect_serial": enemy_defeat_effect_serial,
+		"last_enemy_defeat_effect": _clone(last_enemy_defeat_effect),
+		"pending_enemy_defeat_effects": _clone(pending_enemy_defeat_effects),
 		"night_start_heal_bonus": night_start_heal_bonus,
 		"first_battle_block_bonus": first_battle_block_bonus,
 		"reward_choice_bonus": reward_choice_bonus,
@@ -300,6 +303,9 @@ func from_dict(payload: Dictionary) -> void:
 	backflow_total_count = maxi(0, int(payload.get("backflow_total_count", int(payload.get("backflow_trigger_serial", 0)) + pending_backflow_count)))
 	backflow_trigger_serial = maxi(0, int(payload.get("backflow_trigger_serial", 0)))
 	last_backflow_result = str(payload.get("last_backflow_result", ""))
+	enemy_defeat_effect_serial = maxi(0, int(payload.get("enemy_defeat_effect_serial", 0)))
+	last_enemy_defeat_effect = _clone(_ensure_dict(payload.get("last_enemy_defeat_effect", {})))
+	pending_enemy_defeat_effects = _clone(_ensure_array(payload.get("pending_enemy_defeat_effects", [])))
 	if pending_forced_events.is_empty() and pending_forced_event_id != "":
 		pending_forced_events.append(pending_forced_event_id)
 	if pending_enemy_warps.is_empty() and not pending_enemy_warp.is_empty():

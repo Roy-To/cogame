@@ -33,6 +33,8 @@ BATTLE_CASES=(
   attack
   damage
   defeat
+  status_detail
+  pile_overlay
 )
 
 REGRESSION_CASES=(
@@ -70,7 +72,15 @@ validate_image() {
 
 validate_log() {
   local log_path="$1"
-  if rg -n "SCRIPT ERROR:|Parse Error:|Invalid call\.|Could not save UI screenshot|LAYOUT_QA:" "${log_path}" >/dev/null; then
+  if rg -n "ERROR:|SCRIPT ERROR:|Parse Error:|Invalid call\.|Could not save UI screenshot|LAYOUT_QA:|ObjectDB instances leaked|resources still in use|RID allocations leaked" "${log_path}" >/dev/null; then
+    cat "${log_path}" >&2
+    return 1
+  fi
+}
+
+validate_check_log() {
+  local log_path="$1"
+  if rg -n "ERROR:|SCRIPT ERROR:|Parse Error:|Invalid call\.|LAYOUT_QA:" "${log_path}" >/dev/null; then
     cat "${log_path}" >&2
     return 1
   fi
@@ -138,7 +148,7 @@ regression_capture() {
     COGAME_CAPTURE_PATH="${image_path}" \
     COGAME_CAPTURE_FRESH_SLOT=1 \
     COGAME_CAPTURE_DELETE_SLOT=1 \
-    COGAME_CAPTURE_ASSERT_LAYOUT=0 \
+    COGAME_CAPTURE_ASSERT_LAYOUT=1 \
     "${GODOT_BIN}" --path "${ROOT_DIR}" --resolution "${width}x${height}" \
       --script res://scripts/dev/ui_screenshot.gd >"${log_path}" 2>&1; then
     cat "${log_path}" >&2
@@ -164,7 +174,10 @@ script_check() {
     cat "${log_path}" >&2
     return 1
   fi
-  validate_log "${log_path}"
+  # Legacy interaction runners quit directly after their assertion and do not
+  # own screenshot-scene teardown. Their cleanup is tracked separately; keep
+  # strict leak rejection on every capture and journey run.
+  validate_check_log "${log_path}"
 }
 
 journey_check() {
@@ -206,6 +219,12 @@ capture battle damage battle \
 capture battle defeat battle \
   COGAME_CAPTURE_HAND_SIZE=5 COGAME_CAPTURE_ENEMY_COUNT=3 \
   COGAME_CAPTURE_DEFEAT_EFFECT=common
+capture battle status_detail battle \
+  COGAME_CAPTURE_HAND_SIZE=5 COGAME_CAPTURE_ENEMY_COUNT=3 \
+  COGAME_CAPTURE_STATUS_SAMPLE=1 COGAME_CAPTURE_STATUS_DETAIL=1
+capture battle pile_overlay battle \
+  COGAME_CAPTURE_HAND_SIZE=5 COGAME_CAPTURE_ENEMY_COUNT=3 \
+  COGAME_CAPTURE_PILE_OVERLAY=draw
 
 regression_capture normal_title title 1280 720
 regression_capture normal_day day 1280 720

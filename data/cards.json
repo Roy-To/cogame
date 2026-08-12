@@ -2146,7 +2146,7 @@
     "target": "front_enemy",
     "target_label": "前列",
     "role": "front_attack",
-    "text": "前列全体に6ダメージ。ブロックを削る。",
+    "text": "前列全体に6ダメージ。脆弱1。",
     "effects": [
       {
         "op": "hp_damage",

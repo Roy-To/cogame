@@ -69,7 +69,7 @@
     "rarity": "common",
     "desc": "敵を倒すたび、MP+2。",
     "passive": {
-      "battle_win_mp_add": 2
+      "enemy_defeat_mp_add": 2
     }
   },
   {

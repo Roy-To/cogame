@@ -859,7 +859,7 @@
           },
           {
             "id": "reflect_charge",
-            "charge_per_player_card": 1,
+            "charge_on_attack": 1,
             "release_every": 2,
             "dmg_per_charge": 2,
             "dmg_cap": 18

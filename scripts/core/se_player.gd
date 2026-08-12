@@ -48,6 +48,14 @@ func _ready() -> void:
 		add_child(player)
 		_players.append(player)
 
+func _exit_tree() -> void:
+	for player in _players:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	_stream_cache.clear()
+	_last_played_ms.clear()
+
 func play(sound_id: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -> void:
 	if not CATEGORY_BY_ID.has(sound_id):
 		return

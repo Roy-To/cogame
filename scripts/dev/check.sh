@@ -29,6 +29,21 @@ echo "== Data references =="
 echo "== Settings =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/settings_check.gd
 
+echo "== Corrupt save protection =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/corrupt_save_check.gd
+
+echo "== Save semantic hardening =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/save_semantic_hardening_check.gd
+
+echo "== Curse gaze damage =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/curse_gaze_damage_check.gd
+
+echo "== Web image paths =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/web_image_path_check.gd
+
+echo "== Web release hardening =="
+scripts/dev/web_release_hardening_check.sh
+
 echo "== Header distortion icon =="
 COGAME_PIXEL_ART_PROTOTYPE=1 \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/header_distortion_icon_check.gd
@@ -54,6 +69,13 @@ COGAME_SPEC_SLOT_BASE="$SPEC_SLOT_BASE" \
 echo "== Content behavior =="
 COGAME_CONTENT_SLOT="${COGAME_CHECK_CONTENT_SLOT:-78}" \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/content_behavior_check.gd
+
+echo "== Audit gameplay regressions =="
+COGAME_AUDIT_GAMEPLAY_SLOT="${COGAME_CHECK_AUDIT_GAMEPLAY_SLOT:-76}" \
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/audit_gameplay_regression_check.gd
+
+echo "== Mobile night touch drag =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/mobile_night_touch_drag_check.gd
 
 echo "== Encounter template report =="
 COGAME_TEMPLATE_REPORT_SEEDS="${COGAME_CHECK_TEMPLATE_SEEDS:-501 502}" \

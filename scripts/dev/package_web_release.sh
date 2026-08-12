@@ -1,31 +1,111 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-WEB_DIR="${ROOT_DIR}/build/web"
-RELEASE_DIR="${ROOT_DIR}/build/releases"
+ROOT_DIR="${COGAME_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+WEB_DIR="${COGAME_WEB_DIR:-${ROOT_DIR}/build/web}"
+RELEASE_DIR="${COGAME_WEB_RELEASE_DIR:-${ROOT_DIR}/build/releases}"
 RELEASE_DATE="${COGAME_RELEASE_DATE:-$(date +%Y%m%d)}"
 BUNDLE_PATH="${RELEASE_DIR}/CoGame-Web-trial-${RELEASE_DATE}.zip"
 ITCH_PATH="${RELEASE_DIR}/CoGame-Web-trial-${RELEASE_DATE}-itch.zip"
 CHECKSUM_PATH="${RELEASE_DIR}/CoGame-Web-trial-${RELEASE_DATE}.sha256"
 
+fail() {
+  echo "Web release package failed: $*" >&2
+  exit 1
+}
+
 for required in index.html index.js index.pck index.wasm; do
   [[ -s "${WEB_DIR}/${required}" ]] || {
-    echo "Web release package failed: missing ${WEB_DIR}/${required}" >&2
-    exit 1
+    fail "missing ${WEB_DIR}/${required}"
   }
 done
 
 command -v zip >/dev/null 2>&1 || {
-  echo "Web release package failed: zip is required" >&2
-  exit 1
+  fail "zip is required"
 }
+command -v python3 >/dev/null 2>&1 || fail "python3 is required"
+command -v rg >/dev/null 2>&1 || fail "rg is required"
+
+pck_path="${WEB_DIR}/index.pck"
+if [[ -n "${COGAME_WEB_RELEASE_INPUTS:-}" ]]; then
+  IFS=':' read -r -a release_inputs <<<"${COGAME_WEB_RELEASE_INPUTS}"
+else
+  release_inputs=(
+    "${ROOT_DIR}/project.godot"
+    "${ROOT_DIR}/export_presets.cfg"
+    "${ROOT_DIR}/scenes"
+    "${ROOT_DIR}/scripts/main.gd"
+    "${ROOT_DIR}/scripts/core"
+    "${ROOT_DIR}/data"
+    "${ROOT_DIR}/assets/audio"
+    "${ROOT_DIR}/assets/fonts"
+    "${ROOT_DIR}/assets/icons"
+    "${ROOT_DIR}/assets_web"
+    "${ROOT_DIR}/THIRD_PARTY_NOTICES.txt"
+  )
+fi
+for release_input in "${release_inputs[@]}"; do
+  [[ -e "${release_input}" ]] || continue
+  if [[ -f "${release_input}" ]]; then
+    [[ ! "${release_input}" -nt "${pck_path}" ]] || fail "stale index.pck; newer input: ${release_input}"
+  else
+    newer_input="$(find "${release_input}" -type f ! -name '*.import' -newer "${pck_path}" -print -quit)"
+    [[ -z "${newer_input}" ]] || fail "stale index.pck; newer input: ${newer_input}"
+  fi
+done
+
+manifest_path="${COGAME_WEB_MANIFEST_PATH:-}"
+manifest_tmp=""
+if [[ -z "${manifest_path}" ]]; then
+  manifest_tmp="$(mktemp)"
+  manifest_path="${manifest_tmp}"
+  if ! python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "${pck_path}" >"${manifest_path}"; then
+    rm -f "${manifest_tmp}"
+    fail "index.pck is not a readable Godot package"
+  fi
+fi
+
+manifest_has() {
+  local packed_path="$1"
+  awk -F '\t' -v expected="${packed_path}" '$1 == expected {found = 1} END {exit(found ? 0 : 1)}' "${manifest_path}"
+}
+
+if [[ -n "${COGAME_WEB_REQUIRED_ASSETS:-}" ]]; then
+  IFS=',' read -r -a required_assets <<<"${COGAME_WEB_REQUIRED_ASSETS}"
+else
+  required_assets=(
+    "data/cards.json"
+    "assets_web/images/cards/atk_strike.webp.import"
+    "assets_web/generated/pixel_runtime/images/ui/day/home_interactive_pixel_v2.webp.import"
+    "assets_web/generated/pixel_runtime/images/ui/day/hospital_ward_interactive_pixel_v2.webp.import"
+    "assets_web/generated/pixel_runtime/images/ui/night/dream_route_map_pixel_v2.webp.import"
+    "assets_web/generated/title/memory_night_logo.webp.import"
+    "assets_web/generated/title/title_bg_night.webp.import"
+    "assets_web/generated/title/title_bg_hospital.webp.import"
+    "assets_web/generated/title/title_bg_courtyard.webp.import"
+  )
+fi
+for required_asset in "${required_assets[@]}"; do
+  manifest_has "${required_asset}" || {
+    [[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
+    fail "index.pck is missing required asset: ${required_asset}"
+  }
+done
+if rg -q '^scripts/dev/' "${manifest_path}"; then
+  [[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
+  fail "index.pck contains development-only scripts"
+fi
+if rg -q '^assets/(images|generated)/.*\.(png|webp)\.import\t' "${manifest_path}"; then
+  [[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
+  fail "index.pck contains source images instead of Web assets"
+fi
+[[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
 
 mkdir -p "$RELEASE_DIR"
 package_dir="$(mktemp -d)"
 trap 'rm -rf "$package_dir"' EXIT
 mkdir -p "${package_dir}/web-current"
-cp "${WEB_DIR}"/* "${package_dir}/web-current/"
+cp -R "${WEB_DIR}"/. "${package_dir}/web-current/"
 
 rm -f "$BUNDLE_PATH" "$ITCH_PATH" "$CHECKSUM_PATH"
 (

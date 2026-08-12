@@ -71,6 +71,7 @@ const PIXEL_PROTOTYPE_CARD_PATHS = {
 	"mem_keyhole": "res://assets/generated/pixel_prototype/mem_keyhole_pixel_v1.png"
 }
 const TOUCH_SCROLL_THRESHOLD = 12.0
+const MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD = 6.0
 const MOBILE_NIGHT_NODE_SIZE = Vector2(140, 126)
 const MOBILE_NIGHT_NODE_ICON_SIZE = 80
 const MOBILE_NIGHT_NODE_ICON_TOP = 6
@@ -389,6 +390,9 @@ var mobile_night_scroll_dragging = false
 var mobile_night_scroll_drag_moved = false
 var mobile_night_scroll_drag_start_pointer = Vector2.ZERO
 var mobile_night_scroll_drag_start_value = 0
+var mobile_night_scroll_touch_index = -1
+var mobile_night_scroll_touch_start_pointer = Vector2.ZERO
+var mobile_night_scroll_touch_start_value = 0
 var landscape_night_hud = {}
 var mobile_battle_panel
 var mobile_battle_enemy_buttons = []
@@ -4544,6 +4548,8 @@ func _refresh_title_overlay() -> void:
 		var summary = summaries[i]
 		var slot_id = int(summary.get("slot_id", i + 1))
 		var has_save = bool(summary.get("has_save", false))
+		var has_files = bool(summary.get("has_files", has_save))
+		var is_corrupt = bool(summary.get("is_corrupt", false))
 		var can_continue = _save_summary_can_continue(summary)
 		var ended = has_save and str(summary.get("phase", "")) == "ended"
 		info["slot_tag"].text = "現在プレイ中" if session_active and selected_slot == slot_id else ""
@@ -4553,9 +4559,9 @@ func _refresh_title_overlay() -> void:
 		info["continue"].visible = can_continue
 		info["continue"].disabled = not can_continue
 		info["continue"].tooltip_text = "保存から再開する。" if can_continue else ""
-		info["new"].text = "ニューゲームを始める" if ended else ("最初から始める" if has_save else "新しく始める")
-		info["new"].tooltip_text = "現在のラン進行をリセットする。プロフィール記録は保持される。" if has_save else "Day 1 から新しいプレイを始める。"
-		info["delete"].visible = has_save
+		info["new"].text = "破損データを置き換える" if is_corrupt else ("ニューゲームを始める" if ended else ("最初から始める" if has_save else "新しく始める"))
+		info["new"].tooltip_text = "破損した保存を削除し、新しいプレイで置き換える。" if is_corrupt else ("現在のラン進行をリセットする。プロフィール記録は保持される。" if has_save else "Day 1 から新しいプレイを始める。")
+		info["delete"].visible = has_files
 		info["delete"].disabled = session_active and selected_slot == slot_id
 		info["delete"].tooltip_text = "現在プレイ中の保存は削除できない。" if info["delete"].disabled else "保存を削除する。"
 
@@ -4600,9 +4606,11 @@ func _apply_title_progress_visuals() -> void:
 		title_version_label.add_theme_constant_override("shadow_offset_y", 1)
 
 func _save_summary_can_continue(summary: Dictionary) -> bool:
-	return bool(summary.get("has_save", false)) and str(summary.get("phase", "")) != "ended"
+	return bool(summary.get("has_save", false)) and not bool(summary.get("is_corrupt", false)) and str(summary.get("phase", "")) != "ended"
 
 func _slot_summary_text(summary: Dictionary) -> String:
+	if bool(summary.get("is_corrupt", false)):
+		return "保存データが破損しています"
 	if not bool(summary.get("has_save", false)):
 		return "空きスロット"
 	var title = str(summary.get("ending_title", ""))
@@ -4611,6 +4619,8 @@ func _slot_summary_text(summary: Dictionary) -> String:
 	return "Loop %d / Day %d\n%s" % [int(summary.get("display_loop", 1)), int(summary.get("day", 1)), _phase_title(str(summary.get("phase", "day")))]
 
 func _slot_meta_text(summary: Dictionary) -> String:
+	if bool(summary.get("is_corrupt", false)):
+		return "メイン保存とバックアップを読み込めません。"
 	if not bool(summary.get("has_save", false)):
 		return "このスロットは未使用。"
 	var updated = int(summary.get("updated_at_unix", 0))
@@ -4629,6 +4639,8 @@ func _slot_meta_text(summary: Dictionary) -> String:
 	]
 
 func _slot_body_text(summary: Dictionary) -> String:
+	if bool(summary.get("is_corrupt", false)):
+		return "続行はできません。削除するか、明示的に新しいプレイで置き換えてください。"
 	if not bool(summary.get("has_save", false)):
 		return "夢に潜る準備はできている。新規開始で Day 1 から入る。"
 	var last = str(summary.get("last_message", ""))
@@ -4957,6 +4969,14 @@ func _current_energy_for_ui() -> int:
 	return maxi(0, int(state.energy))
 
 func _start_slot(slot_id: int, continue_existing: bool) -> void:
+	if continue_existing:
+		var summary = save_manager.slot_summary(slot_id)
+		if bool(summary.get("is_corrupt", false)) or not bool(summary.get("has_save", false)):
+			if title_status_label != null:
+				title_status_label.text = "保存データを読み込めません。削除するか、新しいプレイで置き換えてください。"
+				title_status_label.visible = true
+			_refresh_title_overlay()
+			return
 	if continue_existing and _slot_save_has_ended(slot_id):
 		_start_slot_with_tutorial(slot_id, false, null)
 		return
@@ -6475,8 +6495,15 @@ func _image_asset_exists(path: String) -> bool:
 	return ResourceLoader.exists(runtime_path) or FileAccess.file_exists(runtime_path)
 
 func _runtime_image_path(path: String) -> String:
+	return _runtime_image_path_for_platform(path, OS.has_feature("web"))
+
+func _runtime_image_path_for_platform(path: String, web_enabled: bool) -> String:
 	var resolved_path = _pixel_runtime_image_path(path)
-	if not OS.has_feature("web") or not resolved_path.begins_with("res://assets/images/"):
+	if web_enabled and resolved_path.begins_with("res://assets/generated/"):
+		var generated_web_path = resolved_path.replace("res://assets/generated/", "res://assets_web/generated/").get_basename() + ".webp"
+		if ResourceLoader.exists(generated_web_path) or FileAccess.file_exists(generated_web_path):
+			return generated_web_path
+	if not web_enabled or not resolved_path.begins_with("res://assets/images/"):
 		return resolved_path
 	return resolved_path.replace("res://assets/images/", "res://assets_web/images/").get_basename() + ".webp"
 
@@ -8080,14 +8107,25 @@ func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and mobile_night_scroll_dragging:
 		var pointer_position = event.global_position if not event.global_position.is_zero_approx() else event.position
 		var drag_delta = pointer_position.x - mobile_night_scroll_drag_start_pointer.x
-		if absf(drag_delta) >= 6.0:
+		if absf(drag_delta) >= MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD:
 			mobile_night_scroll_drag_moved = true
 			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_drag_start_value, mobile_night_scroll_drag_start_pointer.x, pointer_position.x)
 			mobile_night_scroll.mouse_default_cursor_shape = Control.CURSOR_DRAG
 			mobile_night_scroll.accept_event()
-	elif event is InputEventScreenDrag:
-		mobile_night_scroll.scroll_horizontal -= roundi(event.relative.x)
-		mobile_night_scroll.accept_event()
+	elif event is InputEventScreenTouch:
+		if event.pressed and (mobile_night_scroll_touch_index < 0 or event.index == mobile_night_scroll_touch_index):
+			mobile_night_scroll_touch_index = event.index
+			mobile_night_scroll_drag_moved = false
+			mobile_night_scroll_touch_start_pointer = event.position
+			mobile_night_scroll_touch_start_value = mobile_night_scroll.scroll_horizontal
+		elif event.index == mobile_night_scroll_touch_index:
+			mobile_night_scroll_touch_index = -1
+	elif event is InputEventScreenDrag and event.index == mobile_night_scroll_touch_index:
+		var drag_delta = event.position.x - mobile_night_scroll_touch_start_pointer.x
+		if absf(drag_delta) >= MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD:
+			mobile_night_scroll_drag_moved = true
+			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_touch_start_value, mobile_night_scroll_touch_start_pointer.x, event.position.x)
+			mobile_night_scroll.accept_event()
 
 func _night_scroll_drag_target(start_scroll: int, start_pointer_x: float, current_pointer_x: float) -> int:
 	return maxi(0, start_scroll - roundi(current_pointer_x - start_pointer_x))

@@ -25,6 +25,7 @@ var implemented_relic_passives = {
 	"day_action_mp_add": true,
 	"day_mp_gain_flat": true,
 	"day_mp_gain_mul": true,
+	"enemy_defeat_mp_add": true,
 	"first_hit_damage_reduction": true,
 	"first_power_play_block_add": true,
 	"first_power_play_draw_add": true,
@@ -92,10 +93,15 @@ func _init() -> void:
 	_check_duplicate_ids("events", data.day_events + data.night_events)
 	_check_duplicate_ids("enemies", data.enemies)
 	_check_duplicate_ids("bosses", data.bosses)
+	_check_duplicate_ids("encounter_templates", data.encounter_templates)
 	_check_starting_deck()
+	_check_day_schedule()
+	_check_fixed_day_night_events()
+	_check_books_and_statuses()
 	_check_backflow_curses()
 	_check_backflow_contract()
 	_check_boss_route_refs()
+	_check_boss_action_refs()
 	_check_card_targets()
 	_check_encounter_templates()
 	_check_encounter_template_gates()
@@ -155,6 +161,68 @@ func _check_starting_deck() -> void:
 	for card_id_variant in _ensure_array(data.run_config.get("starting_deck", [])):
 		_require_card(str(card_id_variant), "run_config.starting_deck")
 
+func _check_day_schedule() -> void:
+	var days = _ensure_dict(data.day_schedule.get("days", {}))
+	var templates = _ensure_dict(data.day_schedule.get("night_templates", {}))
+	var allowed_tokens = {"C": true, "?": true, "E?": true, "REST": true, "R": true, "BOSS": true, "FINAL": true}
+	for day in range(1, 8):
+		var day_key = str(day)
+		var day_data = _ensure_dict(days.get(day_key, {}))
+		if day_data.is_empty():
+			failures.append("day_schedule is missing day %s" % day_key)
+			continue
+		for event_id_variant in _ensure_array(day_data.get("fixed_events", [])):
+			_require_event(str(event_id_variant), "day_schedule.days.%s.fixed_events" % day_key)
+		var template_id = str(day_data.get("night_template", ""))
+		if template_id == "" or not templates.has(template_id):
+			failures.append("day_schedule day %s references missing night_template: %s" % [day_key, template_id])
+	for template_id_variant in templates.keys():
+		var template_id = str(template_id_variant)
+		var tokens = _ensure_array(templates.get(template_id, []))
+		if tokens.is_empty():
+			failures.append("night template is empty: %s" % template_id)
+		for token_variant in tokens:
+			var token = str(token_variant)
+			if not allowed_tokens.has(token):
+				failures.append("night template %s uses unknown token: %s" % [template_id, token])
+
+func _check_fixed_day_night_events() -> void:
+	var events = _ensure_array(data.fixed_day_night_events.get("events", []))
+	_check_duplicate_ids("fixed_day_night_events", events)
+	for event_variant in events:
+		var event = _ensure_dict(event_variant)
+		var event_id = str(event.get("id", ""))
+		var day = int(event.get("day", 0))
+		var slot = str(event.get("slot", ""))
+		var trigger = str(event.get("trigger", ""))
+		if day < 1 or day > 7:
+			failures.append("fixed event %s has invalid day: %d" % [event_id, day])
+		if slot != "day" and slot != "night":
+			failures.append("fixed event %s has invalid slot: %s" % [event_id, slot])
+		var expected_trigger = "day_intro" if slot == "day" else "night_intro"
+		if trigger != expected_trigger:
+			failures.append("fixed event %s has trigger=%s, expected %s" % [event_id, trigger, expected_trigger])
+		var variants = _ensure_dict(event.get("variants", {}))
+		for variant_id in ["first_loop", "loop_2_plus"]:
+			var variant = _ensure_dict(variants.get(variant_id, {}))
+			if variant.is_empty() or str(variant.get("title", "")).strip_edges() == "" or _ensure_array(variant.get("text_blocks", [])).is_empty():
+				failures.append("fixed event %s has incomplete %s variant" % [event_id, variant_id])
+
+func _check_books_and_statuses() -> void:
+	for book_id_variant in data.books.keys():
+		var book_id = str(book_id_variant)
+		var book = _ensure_dict(data.books.get(book_id, {}))
+		if str(book.get("id", "")) != book_id:
+			failures.append("book dictionary key/id mismatch: %s/%s" % [book_id, str(book.get("id", ""))])
+		if _ensure_array(book.get("reads", [])).is_empty():
+			failures.append("book has no reads: %s" % book_id)
+		_require_relic(str(book.get("completion_relic_id", "")), "books.%s.completion_relic_id" % book_id)
+	for status_id_variant in statuses.keys():
+		var status_id = str(status_id_variant)
+		var status = _ensure_dict(statuses.get(status_id, {}))
+		if str(status.get("id", "")) != status_id:
+			failures.append("status dictionary key/id mismatch: %s/%s" % [status_id, str(status.get("id", ""))])
+
 func _check_backflow_curses() -> void:
 	for card_id_variant in _ensure_array(data.backflow_events.get("curses", [])):
 		_require_card(str(card_id_variant), "backflow_events.curses")
@@ -162,10 +230,21 @@ func _check_backflow_curses() -> void:
 func _check_backflow_contract() -> void:
 	var allowed_rolls = {"mp_leak": true, "vulnerable": true, "weak": true, "sedate": true, "combat_curse": true}
 	var allowed_warp_keys = {"block": true, "fury": true, "reflect": true, "hp_mul": true, "str": true}
+	var allowed_top_level_keys = {
+		"curse_counts_by_day": true, "curses": true, "day_weights": true,
+		"enemy_warp_by_day": true, "forced_event_resolutions": true,
+		"forced_events": true, "forced_events_by_day": true,
+		"mp_leak_amount_by_day": true, "pressure_to_st_multiplier": true
+	}
+	for key_variant in data.backflow_events.keys():
+		var key = str(key_variant)
+		if not allowed_top_level_keys.has(key):
+			failures.append("backflow_events uses unknown top-level key: %s" % key)
 	var weights_by_day = _ensure_dict(data.backflow_events.get("day_weights", {}))
 	var warps_by_day = _ensure_dict(data.backflow_events.get("enemy_warp_by_day", {}))
 	var forced_by_day = _ensure_dict(data.backflow_events.get("forced_events_by_day", {}))
 	var resolutions = _ensure_dict(data.backflow_events.get("forced_event_resolutions", {}))
+	var curse_counts = _ensure_dict(data.backflow_events.get("curse_counts_by_day", {}))
 	for day in range(1, 8):
 		var day_key = str(day)
 		var weights = _ensure_dict(weights_by_day.get(day_key, {}))
@@ -182,6 +261,12 @@ func _check_backflow_contract() -> void:
 			var warp_key = str(warp_key_variant)
 			if not allowed_warp_keys.has(warp_key):
 				failures.append("backflow day %s uses unknown enemy warp key: %s" % [day_key, warp_key])
+		var day_curse_counts = _ensure_array(curse_counts.get(day_key, []))
+		if day_curse_counts.is_empty():
+			failures.append("backflow day %s has no curse counts" % day_key)
+		for curse_count_variant in day_curse_counts:
+			if int(curse_count_variant) < 1:
+				failures.append("backflow day %s has invalid curse count" % day_key)
 		for event_id_variant in _ensure_array(forced_by_day.get(day_key, [])):
 			var event_id = str(event_id_variant)
 			_require_event(event_id, "backflow_events.forced_events_by_day.%s" % day_key)
@@ -250,6 +335,18 @@ func _check_boss_route_refs() -> void:
 		for required_key in ["title", "result_label", "result_reason", "text_file"]:
 			if str(ending.get(required_key, "")).strip_edges() == "":
 				failures.append("ending %s is missing %s" % [ending_id, required_key])
+
+func _check_boss_action_refs() -> void:
+	for boss_variant in data.bosses:
+		var boss = _ensure_dict(boss_variant)
+		var boss_id = str(boss.get("id", ""))
+		var actions = _ensure_dict(boss.get("actions", {}))
+		for phase_variant in _ensure_array(boss.get("phases", [])):
+			var phase = _ensure_dict(phase_variant)
+			for action_id_variant in _ensure_array(phase.get("pattern", [])):
+				var action_id = str(action_id_variant)
+				if action_id == "" or not actions.has(action_id):
+					failures.append("boss %s phase %s references missing action: %s" % [boss_id, str(phase.get("id", "")), action_id])
 
 func _check_card_targets() -> void:
 	var allowed = {
@@ -398,12 +495,16 @@ func _check_all_payload_refs() -> void:
 		{"label": "relics", "value": data.relics},
 		{"label": "events_day", "value": data.day_events},
 		{"label": "events_night", "value": data.night_events},
-			{"label": "enemies", "value": data.enemies},
-			{"label": "encounter_templates", "value": data.encounter_templates},
-			{"label": "bosses", "value": data.bosses},
+		{"label": "enemies", "value": data.enemies},
+		{"label": "encounter_templates", "value": data.encounter_templates},
+		{"label": "bosses", "value": data.bosses},
 		{"label": "backflow_events", "value": data.backflow_events},
 		{"label": "ending_rules", "value": data.ending_rules},
-		{"label": "memory_choices", "value": data.memory_choices}
+		{"label": "memory_choices", "value": data.memory_choices},
+		{"label": "day_schedule", "value": data.day_schedule},
+		{"label": "fixed_day_night_events", "value": data.fixed_day_night_events},
+		{"label": "books", "value": data.books},
+		{"label": "run_config", "value": data.run_config}
 	]
 	for payload in payloads:
 		_walk_refs(payload["value"], str(payload["label"]))
@@ -426,10 +527,14 @@ func _check_ref_dict(dict: Dictionary, path: String) -> void:
 		var special_id = str(dict.get("id", ""))
 		if not implemented_enemy_specials.has(special_id):
 			failures.append("%s uses unimplemented enemy special: %s" % [path, special_id])
+		elif special_id == "reflect_charge":
+			if not dict.has("charge_on_attack") or int(dict.get("charge_on_attack", 0)) <= 0:
+				failures.append("%s reflect_charge requires positive charge_on_attack" % path)
 	if dict.has("op"):
 		var op = str(dict.get("op", ""))
 		if not implemented_effect_ops.has(op):
 			failures.append("%s uses unimplemented effect op: %s" % [path, op])
+		_check_effect_contract(dict, path, op)
 	if dict.has("target"):
 		var target = str(dict.get("target", ""))
 		if target != "" and not implemented_effect_targets.has(target):
@@ -458,6 +563,30 @@ func _check_ref_dict(dict: Dictionary, path: String) -> void:
 		var next_event_id = str(dict.get("next_event_id", ""))
 		if next_event_id != "" and next_event_id != "<null>":
 			_require_event(next_event_id, "%s.next_event_id" % path)
+
+func _check_effect_contract(effect: Dictionary, path: String, op: String) -> void:
+	var numeric_key = ""
+	match op:
+		"base_energy_add", "block_add", "distortion_add", "distortion_sub", "draw", "energy_add", "hp_damage", "hp_heal", "max_hp_add", "mp_add", "pressure_add", "st_add", "st_sub":
+			numeric_key = "amount"
+		"hand_discard_random", "card_upgrade":
+			numeric_key = "count"
+		"status_add", "status_remove":
+			numeric_key = "stacks"
+	if numeric_key != "":
+		if not effect.has(numeric_key):
+			failures.append("%s op=%s is missing %s" % [path, op, numeric_key])
+		elif typeof(effect.get(numeric_key)) != TYPE_INT and typeof(effect.get(numeric_key)) != TYPE_FLOAT:
+			failures.append("%s op=%s has non-numeric %s" % [path, op, numeric_key])
+	if (op == "status_add" or op == "status_remove") and str(effect.get("status", "")) == "":
+		failures.append("%s op=%s is missing status" % [path, op])
+	if op == "card_add":
+		if str(effect.get("card_id", "")) == "":
+			failures.append("%s op=card_add is missing card_id" % path)
+		if effect.has("count") and typeof(effect.get("count")) != TYPE_INT and typeof(effect.get("count")) != TYPE_FLOAT:
+			failures.append("%s op=card_add has non-numeric count" % path)
+	if op == "buff_add" and str(effect.get("buff_id", "")) == "":
+		failures.append("%s op=buff_add is missing buff_id" % path)
 
 func _require_card(card_id: String, path: String) -> void:
 	if card_id == "":
