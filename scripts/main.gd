@@ -7,6 +7,10 @@ const SettingsManagerClass = preload("res://scripts/core/settings_manager.gd")
 const SePlayerClass = preload("res://scripts/core/se_player.gd")
 const PhaseRegistry = preload("res://scripts/core/phase_registry.gd")
 const StoryRendererClass = preload("res://scripts/ui/story_renderer.gd")
+const StoryScreenViewClass = preload("res://scripts/ui/views/story_screen_view.gd")
+const TitleScreenViewClass = preload("res://scripts/ui/views/title_screen_view.gd")
+const DayScreenViewClass = preload("res://scripts/ui/views/day_screen_view.gd")
+const ConfigScreenViewClass = preload("res://scripts/ui/views/config_screen_view.gd")
 const InputModeManagerClass = preload("res://scripts/core/input_mode_manager.gd")
 const BgmPlayerClass = preload("res://scripts/core/bgm_player.gd")
 const PhaseCommandBusClass = preload("res://scripts/core/phase_command_bus.gd")
@@ -172,6 +176,10 @@ var se_player = null
 var bgm_player = null
 var story_renderer = StoryRendererClass.new()
 var story_paginator = story_renderer.paginator
+var story_screen_view = StoryScreenViewClass.new()
+var title_screen_view = TitleScreenViewClass.new()
+var day_screen_view = DayScreenViewClass.new()
+var config_screen_view = ConfigScreenViewClass.new()
 var input_mode_manager = InputModeManagerClass.new()
 var phase_command_bus = PhaseCommandBusClass.new()
 var phase_action_presenter = PhaseActionPresenterClass.new()
@@ -2564,54 +2572,7 @@ func _build_achievements_panel() -> void:
 	detail_panel.add_child(achievements_detail_label)
 
 func _apply_title_responsive_layout() -> void:
-	if title_layout == null:
-		return
-	var landscape = get_viewport_rect().size.x > get_viewport_rect().size.y
-	if title_version_label != null:
-		title_version_label.anchor_left = 1.0
-		title_version_label.anchor_right = 1.0
-		title_version_label.offset_left = -132
-		title_version_label.offset_top = 28 if landscape else 39
-		title_version_label.offset_right = -28
-		title_version_label.offset_bottom = 61 if landscape else 72
-	if title_logo_rect != null:
-		title_logo_rect.anchor_left = 0.20 if landscape else 0.08
-		title_logo_rect.anchor_right = 0.80 if landscape else 0.92
-		title_logo_rect.offset_left = 0
-		title_logo_rect.offset_top = 170 if landscape else 445
-		title_logo_rect.offset_right = 0
-		title_logo_rect.offset_bottom = 340 if landscape else 585
-	if title_button_row != null:
-		title_button_row.anchor_left = 0.20 if landscape else 0.0
-		title_button_row.anchor_right = 0.80 if landscape else 1.0
-		title_button_row.offset_left = 0 if landscape else 18
-		title_button_row.offset_top = 535 if landscape else 905
-		title_button_row.offset_right = 0 if landscape else -18
-		title_button_row.offset_bottom = 596 if landscape else 966
-	if title_status_label != null:
-		title_status_label.anchor_left = 0.20 if landscape else 0.0
-		title_status_label.anchor_right = 0.80 if landscape else 1.0
-		title_status_label.offset_left = 0 if landscape else 32
-		title_status_label.offset_top = 500 if landscape else 856
-		title_status_label.offset_right = 0 if landscape else -32
-		title_status_label.offset_bottom = 530 if landscape else 890
-	if achievements_grid != null:
-		achievements_grid.columns = 5 if landscape else 2
-	for button in achievement_buttons:
-		if button != null:
-			button.custom_minimum_size = Vector2(128 if landscape else 142, 108)
-	for dialog_panel in [tutorial_prompt_panel, delete_confirm_panel]:
-		if dialog_panel == null:
-			continue
-		dialog_panel.anchor_left = 0.22 if landscape else 0.08
-		dialog_panel.anchor_right = 0.78 if landscape else 0.92
-		dialog_panel.offset_top = 365 if landscape else 988
-		dialog_panel.offset_bottom = 515 if landscape else 1118
-	if run_mode_prompt_panel != null:
-		run_mode_prompt_panel.anchor_left = 0.18 if landscape else 0.05
-		run_mode_prompt_panel.anchor_right = 0.82 if landscape else 0.95
-		run_mode_prompt_panel.offset_top = 345 if landscape else 970
-		run_mode_prompt_panel.offset_bottom = 535 if landscape else 1195
+	title_screen_view.apply_responsive_layout(self)
 
 func _build_config_panel(parent: Control) -> void:
 	config_overlay = ColorRect.new()
@@ -4755,38 +4716,10 @@ func _show_title_overlay() -> void:
 	call_deferred("_apply_accessibility_settings")
 
 func _refresh_title_overlay() -> void:
-	_apply_title_progress_visuals()
-	var summaries = save_manager.list_slots()
-	var default_summary = summaries[SaveManagerClass.DEFAULT_SLOT - 1] if summaries.size() >= SaveManagerClass.DEFAULT_SLOT else {}
-	var quick_actions = title_slot_presenter.quick_actions(default_summary)
-	if title_quick_continue_button != null:
-		title_quick_continue_button.visible = bool(quick_actions.get("continue_visible", true))
-		title_quick_continue_button.disabled = bool(quick_actions.get("continue_disabled", true))
-		title_quick_continue_button.tooltip_text = str(quick_actions.get("continue_tooltip", ""))
-	if title_quick_new_button != null:
-		title_quick_new_button.tooltip_text = str(quick_actions.get("new_tooltip", ""))
-	if title_quick_config_button != null:
-		title_quick_config_button.tooltip_text = "音量・表示・演出設定を開く。"
-	if title_achievements_button != null:
-		title_achievements_button.tooltip_text = "獲得した実績と、未到達の結末を確認する。"
-	for i in range(slot_cards.size()):
-		var info = slot_cards[i]
-		var summary = summaries[i]
-		var slot_id = int(summary.get("slot_id", i + 1))
-		var slot_view = title_slot_presenter.slot_view(summary, _phase_title)
-		var can_continue = bool(slot_view.get("can_continue", false))
-		info["slot_tag"].text = "現在プレイ中" if session_active and selected_slot == slot_id else ""
-		info["summary"].text = str(slot_view.get("summary_text", ""))
-		info["meta"].text = str(slot_view.get("meta_text", ""))
-		info["body"].text = str(slot_view.get("body_text", ""))
-		info["continue"].visible = can_continue
-		info["continue"].disabled = not can_continue
-		info["continue"].tooltip_text = "保存から再開する。" if can_continue else ""
-		info["new"].text = str(slot_view.get("new_text", ""))
-		info["new"].tooltip_text = str(slot_view.get("new_tooltip", ""))
-		info["delete"].visible = bool(slot_view.get("delete_visible", false))
-		info["delete"].disabled = session_active and selected_slot == slot_id
-		info["delete"].tooltip_text = "現在プレイ中の保存は削除できない。" if info["delete"].disabled else "保存を削除する。"
+	title_screen_view.refresh(self)
+
+func _default_save_slot() -> int:
+	return SaveManagerClass.DEFAULT_SLOT
 
 func _title_progress_stage() -> String:
 	if not save_manager.has_save(SaveManagerClass.DEFAULT_SLOT):
@@ -4979,14 +4912,7 @@ func _on_config_option_changed(_index: int) -> void:
 	_refresh_config_labels()
 
 func _refresh_config_labels() -> void:
-	if config_master_value == null:
-		return
-	config_master_value.text = "%d" % int(config_master_slider.value)
-	config_bgm_value.text = "%d" % int(config_bgm_slider.value)
-	config_se_value.text = "%d" % int(config_se_slider.value)
-	config_window_size_option.disabled = bool(config_fullscreen_option.get_selected_metadata())
-	if config_status_label != null:
-		config_status_label.text = "周回短縮は Loop 3 以降のみ。未読イベントと重要な初回演出は省略しません。"
+	config_screen_view.refresh_labels(self)
 
 func _config_from_controls() -> Dictionary:
 	return settings_manager.normalize({
@@ -7523,9 +7449,10 @@ func _run_history_comparison_text() -> String:
 	return run_history_presenter.comparison_text(_run_history_entries(), state.run_mode)
 
 func _refresh_config_run_history() -> void:
-	if config_run_history_label == null:
-		return
-	config_run_history_label.text = run_history_presenter.config_text(_run_history_entries(), ACHIEVEMENTS)
+	config_screen_view.refresh_run_history(self)
+
+func _achievement_definitions() -> Array:
+	return ACHIEVEMENTS
 
 func _run_history_entries() -> Array:
 	if session_active and director != null:
@@ -7849,49 +7776,7 @@ func _on_mobile_enemy_status_pressed(status_button: Button) -> void:
 	_render_mobile_battle_enemies()
 
 func _render_mobile_day_actions() -> void:
-	if mobile_day_panel == null:
-		return
-	var landscape_pixel = _use_landscape_pixel_day()
-	var active = (_is_portrait_mock_view() or landscape_pixel) and state != null and state.phase == "day"
-	if mobile_day_home_map_rect != null:
-		mobile_day_home_map_rect.visible = active and not _is_loop2_plus()
-	if mobile_day_map_rect != null:
-		mobile_day_map_rect.visible = active and _is_loop2_plus()
-	if not active:
-		_hide_landscape_pixel_hud(landscape_day_hud)
-		for button in mobile_day_buttons:
-			button.visible = false
-		return
-	if landscape_pixel:
-		_update_landscape_pixel_hud(landscape_day_hud, "DAY // 自宅内行動" if _is_tutorial_loop() else "DAY // 病棟内行動")
-	else:
-		_hide_landscape_pixel_hud(landscape_day_hud)
-	_layout_mobile_day_actions()
-	for i in range(mobile_day_buttons.size()):
-		var button = mobile_day_buttons[i]
-		if i >= current_actions.size():
-			button.visible = false
-			continue
-		var item = _ensure_dict(current_actions[i])
-		var label = str(item.get("label", "行動"))
-		var label_lines = label.split("\n", false)
-		var visual = _ensure_dict(mobile_day_button_visuals[i])
-		var environment_hotspot = true
-		visual["root"].visible = not environment_hotspot
-		visual["label"].visible = not environment_hotspot
-		visual["label"].text = label_lines[0] if not label_lines.is_empty() else label
-		visual["icon"].texture = null if environment_hotspot else _action_button_texture(item)
-		button.text = label_lines[0] if environment_hotspot and not label_lines.is_empty() else label if environment_hotspot else ""
-		button.tooltip_text = str(item.get("tooltip", ""))
-		button.disabled = bool(item.get("disabled", false))
-		button.visible = true
-		var used = state.day_actions_used.has(str(item.get("arg", "")))
-		_style_day_action_icon_button(button, button.disabled, used, environment_hotspot)
-		visual["icon"].modulate = Color(1, 1, 1, 0.42 if button.disabled or used else 1.0)
-		visual["label"].modulate = Color(1, 1, 1, 0.58 if button.disabled or used else 1.0)
-		button.modulate = Color.WHITE
-	if mobile_day_message_text != null:
-		mobile_day_message_text.text = _mobile_day_message()
+	day_screen_view.render(self)
 
 func _layout_mobile_day_actions() -> void:
 	if _use_landscape_pixel_day():
@@ -8183,79 +8068,10 @@ func _update_event_preview_text_scroll(pointer_position: Vector2) -> void:
 	event_preview_scroll_effect.get_v_scroll_bar().value = event_preview_text_scroll_start_value + event_preview_text_scroll_start_pointer.y - pointer_position.y
 
 func _render_mobile_adventure() -> void:
-	if mobile_adv_panel == null:
-		return
-	var landscape_pixel = _use_landscape_pixel_story()
-	var active = (_is_portrait_mock_view() or landscape_pixel) and state != null and ["event", "memory_choice", "final_choice", "ended"].has(state.phase)
-	if not active:
-		_hide_landscape_pixel_hud(landscape_adv_hud)
-		for button in mobile_adv_choice_buttons:
-			button.visible = false
-		return
-	if landscape_pixel:
-		var phase_title = {"event": "EVENT", "memory_choice": "MEMORY", "final_choice": "FINAL CHOICE", "ended": "ENDING"}.get(state.phase, "STORY")
-		_update_landscape_pixel_hud(landscape_adv_hud, "%s // %s" % [phase_title, _scene_title()])
-		mobile_adv_panel.custom_minimum_size = Vector2(0, maxf(560.0, get_viewport_rect().size.y - 16.0))
-		_apply_panel_style(mobile_adv_panel, Color("081923", 0.96), Color("18d8e6"), 0)
-		mobile_adv_title_label.add_theme_font_size_override("font_size", 22)
-		mobile_adv_body_text.add_theme_font_size_override("normal_font_size", 22)
-	else:
-		_hide_landscape_pixel_hud(landscape_adv_hud)
-	if mobile_adv_title_label != null:
-		mobile_adv_title_label.visible = not landscape_pixel
-		mobile_adv_title_label.text = _scene_title()
-	if mobile_adv_body_text != null:
-		mobile_adv_body_text.text = _mobile_adventure_body()
-		mobile_adv_body_text.visible_characters = story_renderer.visible_character_count() if _story_presentation_active() else -1
-		mobile_adv_body_text.custom_minimum_size = Vector2(0, 80 if landscape_pixel and event_choice_confirm_index >= 0 else 170)
-	for i in range(mobile_adv_choice_buttons.size()):
-		var button = mobile_adv_choice_buttons[i]
-		if i >= current_actions.size():
-			button.visible = false
-			continue
-		var item = _ensure_dict(current_actions[i])
-		var action_label = str(item.get("label", "選択"))
-		var is_cancel_action = str(item.get("cmd", "")) == "cancel_day_action"
-		var is_selected = ["event", "memory_choice", "final_choice"].has(state.phase) and i == event_choice_confirm_index
-		if landscape_pixel:
-			if is_cancel_action:
-				button.text = "◀ 戻る　%s" % action_label
-			elif is_selected:
-				button.text = "✓ 選択中　%s" % action_label
-			else:
-				button.text = action_label
-		else:
-			button.text = action_label
-		button.icon = _action_button_texture(item)
-		var icon_max_width = int(item.get("icon_max_width", 0))
-		button.remove_theme_constant_override("icon_max_width")
-		if icon_max_width > 0:
-			button.add_theme_constant_override("icon_max_width", icon_max_width)
-		button.expand_icon = false
-		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if str(item.get("cmd", "")) == "memory" else CanvasItem.TEXTURE_FILTER_NEAREST
-		button.disabled = bool(item.get("disabled", false))
-		button.tooltip_text = str(item.get("tooltip", ""))
-		button.visible = true
-		_style_button(button, "memory" if is_selected else str(item.get("tone", "event")))
-		button.add_theme_font_size_override("font_size", 18)
-	_configure_choice_rows(mobile_adv_choice_buttons, mobile_adv_choice_rows, mini(current_actions.size(), mobile_adv_choice_buttons.size()))
+	story_screen_view.render(self)
 
 func _mobile_adventure_body() -> String:
-	if state == null or director == null:
-		return ""
-	_sync_story_paginator()
-	if _story_presentation_active():
-		return story_renderer.current_text()
-	match state.phase:
-		"event":
-			return director.narrative_text()
-		"memory_choice":
-			return _memory_choice_detail_text()
-		"final_choice":
-			return state.last_message
-		"ended":
-			return "%s\n\n結末本文\n\n%s" % [_ending_result_detail(), state.ending_text]
-	return state.last_message
+	return story_screen_view.body_text(self)
 
 func _render_mobile_night_map() -> void:
 	if mobile_night_panel == null:

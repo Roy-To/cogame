@@ -129,6 +129,9 @@ echo "== Card copy presenter =="
 echo "== Battle renderer boundaries =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/battle_renderer_boundary_check.gd
 
+echo "== Screen view boundaries =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/screen_view_boundary_check.gd
+
 echo "== Audit gameplay regressions =="
 COGAME_AUDIT_GAMEPLAY_SLOT="${COGAME_CHECK_AUDIT_GAMEPLAY_SLOT:-76}" \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/audit_gameplay_regression_check.gd
