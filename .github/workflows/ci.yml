@@ -67,7 +67,9 @@ jobs:
       - name: Run full suite
         env:
           COGAME_CHECK_SEEDS: "101 202 303"
-        run: scripts/dev/check.sh | tee full-check.log
+        run: |
+          set -o pipefail
+          scripts/dev/check.sh | tee full-check.log
       - name: Upload full-check log
         if: always()
         uses: actions/upload-artifact@v6
@@ -107,9 +109,13 @@ jobs:
       - name: Export and smoke Web runtime
         env:
           COGAME_WEB_SMOKE_DIR: build/web
-        run: scripts/dev/web_runtime_smoke.sh | tee web-runtime.log
+        run: |
+          set -o pipefail
+          scripts/dev/web_runtime_smoke.sh | tee web-runtime.log
       - name: Package Web release
-        run: scripts/dev/package_web_release.sh | tee web-package.log
+        run: |
+          set -o pipefail
+          scripts/dev/package_web_release.sh | tee web-package.log
       - name: Upload Web runtime artifacts
         if: always()
         uses: actions/upload-artifact@v6
@@ -127,9 +133,13 @@ jobs:
       - name: Audit Windows release export
         env:
           COGAME_WINDOWS_EXPORT: "1"
-        run: scripts/dev/windows_release_check.sh | tee windows-release.log
+        run: |
+          set -o pipefail
+          scripts/dev/windows_release_check.sh | tee windows-release.log
       - name: Package Windows release
-        run: scripts/dev/package_windows_release.sh | tee windows-package.log
+        run: |
+          set -o pipefail
+          scripts/dev/package_windows_release.sh | tee windows-package.log
       - name: Generate release SBOM and integrity manifest
         env:
           SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
