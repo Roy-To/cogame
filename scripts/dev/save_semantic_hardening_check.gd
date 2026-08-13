@@ -3,10 +3,12 @@ extends SceneTree
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const RunStateClass = preload("res://scripts/core/run_state.gd")
 
-const SEMANTIC_SLOT = 95
-const FUTURE_SLOT = 94
+const DEFAULT_SEMANTIC_SLOT = 95
+const DEFAULT_FUTURE_SLOT = 94
 
 var failures = []
+var semantic_slot = clampi(int(OS.get_environment("COGAME_SAVE_SEMANTIC_SLOT")) if OS.has_environment("COGAME_SAVE_SEMANTIC_SLOT") else DEFAULT_SEMANTIC_SLOT, 1, SaveManagerClass.MAX_SLOT_ID)
+var future_slot = clampi(int(OS.get_environment("COGAME_SAVE_FUTURE_SLOT")) if OS.has_environment("COGAME_SAVE_FUTURE_SLOT") else DEFAULT_FUTURE_SLOT, 1, SaveManagerClass.MAX_SLOT_ID)
 
 
 func _init() -> void:
@@ -28,37 +30,37 @@ func _init() -> void:
 
 
 func _test_semantic_primary_falls_back_to_backup(manager) -> void:
-	var primary_path = manager._slot_path(SEMANTIC_SLOT)
-	var backup_path = manager._backup_slot_path(SEMANTIC_SLOT)
+	var primary_path = manager._slot_path(semantic_slot)
+	var backup_path = manager._backup_slot_path(semantic_slot)
 	var original_primary = _snapshot_file(primary_path)
 	var original_backup = _snapshot_file(backup_path)
-	manager.delete_save(SEMANTIC_SLOT)
+	manager.delete_save(semantic_slot)
 
-	_expect(manager.save_game({"profile": {}, "run": {"day": 2}, "meta": {}}, SEMANTIC_SLOT), "semantic fallback fixture first write succeeds")
-	_expect(manager.save_game({"profile": {}, "run": {"day": 6}, "meta": {}}, SEMANTIC_SLOT), "semantic fallback fixture second write succeeds")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 2}, "meta": {}}, semantic_slot), "semantic fallback fixture first write succeeds")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 6}, "meta": {}}, semantic_slot), "semantic fallback fixture second write succeeds")
 	_write_text(primary_path, JSON.stringify({"foo": 1}))
 	var invalid_primary = FileAccess.get_file_as_string(primary_path)
-	_expect(manager.has_save(SEMANTIC_SLOT), "a semantic-invalid primary does not hide a valid backup")
-	_expect(int(manager.load_game(SEMANTIC_SLOT).get("run", {}).get("day", 0)) == 2, "a semantic-invalid primary falls back to the valid backup")
+	_expect(manager.has_save(semantic_slot), "a semantic-invalid primary does not hide a valid backup")
+	_expect(int(manager.load_game(semantic_slot).get("run", {}).get("day", 0)) == 2, "a semantic-invalid primary falls back to the valid backup")
 	_expect(FileAccess.get_file_as_string(primary_path) == invalid_primary, "reading preserves the semantic-invalid primary")
-	_expect(manager.save_game({"profile": {}, "run": {"day": 3}, "meta": {}}, SEMANTIC_SLOT), "saving after semantic recovery succeeds")
-	_expect(int(manager.load_game(SEMANTIC_SLOT).get("run", {}).get("day", 0)) == 3, "saving after semantic recovery installs a valid primary")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 3}, "meta": {}}, semantic_slot), "saving after semantic recovery succeeds")
+	_expect(int(manager.load_game(semantic_slot).get("run", {}).get("day", 0)) == 3, "saving after semantic recovery installs a valid primary")
 	_expect(int(_read_json(backup_path).get("run", {}).get("day", 0)) == 2, "saving after semantic recovery preserves the last valid backup")
 
-	manager.delete_save(SEMANTIC_SLOT)
+	manager.delete_save(semantic_slot)
 	_restore_file(primary_path, original_primary)
 	_restore_file(backup_path, original_backup)
 
 
 func _test_future_save_is_rejected_without_rewrite(manager) -> void:
-	var primary_path = manager._slot_path(FUTURE_SLOT)
-	var backup_path = manager._backup_slot_path(FUTURE_SLOT)
+	var primary_path = manager._slot_path(future_slot)
+	var backup_path = manager._backup_slot_path(future_slot)
 	var original_primary = _snapshot_file(primary_path)
 	var original_backup = _snapshot_file(backup_path)
-	manager.delete_save(FUTURE_SLOT)
+	manager.delete_save(future_slot)
 
-	_expect(manager.save_game({"profile": {}, "run": {"day": 2}, "meta": {}}, FUTURE_SLOT), "future-version fixture first write succeeds")
-	_expect(manager.save_game({"profile": {}, "run": {"day": 6}, "meta": {}}, FUTURE_SLOT), "future-version fixture second write succeeds")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 2}, "meta": {}}, future_slot), "future-version fixture first write succeeds")
+	_expect(manager.save_game({"profile": {}, "run": {"day": 6}, "meta": {}}, future_slot), "future-version fixture second write succeeds")
 	var future_text = JSON.stringify({
 		"version": SaveManagerClass.SAVE_VERSION + 1,
 		"profile": {},
@@ -67,19 +69,19 @@ func _test_future_save_is_rejected_without_rewrite(manager) -> void:
 	})
 	_write_text(primary_path, future_text)
 	var backup_before = FileAccess.get_file_as_string(backup_path)
-	_expect(manager.has_save(FUTURE_SLOT), "a valid backup remains available beside a future primary")
-	_expect(int(manager.load_game(FUTURE_SLOT).get("run", {}).get("day", 0)) == 2, "a future primary falls back to a supported backup")
-	_expect(not manager.save_game({"profile": {}, "run": {"day": 4}, "meta": {}}, FUTURE_SLOT), "autosave refuses to overwrite a future primary")
+	_expect(manager.has_save(future_slot), "a valid backup remains available beside a future primary")
+	_expect(int(manager.load_game(future_slot).get("run", {}).get("day", 0)) == 2, "a future primary falls back to a supported backup")
+	_expect(not manager.save_game({"profile": {}, "run": {"day": 4}, "meta": {}}, future_slot), "autosave refuses to overwrite a future primary")
 	_expect(FileAccess.get_file_as_string(primary_path) == future_text, "future primary remains byte-for-byte unchanged")
 	_expect(FileAccess.get_file_as_string(backup_path) == backup_before, "future-version rejection preserves the backup")
 
 	_write_text(primary_path, backup_before)
 	_write_text(backup_path, future_text)
-	_expect(not manager.save_game({"profile": {}, "run": {"day": 4}, "meta": {}}, FUTURE_SLOT), "autosave refuses to overwrite a future backup")
+	_expect(not manager.save_game({"profile": {}, "run": {"day": 4}, "meta": {}}, future_slot), "autosave refuses to overwrite a future backup")
 	_expect(FileAccess.get_file_as_string(primary_path) == backup_before, "future backup rejection preserves the supported primary")
 	_expect(FileAccess.get_file_as_string(backup_path) == future_text, "future backup remains byte-for-byte unchanged")
 
-	manager.delete_save(FUTURE_SLOT)
+	manager.delete_save(future_slot)
 	_restore_file(primary_path, original_primary)
 	_restore_file(backup_path, original_backup)
 
@@ -89,7 +91,7 @@ func _test_hybrid_payload_uses_legacy_state(manager) -> void:
 		"version": 5,
 		"state": {"day": 6, "phase": "night_map", "hp": 12, "deck": [{"id": "atk_strike"}]},
 		"meta": {"day": 1}
-	}, SEMANTIC_SLOT)
+	}, semantic_slot)
 	_expect(int(normalized.get("run", {}).get("day", 0)) == 6, "state/meta hybrid migrates the legacy state instead of an empty run")
 	_expect(int(normalized.get("run", {}).get("hp", 0)) == 12, "state/meta hybrid preserves legacy run values")
 	_expect(str(normalized.get("meta", {}).get("phase", "")) == "night_map", "state/meta hybrid rebuilds summary metadata from the legacy state")

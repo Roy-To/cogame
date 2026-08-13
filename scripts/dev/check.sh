@@ -62,6 +62,8 @@ echo "== Corrupt save protection =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/corrupt_save_check.gd
 
 echo "== Save semantic hardening =="
+COGAME_SAVE_SEMANTIC_SLOT="${COGAME_CHECK_SAVE_SEMANTIC_SLOT:-42}" \
+COGAME_SAVE_FUTURE_SLOT="${COGAME_CHECK_SAVE_FUTURE_SLOT:-43}" \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/save_semantic_hardening_check.gd
 
 echo "== Curse gaze damage =="
