@@ -35,11 +35,21 @@ func _run_check(scene) -> void:
 	}
 	scene._refresh_ui()
 	await process_frame
+	if scene.current_actions.size() != 1 or str(scene.current_actions[0].get("cmd", "")) != "story_reveal":
+		_fail("new story page did not begin with progressive reveal")
+		return
+	scene._on_action_pressed(0)
+	await process_frame
 	if scene.current_actions.size() != 1 or str(scene.current_actions[0].get("cmd", "")) != "story_next":
 		_fail("gameplay choices were visible before the final page")
 		return
 	if not scene.scene_body_text.text.contains("1 / 2") or not scene.mobile_adv_body_text.text.contains("1 / 2"):
 		_fail("desktop and mobile story surfaces do not share page progress")
+		return
+	scene._on_action_pressed(0)
+	await process_frame
+	if scene.current_actions.size() != 1 or str(scene.current_actions[0].get("cmd", "")) != "story_reveal":
+		_fail("second page did not begin with progressive reveal")
 		return
 	scene._on_action_pressed(0)
 	await process_frame
@@ -50,6 +60,11 @@ func _run_check(scene) -> void:
 		_fail("final-page action ordering changed gameplay choice indices")
 		return
 	scene._on_action_pressed(2)
+	await process_frame
+	if scene.current_actions.size() != 1 or str(scene.current_actions[0].get("cmd", "")) != "story_reveal":
+		_fail("previous page did not restart progressive reveal")
+		return
+	scene._on_action_pressed(0)
 	await process_frame
 	if scene.current_actions.size() != 1 or str(scene.current_actions[0].get("cmd", "")) != "story_next":
 		_fail("returning to an earlier page did not gate choices again")

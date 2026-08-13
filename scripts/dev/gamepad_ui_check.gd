@@ -48,6 +48,12 @@ func _run_check(scene) -> void:
 	confirm.button_index = JOY_BUTTON_A
 	confirm.pressed = true
 	scene._input(confirm)
+	for _frame in range(2):
+		await process_frame
+	if scene.story_renderer.is_revealing():
+		_fail("gamepad confirm did not reveal the current story page")
+		return
+	scene._input(confirm)
 	await process_frame
 	if not scene.story_paginator.has_previous():
 		_fail("gamepad confirm did not activate the focused story action")

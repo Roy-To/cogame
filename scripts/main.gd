@@ -6,7 +6,7 @@ const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const SettingsManagerClass = preload("res://scripts/core/settings_manager.gd")
 const SePlayerClass = preload("res://scripts/core/se_player.gd")
 const PhaseRegistry = preload("res://scripts/core/phase_registry.gd")
-const StoryPaginatorClass = preload("res://scripts/ui/story_paginator.gd")
+const StoryRendererClass = preload("res://scripts/ui/story_renderer.gd")
 const InputModeManagerClass = preload("res://scripts/core/input_mode_manager.gd")
 const BgmPlayerClass = preload("res://scripts/core/bgm_player.gd")
 const PhaseCommandBusClass = preload("res://scripts/core/phase_command_bus.gd")
@@ -170,7 +170,8 @@ var settings_manager = SettingsManagerClass.new()
 var settings = {}
 var se_player = null
 var bgm_player = null
-var story_paginator = StoryPaginatorClass.new()
+var story_renderer = StoryRendererClass.new()
+var story_paginator = story_renderer.paginator
 var input_mode_manager = InputModeManagerClass.new()
 var phase_command_bus = PhaseCommandBusClass.new()
 var phase_action_presenter = PhaseActionPresenterClass.new()
@@ -203,6 +204,7 @@ var background_map_overlay_rect
 var background_noise_rect
 var current_background_path = ""
 var background_texture_cache = {}
+var background_crossfade_tween = null
 var content_row
 var left_col
 var center_col
@@ -631,6 +633,8 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	_track_active_playtime(delta)
+	_advance_story_reveal(delta)
+	_clamp_game_root_to_viewport()
 	if reset_scroll_frames > 0:
 		if game_scroll != null:
 			game_scroll.scroll_vertical = 0
@@ -719,6 +723,10 @@ func _input(event: InputEvent) -> void:
 func _handle_semantic_input(event: InputEvent) -> bool:
 	if not session_active or state == null or director == null:
 		return false
+	if event.is_action_pressed("game_confirm") and story_renderer.is_revealing():
+		_complete_story_reveal()
+		get_viewport().set_input_as_handled()
+		return true
 	if event.is_action_pressed("game_context_previous"):
 		if _story_pagination_active() and story_paginator.has_previous():
 			_change_story_page(-1)
@@ -6606,6 +6614,7 @@ func _refresh_scene_panel() -> void:
 	scene_title_label.text = _scene_title()
 	scene_detail_text.text = _scene_detail()
 	scene_body_text.text = _scene_body_text()
+	scene_body_text.visible_characters = story_renderer.visible_character_count() if _story_presentation_active() else -1
 
 func _refresh_battle_panel() -> void:
 	desktop_battle_renderer.render_panel(self)
@@ -6804,21 +6813,47 @@ func _refresh_background_image() -> void:
 			background_scrim.color = Color(0.02, 0.05, 0.08, 0.08)
 		else:
 			background_scrim.color = Color(0.02, 0.05, 0.08, 0.12) if bright_background else Color(0.03, 0.06, 0.10, 0.42)
-	if background_image_rect != null:
-		var title_visible = title_overlay != null and title_overlay.visible
-		background_image_rect.modulate = Color(1, 1, 1, 1.0 if title_visible or pixel_night_map else 0.92 if _use_landscape_pixel_battle() else 0.68 if _pixel_art_prototype_enabled() else 0.42)
+	var title_visible = title_overlay != null and title_overlay.visible
+	var target_modulate = Color(1, 1, 1, 1.0 if title_visible or pixel_night_map else 0.92 if _use_landscape_pixel_battle() else 0.68 if _pixel_art_prototype_enabled() else 0.42)
 	if path == current_background_path:
+		if background_crossfade_tween == null:
+			background_image_rect.modulate = target_modulate
 		return
+	var had_previous_texture = background_image_rect.texture != null
 	current_background_path = path
 	if path == "" or not _image_asset_exists(path):
 		background_image_rect.texture = null
+		_clear_background_crossfade(target_modulate)
 		return
 	var texture = _load_image_texture(path)
 	if texture is Texture2D:
 		background_image_rect.texture = texture
+		_start_background_crossfade(had_previous_texture, target_modulate)
 	else:
 		background_image_rect.texture = null
 		current_background_path = ""
+		_clear_background_crossfade(target_modulate)
+
+func _start_background_crossfade(had_previous_texture: bool, target_modulate: Color) -> void:
+	_clear_background_crossfade(target_modulate)
+	if not had_previous_texture or not _motion_effects_enabled():
+		return
+	background_image_rect.modulate = Color(target_modulate.r, target_modulate.g, target_modulate.b, minf(0.12, target_modulate.a))
+	background_crossfade_tween = create_tween()
+	background_crossfade_tween.tween_property(background_image_rect, "modulate:a", target_modulate.a, 0.28 / _animation_speed())
+	background_crossfade_tween.finished.connect(_finish_background_crossfade.bind(target_modulate))
+
+func _clear_background_crossfade(target_modulate: Color) -> void:
+	if background_crossfade_tween != null and background_crossfade_tween.is_valid():
+		background_crossfade_tween.kill()
+	background_crossfade_tween = null
+	if background_image_rect != null:
+		background_image_rect.modulate = target_modulate
+
+func _finish_background_crossfade(target_modulate: Color) -> void:
+	background_crossfade_tween = null
+	if background_image_rect != null:
+		background_image_rect.modulate = target_modulate
 
 func _image_asset_exists(path: String) -> bool:
 	var runtime_path = _runtime_image_path(path)
@@ -7007,6 +7042,13 @@ func _ending_background_path() -> String:
 func _apply_screen_layout() -> void:
 	if main_shell == null or content_row == null:
 		return
+	# A transiently taller story action list can make a full-rect Container keep
+	# stale offsets after its minimum size shrinks again. Re-apply the viewport
+	# anchors before laying out the current screen so reveal completion cannot
+	# leave the game surface outside the visible canvas.
+	if game_root != null:
+		game_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		call_deferred("_clamp_game_root_to_viewport")
 	var kind = _screen_layout_kind()
 	var kind_changed = kind != last_screen_layout_kind
 	last_screen_layout_kind = kind
@@ -7016,6 +7058,18 @@ func _apply_screen_layout() -> void:
 	_apply_screen_panel_sizes(kind)
 	if kind_changed and game_scroll != null:
 		game_scroll.scroll_vertical = 0
+
+func _clamp_game_root_to_viewport() -> void:
+	if game_root == null:
+		return
+	var viewport_size = get_viewport_rect().size
+	if game_root.size.x <= viewport_size.x + 0.5 and game_root.size.y <= viewport_size.y + 0.5:
+		return
+	if game_root.get_combined_minimum_size().x > viewport_size.x + 0.5 or game_root.get_combined_minimum_size().y > viewport_size.y + 0.5:
+		return
+	game_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	game_root.position = Vector2.ZERO
+	game_root.size = viewport_size
 
 func _place_action_panel_for_layout(kind: String) -> void:
 	if main_shell == null or action_panel_node == null or content_row == null:
@@ -7327,17 +7381,17 @@ func _scene_body_text() -> String:
 	if state == null or director == null:
 		return ""
 	_sync_story_paginator()
-	if _story_pagination_active():
-		return story_paginator.current_text()
+	if _story_presentation_active():
+		return story_renderer.current_text()
 	if state.phase != "ended":
 		return director.narrative_text()
 	return "結末本文\n\n%s" % state.ending_text
 
 func _sync_story_paginator() -> void:
 	if state == null or director == null or not _story_phase_supported() or _story_repeat_assist_bypass():
-		story_paginator.clear("phase:%s" % (str(state.phase) if state != null else "none"))
+		story_renderer.clear("phase:%s" % (str(state.phase) if state != null else "none"))
 		return
-	story_paginator.configure(_story_identity(), _story_source_text())
+	story_renderer.configure(_story_identity(), _story_source_text(), _motion_effects_enabled())
 
 func _story_phase_supported() -> bool:
 	return state != null and str(state.phase) in ["event", "memory_choice", "final_choice", "ended"]
@@ -7347,6 +7401,9 @@ func _story_repeat_assist_bypass() -> bool:
 
 func _story_pagination_active() -> bool:
 	return _story_phase_supported() and not _story_repeat_assist_bypass() and story_paginator.pages.size() > 1
+
+func _story_presentation_active() -> bool:
+	return _story_phase_supported() and not _story_repeat_assist_bypass()
 
 func _story_identity() -> String:
 	if state == null:
@@ -7383,13 +7440,37 @@ func _story_navigation_actions() -> Array:
 	return actions
 
 func _change_story_page(direction: int) -> void:
-	var changed = story_paginator.previous() if direction < 0 else story_paginator.next()
+	var changed = story_renderer.previous(_motion_effects_enabled()) if direction < 0 else story_renderer.next(_motion_effects_enabled())
 	if not changed:
 		return
 	_reset_event_choice_confirmation()
 	_play_se("se_ui_cancel" if direction < 0 else "se_ui_confirm", -4.0, 0.01)
 	_refresh_ui()
 	_animate_story_page()
+
+func _complete_story_reveal() -> void:
+	if not story_renderer.reveal_all():
+		return
+	_apply_story_reveal_to_labels()
+	_refresh_ui()
+	_apply_screen_layout()
+
+func _advance_story_reveal(delta: float) -> void:
+	if not story_renderer.is_revealing():
+		return
+	var was_revealing = true
+	if not story_renderer.advance(delta, StoryRendererClass.DEFAULT_CHARACTERS_PER_SECOND * maxf(0.25, _animation_speed())):
+		return
+	_apply_story_reveal_to_labels()
+	if was_revealing and not story_renderer.is_revealing():
+		_refresh_ui()
+		_apply_screen_layout()
+
+func _apply_story_reveal_to_labels() -> void:
+	var visible_count = story_renderer.visible_character_count()
+	for node in [scene_body_text, mobile_adv_body_text]:
+		if node != null:
+			node.visible_characters = visible_count
 
 func _animate_story_page() -> void:
 	if _animation_speed() <= 0.0:
@@ -8125,6 +8206,7 @@ func _render_mobile_adventure() -> void:
 		mobile_adv_title_label.text = _scene_title()
 	if mobile_adv_body_text != null:
 		mobile_adv_body_text.text = _mobile_adventure_body()
+		mobile_adv_body_text.visible_characters = story_renderer.visible_character_count() if _story_presentation_active() else -1
 		mobile_adv_body_text.custom_minimum_size = Vector2(0, 80 if landscape_pixel and event_choice_confirm_index >= 0 else 170)
 	for i in range(mobile_adv_choice_buttons.size()):
 		var button = mobile_adv_choice_buttons[i]
@@ -8162,8 +8244,8 @@ func _mobile_adventure_body() -> String:
 	if state == null or director == null:
 		return ""
 	_sync_story_paginator()
-	if _story_pagination_active():
-		return story_paginator.current_text()
+	if _story_presentation_active():
+		return story_renderer.current_text()
 	match state.phase:
 		"event":
 			return director.narrative_text()
@@ -8857,12 +8939,10 @@ func _build_actions() -> Array:
 		return []
 	_sync_story_paginator()
 	var phase_actions = _build_phase_actions()
-	if not _story_pagination_active():
+	if not _story_presentation_active():
 		return phase_actions
 	var navigation = _story_navigation_actions()
-	if not story_paginator.is_last_page():
-		return navigation
-	return phase_actions + navigation
+	return story_renderer.actions(phase_actions, navigation)
 
 func _build_phase_actions() -> Array:
 	return phase_action_presenter.build(self)
@@ -9366,6 +9446,9 @@ func _on_action_pressed(index: int) -> void:
 		_play_se("se_ui_locked", -2.0, 0.02)
 		return
 	var command = str(item.get("cmd", ""))
+	if command == "story_reveal":
+		_complete_story_reveal()
+		return
 	if command == "story_previous" or command == "story_next":
 		_change_story_page(-1 if command == "story_previous" else 1)
 		return

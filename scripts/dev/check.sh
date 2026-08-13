@@ -41,6 +41,7 @@ echo "== Deterministic replay and fuzz =="
 echo "== Story pagination =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_pagination_check.gd
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_pagination_ui_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_renderer_check.gd
 
 echo "== Gamepad input =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/gamepad_input_check.gd

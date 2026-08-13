@@ -212,6 +212,11 @@ func _find_action(scene, command: String, argument: String = "") -> int:
 func _press_action(scene, command: String, argument: String = "") -> bool:
 	var index = _find_action(scene, command, argument)
 	if index < 0:
+		var reveal_index = _find_action(scene, "story_reveal")
+		if reveal_index >= 0:
+			scene._on_action_pressed(reveal_index)
+			index = _find_action(scene, command, argument)
+	if index < 0:
 		return false
 	scene._on_action_pressed(index)
 	return true
