@@ -1366,6 +1366,7 @@ func _print_summary() -> void:
 	print("phase_steps %s" % JSON.stringify(phase_steps))
 	print("reload_ok %s" % str(did_reload))
 	print("battles %d" % battle_count)
+	print("battle_turn_total %d" % battle_turn_total)
 	print("avg_battle_turns %s" % str(avg_turns))
 	print("max_battle_turns %d" % battle_turn_max)
 	print("battle_kinds %s" % JSON.stringify(battle_kinds))

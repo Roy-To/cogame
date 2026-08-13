@@ -34,6 +34,7 @@ func _init() -> void:
 	_test_all_phase_payloads_roundtrip()
 	_test_active_playtime_roundtrip()
 	_test_run_mode_roundtrip_and_routes()
+	_test_run_mode_balance_modifiers()
 	_test_tutorial_day1_guided_route()
 	_test_tutorial_skip_start()
 	_test_tutorial_replay_preserves_loop_progress()
@@ -302,6 +303,7 @@ func _test_night_branching_and_day_heal() -> void:
 	_expect(str(boss_node.get("kind", "")) == "boss", "day2 terminal node is the shared boss")
 	_expect(_ensure_array(boss_node.get("prev", [])).size() == boss_prior_count, "every route converges on the terminal boss")
 	state.hp = 1
+	state.run_mode = "normal"
 	director._finish_night()
 	_expect(state.day == 3, "finishing night advances to the next day")
 	_expect(state.hp == state.max_hp, "starting a new day fully restores HP")
@@ -902,6 +904,51 @@ func _test_run_mode_roundtrip_and_routes() -> void:
 	director.begin_new_run(false, false, "unknown")
 	_expect(state.run_mode == "normal", "an unknown explicit New Game mode falls back to Normal")
 	director.delete_saved_run(slot_id)
+
+func _test_run_mode_balance_modifiers() -> void:
+	var state = RunState.new()
+	var director = RunDirector.new()
+	director.setup(state, _slot(7), false)
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "normal")
+	state.battle = {"discard_pile": []}
+	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.0), "Normal keeps the standard enemy damage multiplier")
+	state.hp = state.max_hp - 9
+	director._start_new_day()
+	_expect(state.hp == state.max_hp, "Normal fully recovers at the start of a day")
+
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "hard")
+	state.battle = {"discard_pile": []}
+	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.1), "Hard increases enemy damage by ten percent")
+	state.battle = {"discard_pile": [{"passive_battle_mods": [{"mod": "enemy_damage_mul", "mul": 1.05, "active_if": "in_discard"}]}]}
+	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.155), "Hard enemy damage combines with discard passives")
+	state.hp = 30
+	director._start_new_day()
+	_expect(state.hp == 60, "Hard carries one quarter of missing HP into the next day")
+
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, true, "hard")
+	state.battle = {"discard_pile": []}
+	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.0), "tutorial combat ignores Hard damage tuning")
+	state.hp = 30
+	director._start_new_day()
+	_expect(state.hp == state.max_hp, "tutorial day recovery ignores Hard tuning")
+
+	var original_modes = director.data.run_config.get("run_modes", {}).duplicate(true)
+	director.data.run_config["run_modes"] = {"normal": {}, "hard": {"enemy_damage_multiplier": "invalid", "next_day_missing_hp_retain": "invalid"}}
+	state.tutorial_mode = false
+	state.battle = {"discard_pile": []}
+	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.0), "malformed Hard damage tuning falls back safely")
+	state.hp = 30
+	director._start_new_day()
+	_expect(state.hp == state.max_hp, "malformed Hard recovery tuning falls back safely")
+	director.data.run_config["run_modes"] = original_modes
+
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "hard")
+	state.phase = "battle"
+	state.day = 1
+	state.hp = 0
+	state.battle = {"kind": "common", "discard_pile": [], "enemies": []}
+	director._handle_defeat("Hard recovery test")
+	_expect(state.day == 2 and state.hp == state.max_hp, "Hard defeat still starts the next day at full HP")
 
 func _test_tutorial_day1_guided_route() -> void:
 	var state = RunState.new()

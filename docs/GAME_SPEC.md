@@ -14,14 +14,15 @@ This project is a data-driven 7-day roguelike with:
 
 ## Run Modes
 
-- New Game requires a run-mode choice. `Normal` is the recommended default presentation; `Hard` keeps the previous full-route baseline.
+- New Game requires a run-mode choice. `Normal` is the recommended default presentation; `Hard` is the high-pressure full-route option.
 - Mode is scoped to the run, saved immediately, restored unchanged by Continue, and recorded in title metadata and completed-run history.
 - Tutorial rules take precedence over the selected mode.
 - Normal Loop 2 uses the base `day_schedule.json` night route. It keeps all seven days, fixed events, bosses, treasures, and memory choices, but does not add Hard's extra `?` column to every night.
-- Hard Loop 2 keeps the previous extended night route.
+- Normal keeps standard enemy damage and fully restores HP at the start of each day.
+- Outside the tutorial, Hard multiplies enemy outgoing damage by `1.10` and retains `25%` of missing HP at the start of the next day. Defeat recovery remains full.
+- Hard Loop 2 keeps the previous extended night route; enemy HP, rewards, MP, and shop prices are unchanged.
 - Loop 3+ keeps the existing repeated-route compression and common-battle MP credit in both modes during the first Normal tuning pass.
 - Existing saves without a mode field load as Hard so an active route does not change under the player.
-- Hard-specific enemy, economy, and reward tuning is deferred until Normal pacing has been measured.
 
 See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 

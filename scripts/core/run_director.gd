@@ -1017,7 +1017,7 @@ func _open_night_map() -> void:
 
 func _start_new_day() -> void:
 	state.phase = "day"
-	state.hp = state.max_hp
+	_recover_hp_for_new_day()
 	state.day_actions_left = 2
 	state.day_actions_used = []
 	state.day_action_cancel_snapshot = {}
@@ -2390,7 +2390,30 @@ func _enemy_damage_multiplier() -> float:
 			var mod = _ensure_dict(mod_variant)
 			if str(mod.get("mod", "")) == "enemy_damage_mul" and str(mod.get("active_if", "")) == "in_discard":
 				multiplier *= float(mod.get("mul", 1.0))
+	multiplier *= _run_mode_balance_float("enemy_damage_multiplier", 1.0, 0.0, INF)
 	return multiplier
+
+func _recover_hp_for_new_day() -> void:
+	if state == null:
+		return
+	if state.max_hp <= 0:
+		state.hp = 0
+		return
+	var missing_hp = maxi(0, state.max_hp - state.hp)
+	var retain_ratio = _run_mode_balance_float("next_day_missing_hp_retain", 0.0, 0.0, 1.0)
+	var retained_missing_hp = int(ceil(float(missing_hp) * retain_ratio))
+	state.hp = clampi(state.max_hp - retained_missing_hp, 1, state.max_hp)
+
+func _run_mode_balance_float(key: String, fallback: float, minimum: float, maximum: float) -> float:
+	if state == null or _is_tutorial_loop():
+		return fallback
+	var modes = _ensure_dict(data.run_config.get("run_modes", {}))
+	var normal_config = _ensure_dict(modes.get(RUN_MODE_NORMAL, {}))
+	var mode_config = _ensure_dict(modes.get(state.run_mode, normal_config))
+	var value = mode_config.get(key, normal_config.get(key, fallback))
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return fallback
+	return clampf(float(value), minimum, maximum)
 
 func _update_enemy_intent() -> void:
 	if state.phase != "battle":

@@ -37,7 +37,7 @@ Godot 4 用のプロトタイプです。
   - `E?` は確認フェーズを挟まず、危険候補列としてエリート / 戦闘 / 夜イベント / 小休止へ直接接続
   - Day1 / 3 / 5 は既存ルート終端の後に宝箱が追加され、レリック3択を1つ獲得
 - タイトル画面と 3 スロットのセーブ導線
-  - New Game 時に `Normal（推奨）` / `Hard` を選択。Normal は物語・ボス・宝箱を維持した短い夜ルート、Hard は現行のフルルート
+  - New Game 時に `Normal（推奨）` / `Hard` を選択。Normal は物語・ボス・宝箱を維持した短い夜ルート、Hard は敵の攻撃が10%強く、夜の減少HPを25%翌日に持ち越す高難度フルルート
   - New Game はラン進行だけを初期化し、チュートリアル完走などのプロフィール記録を保持
   - チュートリアル完走後の New Game は本編ルールの Loop2 から開始
   - 未完走中は Config のロック解除で本編へ移行でき、完走または解除後は Config からチュートリアルを再プレイ可能
@@ -101,7 +101,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/dev/pixel_landscape_qa.sh`: 1280×720の全15フェーズと戦闘境界ケースを撮影・回帰確認
 - `scripts/dev/windows_release_check.sh`: Windows設定、同梱素材、PCK、ライセンス、実行ファイルを検証
 - `scripts/dev/repeat_run_tempo_report.sh`: 同一seedのLoop2/3を比較し、実行時間・操作step・戦闘数・通常戦数を集計
-- `scripts/dev/run_mode_tempo_report.sh`: 同一seedのNormal/Hardを比較し、操作step・戦闘数・最終MP・デッキ・レリックを集計
+- `scripts/dev/run_mode_tempo_report.sh`: 同一seedのNormal/Hardを比較し、操作step・戦闘数・1戦あたりターン・最終MP・デッキ・レリックを集計
 - `scripts/dev/package_windows_release.sh`: EXE・ライセンス・第三者表記を配布用ZIPへまとめ、SHA-256を生成
 - `scripts/dev/ai_content_report.sh`: AI プロファイル別勝率、デッキ傾向、カード / レリック取得率
 - `scripts/dev/special_behavior_report.sh`: 敵 special 別ターン数、被ダメ、発動ログ、敗北率

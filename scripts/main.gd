@@ -2387,18 +2387,18 @@ func _build_title_overlay() -> void:
 	mode_box.add_child(mode_buttons)
 
 	var normal_button = Button.new()
-	normal_button.text = "Normal（推奨）\nテンポ重視の短い夜ルート"
-	normal_button.tooltip_text = "物語・ボス・宝箱を維持し、夜のルートを短くします。"
-	normal_button.custom_minimum_size = Vector2(230, 64)
+	normal_button.text = "Normal（推奨）\n短い夜・標準攻撃・翌日全回復"
+	normal_button.tooltip_text = "短い夜ルート。敵の攻撃は標準で、翌日はHPが全回復します。"
+	normal_button.custom_minimum_size = Vector2(260, 64)
 	normal_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_button(normal_button, "memory")
 	normal_button.pressed.connect(_start_pending_run_mode.bind("normal"))
 	mode_buttons.add_child(normal_button)
 
 	var hard_button = Button.new()
-	hard_button.text = "Hard\n現行のフルルート"
-	hard_button.tooltip_text = "より多くの戦闘・イベント・報酬を巡ります。"
-	hard_button.custom_minimum_size = Vector2(210, 64)
+	hard_button.text = "Hard\nフル夜・敵攻撃+10%・傷25%持越し"
+	hard_button.tooltip_text = "敵の攻撃+10%。夜の減少HPを25%翌日に持ち越します。"
+	hard_button.custom_minimum_size = Vector2(260, 64)
 	hard_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_button(hard_button, "danger")
 	hard_button.pressed.connect(_start_pending_run_mode.bind("hard"))

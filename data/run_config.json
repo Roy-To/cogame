@@ -4,6 +4,16 @@
     "start_hp": 70,
     "start_mp": 18
   },
+  "run_modes": {
+    "normal": {
+      "enemy_damage_multiplier": 1.0,
+      "next_day_missing_hp_retain": 0.0
+    },
+    "hard": {
+      "enemy_damage_multiplier": 1.1,
+      "next_day_missing_hp_retain": 0.25
+    }
+  },
   "starting_deck": [
     "atk_strike",
     "atk_strike",

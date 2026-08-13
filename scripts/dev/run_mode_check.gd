@@ -16,6 +16,9 @@ func _run_check(scene) -> void:
 	if scene.run_mode_prompt_panel == null or not scene.run_mode_prompt_panel.visible:
 		_fail(scene, "New Game did not open the run-mode panel")
 		return
+	if not _tooltip_contains(scene.run_mode_prompt_panel, "敵の攻撃+10%") or not _tooltip_contains(scene.run_mode_prompt_panel, "25%翌日"):
+		_fail(scene, "Hard mode selection does not explain its combat and recovery modifiers")
+		return
 	scene._cancel_run_mode_prompt()
 	if scene.run_mode_prompt_panel.visible or scene.save_manager.has_save(TEST_SLOT):
 		_fail(scene, "Canceling run-mode selection mutated the run")
@@ -57,3 +60,11 @@ func _fail(scene, message: String) -> void:
 	if scene != null:
 		scene.queue_free()
 	quit(1)
+
+func _tooltip_contains(node: Node, needle: String) -> bool:
+	if node is Control and str(node.tooltip_text).contains(needle):
+		return true
+	for child in node.get_children():
+		if _tooltip_contains(child, needle):
+			return true
+	return false
