@@ -1,0 +1,70 @@
+{
+  "profile": "optimal",
+  "run_mode": "hard",
+  "runs": 1000,
+  "targets": {
+    "fiction": {
+      "avg_backflows": 6.51051051051051,
+      "avg_battle_turns": 6.995874076047498,
+      "avg_deck_size": 32.507507507507505,
+      "avg_final_hp": 66.69369369369369,
+      "avg_final_mp": 127.3933933933934,
+      "avg_relic_count": 8.63063063063063,
+      "avg_retires": 0.1981981981981982,
+      "avg_steps": 703.3093093093094,
+      "failed_seeds": [
+        11514,
+        13029,
+        19089,
+        57570,
+        59691,
+        61206,
+        73932,
+        74538,
+        86961
+      ],
+      "max_battle_turns": 31,
+      "runs": 333,
+      "win_rate": 0.972972972972973,
+      "wins": 324
+    },
+    "normal": {
+      "avg_backflows": 3.3982035928143715,
+      "avg_battle_turns": 6.746582710367564,
+      "avg_deck_size": 32.43712574850299,
+      "avg_final_hp": 60.01796407185629,
+      "avg_final_mp": 155.0808383233533,
+      "avg_relic_count": 8.562874251497005,
+      "avg_retires": 0.1467065868263473,
+      "avg_steps": 619.8592814371258,
+      "failed_seeds": [
+        8585,
+        17372,
+        34037,
+        80699
+      ],
+      "max_battle_turns": 31,
+      "runs": 334,
+      "win_rate": 0.9880239520958084,
+      "wins": 330
+    },
+    "true": {
+      "avg_backflows": 4.852852852852853,
+      "avg_battle_turns": 7.057316694919896,
+      "avg_deck_size": 35.02102102102102,
+      "avg_final_hp": 73.51951951951952,
+      "avg_final_mp": 118.01801801801801,
+      "avg_relic_count": 10.483483483483484,
+      "avg_retires": 0.015015015015015015,
+      "avg_steps": 624.1351351351351,
+      "failed_seeds": [
+        52924,
+        96859
+      ],
+      "max_battle_turns": 38,
+      "runs": 333,
+      "win_rate": 0.993993993993994,
+      "wins": 331
+    }
+  }
+}

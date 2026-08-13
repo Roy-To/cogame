@@ -210,4 +210,8 @@ awk -F '\t' '
   }
 ' "$summary_file"
 
+echo "== Balance seed budgets =="
+python3 "$ROOT_DIR/scripts/dev/balance_seed_report.py" --validate-json "$ROOT_DIR/docs/balance_seed_report.json"
+python3 "$ROOT_DIR/scripts/dev/balance_seed_report.py" --runs 3 --workers 3 >/tmp/cogame-balance-seed-smoke.json
+
 echo "All checks passed."
