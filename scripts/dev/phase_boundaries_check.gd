@@ -65,6 +65,7 @@ func _check_run_services() -> void:
 	_expect(director.shop_service.host == director, "shop service is bound to the director")
 	_expect(director.reward_service != null, "reward phases have a dedicated service")
 	_expect(director.reward_service.host == director, "reward service is bound to the director")
+	_expect(director.run_history_service != null, "completed-run history has a dedicated service")
 
 func _check_night_route_planner() -> void:
 	var planner = NightRoutePlanner.new()

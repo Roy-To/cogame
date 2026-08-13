@@ -87,6 +87,7 @@ echo "== Ended save navigation =="
 
 echo "== Repeat-run tempo =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/repeat_run_tempo_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/run_history_service_check.gd
 
 echo "== Run mode =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/run_mode_check.gd

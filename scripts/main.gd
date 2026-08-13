@@ -15,6 +15,7 @@ const DiagnosticBundleClass = preload("res://scripts/core/diagnostic_bundle.gd")
 const RuntimeDiagnosticsClass = preload("res://scripts/core/runtime_diagnostics.gd")
 const PhaseActionPresenterClass = preload("res://scripts/ui/presenters/phase_action_presenter.gd")
 const PhaseCopyPresenterClass = preload("res://scripts/ui/presenters/phase_copy_presenter.gd")
+const RunHistoryServiceClass = preload("res://scripts/core/run_history_service.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -170,6 +171,7 @@ var input_mode_manager = InputModeManagerClass.new()
 var phase_command_bus = PhaseCommandBusClass.new()
 var phase_action_presenter = PhaseActionPresenterClass.new()
 var phase_copy_presenter = PhaseCopyPresenterClass.new()
+var run_history_service = RunHistoryServiceClass.new()
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
@@ -7485,7 +7487,7 @@ func _refresh_config_run_history() -> void:
 	var lines = []
 	var has_mode_summary = false
 	for run_mode in ["normal", "hard"]:
-		var mode_summary = _run_history_mode_summary_from_entries(history, run_mode)
+		var mode_summary = run_history_service.mode_summary(history, run_mode)
 		if int(mode_summary.get("count", 0)) <= 0:
 			continue
 		if not has_mode_summary:
@@ -7495,8 +7497,8 @@ func _refresh_config_run_history() -> void:
 	if has_mode_summary:
 		lines.append("")
 	lines.append("周回テンポ")
-	var loop2_average = _run_history_average_from_entries(history, "loop2")
-	var loop3_average = _run_history_average_from_entries(history, "loop3_plus")
+	var loop2_average = run_history_service.average(history, "loop2")
+	var loop3_average = run_history_service.average(history, "loop3_plus")
 	if int(loop2_average.get("count", 0)) > 0:
 		lines.append("Loop 2 平均　%s / %.1f戦（n=%d）" % [
 			_format_play_duration(float(loop2_average.get("active_play_seconds", 0.0))),
@@ -7533,50 +7535,6 @@ func _run_history_entries() -> Array:
 		return director.run_history.duplicate(true)
 	var profile = _achievement_profile()
 	return _ensure_array(profile.get("run_history", [])).duplicate(true)
-
-func _run_history_average_from_entries(history: Array, group: String) -> Dictionary:
-	var count = 0
-	var active_total = 0.0
-	var battle_count_total = 0.0
-	for item_variant in history:
-		var item = _ensure_dict(item_variant)
-		if str(item.get("group", "")) != group:
-			continue
-		count += 1
-		active_total += float(item.get("active_play_seconds", 0.0))
-		battle_count_total += float(item.get("battle_count", 0.0))
-	if count <= 0:
-		return {"count": 0}
-	return {
-		"count": count,
-		"active_play_seconds": active_total / count,
-		"battle_count": battle_count_total / count
-	}
-
-func _run_history_mode_summary_from_entries(history: Array, run_mode: String) -> Dictionary:
-	var resolved_mode = "hard" if run_mode.to_lower() == "hard" else "normal"
-	var count = 0
-	var clear_count = 0
-	var retire_sample_count = 0
-	var retire_total = 0.0
-	for item_variant in history:
-		var item = _ensure_dict(item_variant)
-		if str(item.get("group", "")) == "tutorial" or str(item.get("run_mode", "hard")) != resolved_mode:
-			continue
-		count += 1
-		if str(item.get("ending_id", "")) in ["ed_normal_clear", "ed_true_clear", "ed_fiction_clear", "ed_secret_margin"]:
-			clear_count += 1
-		var retire_count = int(item.get("retire_count", -1))
-		if retire_count >= 0:
-			retire_sample_count += 1
-			retire_total += retire_count
-	return {
-		"count": count,
-		"clear_count": clear_count,
-		"clear_rate": float(clear_count) / count if count > 0 else 0.0,
-		"retire_sample_count": retire_sample_count,
-		"retire_count": retire_total / retire_sample_count if retire_sample_count > 0 else 0.0
-	}
 
 func _format_run_mode_history_summary(run_mode: String, summary: Dictionary, show_sample_count: bool) -> String:
 	var count = int(summary.get("count", 0))

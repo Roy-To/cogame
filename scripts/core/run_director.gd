@@ -7,6 +7,7 @@ const RunStateClass = preload("res://scripts/core/run_state.gd")
 const NightRoutePlannerClass = preload("res://scripts/core/night_route_planner.gd")
 const ShopServiceClass = preload("res://scripts/core/shop_service.gd")
 const RewardServiceClass = preload("res://scripts/core/reward_service.gd")
+const RunHistoryServiceClass = preload("res://scripts/core/run_history_service.gd")
 const RETURN_AFTER_ELITE_RELIC_CARD = "__elite_card_reward__"
 const RETURN_AFTER_BOSS_RELIC = "__boss_relic_reward__"
 const RUN_MODE_NORMAL = "normal"
@@ -19,6 +20,7 @@ var rng = RandomNumberGenerator.new()
 var night_route_planner = NightRoutePlannerClass.new()
 var shop_service = ShopServiceClass.new()
 var reward_service = RewardServiceClass.new()
+var run_history_service = RunHistoryServiceClass.new()
 var persistent_memory_flags = {}
 var tutorial_cleared = false
 var tutorial_unlocked = false
@@ -2914,59 +2916,10 @@ func _record_run_history(ending_id: String) -> void:
 		run_history.remove_at(0)
 
 func run_history_average(group: String) -> Dictionary:
-	var count = 0
-	var active_total = 0.0
-	var battle_total = 0.0
-	var story_total = 0.0
-	var battle_count_total = 0.0
-	for item_variant in run_history:
-		var item = _ensure_dict(item_variant)
-		if str(item.get("group", "")) != group:
-			continue
-		count += 1
-		active_total += float(item.get("active_play_seconds", 0.0))
-		battle_total += float(item.get("battle_seconds", 0.0))
-		story_total += float(item.get("story_seconds", 0.0))
-		battle_count_total += float(item.get("battle_count", 0.0))
-	if count <= 0:
-		return {"count": 0}
-	return {
-		"count": count,
-		"active_play_seconds": active_total / count,
-		"battle_seconds": battle_total / count,
-		"story_seconds": story_total / count,
-		"battle_count": battle_count_total / count
-	}
+	return run_history_service.average(run_history, group)
 
 func run_history_mode_summary(run_mode: String) -> Dictionary:
-	var mode = _sanitize_run_mode(run_mode)
-	var count = 0
-	var clear_count = 0
-	var retire_sample_count = 0
-	var retire_total = 0.0
-	for item_variant in run_history:
-		var item = _ensure_dict(item_variant)
-		if str(item.get("group", "")) == "tutorial" or _sanitize_run_mode(str(item.get("run_mode", "hard"))) != mode:
-			continue
-		count += 1
-		if _run_history_ending_is_clear(str(item.get("ending_id", ""))):
-			clear_count += 1
-		var retire_count = int(item.get("retire_count", -1))
-		if retire_count >= 0:
-			retire_sample_count += 1
-			retire_total += retire_count
-	if count <= 0:
-		return {"count": 0}
-	return {
-		"count": count,
-		"clear_count": clear_count,
-		"clear_rate": float(clear_count) / float(count),
-		"retire_sample_count": retire_sample_count,
-		"retire_count": retire_total / float(retire_sample_count) if retire_sample_count > 0 else 0.0
-	}
-
-func _run_history_ending_is_clear(ending_id: String) -> bool:
-	return ending_id in ["ed_normal_clear", "ed_true_clear", "ed_fiction_clear", "ed_secret_margin"]
+	return run_history_service.mode_summary(run_history, run_mode)
 
 func _default_statistics() -> Dictionary:
 	return {

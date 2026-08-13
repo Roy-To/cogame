@@ -20,6 +20,7 @@ func _init() -> void:
 
 func _capture() -> void:
 	var scene = root.get_child(0)
+	var history_scroll: ScrollContainer = null
 	var capture_size = Vector2i(
 		int(OS.get_environment("COGAME_CAPTURE_WIDTH")) if OS.has_environment("COGAME_CAPTURE_WIDTH") else 1600,
 		int(OS.get_environment("COGAME_CAPTURE_HEIGHT")) if OS.has_environment("COGAME_CAPTURE_HEIGHT") else 1000
@@ -128,6 +129,26 @@ func _capture() -> void:
 		scene.state.tutorial_mode = true
 		scene.state.loop_index = 1
 		scene._refresh_ui()
+	if OS.get_environment("COGAME_CAPTURE_HISTORY_SAMPLE") == "1" and scene != null and scene.state != null and scene.director != null:
+		scene.state.run_mode = "normal"
+		scene.state.retire_count = 2
+		scene.director.run_history = [
+			{"loop_index": 2, "run_mode": "normal", "group": "loop2", "ending_id": "ed_normal_clear", "ending_title": "NORMAL END", "active_play_seconds": 900.0, "battle_count": 20, "retire_count": 0},
+			{"loop_index": 2, "run_mode": "normal", "group": "loop2", "ending_id": "ed_bad1", "ending_title": "BAD END", "active_play_seconds": 1200.0, "battle_count": 22, "retire_count": 2},
+			{"loop_index": 3, "run_mode": "normal", "group": "loop3_plus", "ending_id": "ed_secret_margin", "ending_title": "SECRET END", "active_play_seconds": 720.0, "battle_count": 14, "retire_count": -1},
+			{"loop_index": 3, "run_mode": "hard", "group": "loop3_plus", "ending_id": "ed_true_clear", "ending_title": "TRUE END", "active_play_seconds": 600.0, "battle_count": 12, "retire_count": 1}
+		]
+		if scene.state.phase == "ended":
+			scene._refresh_ui()
+			if scene.story_paginator.has_next():
+				scene._change_story_page(1)
+		else:
+			scene._show_config_panel()
+			scene._refresh_config_run_history()
+			var scroll_node = scene.config_run_history_label.get_parent()
+			while scroll_node != null and not (scroll_node is ScrollContainer):
+				scroll_node = scroll_node.get_parent()
+			history_scroll = scroll_node as ScrollContainer
 	if OS.get_environment("COGAME_CAPTURE_ACHIEVEMENTS") == "1" and scene != null:
 		scene._show_achievements_panel()
 	if OS.has_environment("COGAME_CAPTURE_ADVENTURE_CHOICE_INDEX") and scene != null and scene.state != null:
@@ -136,6 +157,11 @@ func _capture() -> void:
 			scene._on_mobile_adventure_choice_pressed(choice_index)
 	for _frame in range(8):
 		await process_frame
+	if history_scroll != null:
+		root.gui_release_focus()
+		history_scroll.scroll_vertical = 650
+		for _frame in range(4):
+			await process_frame
 	if OS.get_environment("COGAME_CAPTURE_SCROLL") == "bottom" and scene != null and scene.game_scroll != null:
 		var scroll_bar = scene.game_scroll.get_v_scroll_bar()
 		scene.game_scroll.scroll_vertical = int(scroll_bar.max_value)
