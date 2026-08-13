@@ -938,6 +938,8 @@ func _test_run_mode_balance_modifiers() -> void:
 	var director = RunDirector.new()
 	director.setup(state, _slot(7), false)
 	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "normal")
+	var normal_enemy = director._make_enemy_state({"name": "Normal HP test"}, 41, 1, "front", "center")
+	_expect(int(normal_enemy.get("max_hp", 0)) == 35 and int(normal_enemy.get("hp", 0)) == 35, "Normal scales newly created enemy HP to eighty-five percent with ceil rounding")
 	state.battle = {"discard_pile": []}
 	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.0), "Normal keeps the standard enemy damage multiplier")
 	state.hp = state.max_hp - 9
@@ -945,6 +947,8 @@ func _test_run_mode_balance_modifiers() -> void:
 	_expect(state.hp == state.max_hp, "Normal fully recovers at the start of a day")
 
 	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "hard")
+	var hard_enemy = director._make_enemy_state({"name": "Hard HP test"}, 41, 1, "front", "center")
+	_expect(int(hard_enemy.get("max_hp", 0)) == 41, "Hard preserves authored enemy HP")
 	state.battle = {"discard_pile": []}
 	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.1), "Hard increases enemy damage by ten percent")
 	state.battle = {"discard_pile": [{"passive_battle_mods": [{"mod": "enemy_damage_mul", "mul": 1.05, "active_if": "in_discard"}]}]}
@@ -954,6 +958,8 @@ func _test_run_mode_balance_modifiers() -> void:
 	_expect(state.hp == 60, "Hard carries one quarter of missing HP into the next day")
 
 	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, true, "hard")
+	var tutorial_enemy = director._make_enemy_state({"name": "Tutorial HP test"}, 41, 1, "front", "center")
+	_expect(int(tutorial_enemy.get("max_hp", 0)) == 41, "tutorial combat ignores Normal enemy HP tuning")
 	state.battle = {"discard_pile": []}
 	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.0), "tutorial combat ignores Hard damage tuning")
 	state.hp = 30
@@ -961,14 +967,27 @@ func _test_run_mode_balance_modifiers() -> void:
 	_expect(state.hp == state.max_hp, "tutorial day recovery ignores Hard tuning")
 
 	var original_modes = director.data.run_config.get("run_modes", {}).duplicate(true)
-	director.data.run_config["run_modes"] = {"normal": {}, "hard": {"enemy_damage_multiplier": "invalid", "next_day_missing_hp_retain": "invalid"}}
+	director.data.run_config["run_modes"] = {"normal": {}, "hard": {"enemy_hp_multiplier": 0.0, "enemy_damage_multiplier": "invalid", "next_day_missing_hp_retain": "invalid"}}
 	state.tutorial_mode = false
+	var malformed_enemy = director._make_enemy_state({"name": "Malformed HP test"}, 41, 1, "front", "center")
+	_expect(int(malformed_enemy.get("max_hp", 0)) == 41, "missing or non-positive enemy HP tuning falls back safely")
 	state.battle = {"discard_pile": []}
 	_expect(is_equal_approx(director._enemy_damage_multiplier(), 1.0), "malformed Hard damage tuning falls back safely")
 	state.hp = 30
 	director._start_new_day()
 	_expect(state.hp == state.max_hp, "malformed Hard recovery tuning falls back safely")
 	director.data.run_config["run_modes"] = original_modes
+
+	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "normal")
+	var mirror = {"max_hp": 170, "specials": [{"id": "mirror_self"}], "actions": {}}
+	var tuned_mirror = director._configure_normal_final_boss(mirror)
+	var mirror_enemy = director._make_enemy_state(tuned_mirror, int(tuned_mirror.get("max_hp", 0)), 1, "front", "center")
+	_expect(int(mirror_enemy.get("max_hp", 0)) == int(ceil(float(tuned_mirror.get("max_hp", 0)) * 0.85)), "Normal final mirror configuration is HP-scaled exactly once")
+	state.phase = "battle"
+	state.battle = {"enemies": [mirror_enemy.duplicate(true)], "selected_enemy_index": 0}
+	var loaded_hp = int(mirror_enemy.get("hp", 0))
+	director._migrate_loaded_battle_formation()
+	_expect(int(_ensure_dict(_ensure_array(state.battle.get("enemies", []))[0]).get("hp", 0)) == loaded_hp, "loaded active battles do not scale enemy HP again")
 
 	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "hard")
 	state.phase = "battle"

@@ -2389,8 +2389,8 @@ func _build_title_overlay() -> void:
 	mode_box.add_child(mode_buttons)
 
 	var normal_button = Button.new()
-	normal_button.text = "Normal（推奨）\n短い夜・標準攻撃・翌日全回復"
-	normal_button.tooltip_text = "短い夜ルート。敵の攻撃は標準で、翌日はHPが全回復します。"
+	normal_button.text = "Normal（推奨）\n短い夜・敵HP-15%・翌日全回復"
+	normal_button.tooltip_text = "短い夜ルート。敵のHPは15%低く、敵の攻撃は標準で、翌日はHPが全回復します。"
 	normal_button.custom_minimum_size = Vector2(260, 64)
 	normal_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_button(normal_button, "memory")

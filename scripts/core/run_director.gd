@@ -1494,14 +1494,15 @@ func _encounter_template_is_available(template: Dictionary) -> bool:
 	return power_count >= int(gate.get("min_power_cards", 0))
 
 func _make_enemy_state(enemy: Dictionary, max_hp: int, slot_index: int, row: String, column: String) -> Dictionary:
+	var scaled_max_hp = maxi(1, int(ceil(float(max_hp) * _enemy_hp_multiplier())))
 	return {
 		"data": enemy.duplicate(true),
 		"slot_index": _sanitize_enemy_slot_index(slot_index),
 		"row": _sanitize_enemy_row(row),
 		"column": _sanitize_enemy_column(column),
 		"row_label": _enemy_row_label(_sanitize_enemy_row(row)),
-		"max_hp": max_hp,
-		"hp": max_hp,
+		"max_hp": scaled_max_hp,
+		"hp": scaled_max_hp,
 		"block": 0,
 		"statuses": {},
 		"buffs": {},
@@ -2394,6 +2395,10 @@ func _enemy_damage_multiplier() -> float:
 				multiplier *= float(mod.get("mul", 1.0))
 	multiplier *= _run_mode_balance_float("enemy_damage_multiplier", 1.0, 0.0, INF)
 	return multiplier
+
+func _enemy_hp_multiplier() -> float:
+	var multiplier = _run_mode_balance_float("enemy_hp_multiplier", 1.0, -INF, INF)
+	return multiplier if multiplier > 0.0 else 1.0
 
 func _recover_hp_for_new_day() -> void:
 	if state == null:

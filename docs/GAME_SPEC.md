@@ -18,9 +18,10 @@ This project is a data-driven 7-day roguelike with:
 - Mode is scoped to the run, saved immediately, restored unchanged by Continue, and recorded in title metadata and completed-run history.
 - Tutorial rules take precedence over the selected mode.
 - Normal Loop 2 uses the base `day_schedule.json` night route. It keeps all seven days, fixed events, bosses, treasures, and memory choices, but does not add Hard's extra `?` column to every night.
+- Outside the tutorial, Normal enemy instances start with `ceil(authored HP × 0.85)` HP. This applies consistently to common, elite, boss, and Final encounters; active saved battles are not rescaled on load.
 - Normal keeps standard enemy damage and fully restores HP at the start of each day.
 - Outside the tutorial, Hard multiplies enemy outgoing damage by `1.10` and retains `25%` of missing HP at the start of the next day. Defeat recovery remains full.
-- Hard Loop 2 keeps the previous extended night route; enemy HP, rewards, MP, and shop prices are unchanged.
+- Hard Loop 2 keeps the previous extended night route; authored enemy HP, rewards, MP, and shop prices are unchanged.
 - Loop 3+ keeps the existing repeated-route compression and common-battle MP credit in both modes during the first Normal tuning pass.
 - Existing saves without a mode field load as Hard so an active route does not change under the player.
 - Completed main-run history aggregates clear rate and measured average Retire count separately for Normal and Hard. Legacy rows without a Retire metric remain marked unavailable instead of being treated as zero.

@@ -19,6 +19,9 @@ func _run_check(scene) -> void:
 	if not _tooltip_contains(scene.run_mode_prompt_panel, "敵の攻撃+10%") or not _tooltip_contains(scene.run_mode_prompt_panel, "25%翌日"):
 		_fail(scene, "Hard mode selection does not explain its combat and recovery modifiers")
 		return
+	if not _tooltip_contains(scene.run_mode_prompt_panel, "敵HP-15%") and not _tooltip_contains(scene.run_mode_prompt_panel, "HPは15%低く"):
+		_fail(scene, "Normal mode selection does not explain its enemy HP modifier")
+		return
 	scene._cancel_run_mode_prompt()
 	if scene.run_mode_prompt_panel.visible or scene.save_manager.has_save(TEST_SLOT):
 		_fail(scene, "Canceling run-mode selection mutated the run")
