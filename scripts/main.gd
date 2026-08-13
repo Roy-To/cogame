@@ -18,6 +18,8 @@ const PhaseCopyPresenterClass = preload("res://scripts/ui/presenters/phase_copy_
 const RunHistoryPresenterClass = preload("res://scripts/ui/presenters/run_history_presenter.gd")
 const TitleSlotPresenterClass = preload("res://scripts/ui/presenters/title_slot_presenter.gd")
 const CardCopyPresenterClass = preload("res://scripts/ui/presenters/card_copy_presenter.gd")
+const DesktopBattleRendererClass = preload("res://scripts/ui/battle/desktop_battle_renderer.gd")
+const MobileBattleRendererClass = preload("res://scripts/ui/battle/mobile_battle_renderer.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -176,6 +178,8 @@ var phase_copy_presenter = PhaseCopyPresenterClass.new()
 var run_history_presenter = RunHistoryPresenterClass.new()
 var title_slot_presenter = TitleSlotPresenterClass.new()
 var card_copy_presenter = CardCopyPresenterClass.new()
+var desktop_battle_renderer = DesktopBattleRendererClass.new()
+var mobile_battle_renderer = MobileBattleRendererClass.new()
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
@@ -6604,82 +6608,13 @@ func _refresh_scene_panel() -> void:
 	scene_body_text.text = _scene_body_text()
 
 func _refresh_battle_panel() -> void:
-	_refresh_battle_visual()
-	if state.phase == "battle":
-		battle_title_label.text = "Battle Details: %s" % _battle_enemy_group_label()
-		battle_intent_label.text = _battle_pile_summary()
-		battle_text.text = director.battle_summary_text()
-	else:
-		battle_title_label.text = "Deck / Route Notes"
-		battle_intent_label.text = "デッキ枚数 %d  |  昼行動 %d" % [state.deck.size(), state.day_actions_left]
-		battle_text.text = director.deck_text()
+	desktop_battle_renderer.render_panel(self)
 
 func _refresh_battle_stage() -> void:
-	if battle_stage_box == null or state == null or state.phase != "battle":
-		return
-	var battle = state.battle
-	var enemy = battle.get("enemy", {})
-	var enemy_name = _battle_enemy_group_label()
-	var kind = str(battle.get("kind", "battle")).capitalize()
-	battle_stage_title_label.text = "%s / %s" % [kind, enemy_name]
-	_refresh_enemy_slots()
-	battle_stage_enemy_status_label.text = _selected_enemy_summary_text()
-	battle_stage_intent_label.text = "Intent: %s" % str(battle.get("next_intent", "待機"))
-	battle_stage_player_status_label.text = _player_battle_status_line()
-	battle_stage_player_status_label.tooltip_text = _player_battle_status_tooltip()
-	battle_stage_piles_label.text = _battle_pile_summary()
-	if battle_stage_debug_label != null:
-		battle_stage_debug_label.visible = _debug_tools_available() and debug_mode_enabled
-		battle_stage_debug_label.text = _battle_debug_summary_text() if battle_stage_debug_label.visible else ""
+	desktop_battle_renderer.render_stage(self)
 
 func _refresh_enemy_slots() -> void:
-	var enemies = _battle_enemies()
-	var selected = int(state.battle.get("selected_enemy_index", 0))
-	for i in range(battle_enemy_slots.size()):
-		var button = battle_enemy_slots[i]
-		var slot_index = int(button.get_meta("slot_index", i))
-		var enemy_index = _enemy_index_for_slot_index(enemies, slot_index)
-		if enemy_index < 0:
-			button.visible = false
-			button.icon = null
-			continue
-		var enemy_state = enemies[enemy_index]
-		var enemy = _ensure_dict(enemy_state.get("data", {}))
-		var alive = bool(enemy_state.get("alive", true)) and int(enemy_state.get("hp", 0)) > 0
-		if not alive:
-			button.visible = false
-			button.icon = null
-			button.text = ""
-			continue
-		var row_label = _enemy_row_label(str(enemy_state.get("row", _enemy_row_for_slot_index(slot_index))))
-		var blocked = _enemy_target_blocked_for_ui(enemy_index)
-		var debug_line = "\nslot %d %s/%s role:%s guard:%s taunt:%s" % [
-			int(enemy_state.get("slot_index", i)),
-			str(enemy_state.get("row", "")),
-			str(enemy_state.get("column", "")),
-			str(enemy.get("combat_role", "-")),
-			str(enemy_state.get("guarding", false)),
-			str(enemy_state.get("taunt", false))
-		] if _debug_tools_available() and debug_mode_enabled else ""
-		button.visible = true
-		button.disabled = not alive
-		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if _pixel_art_prototype_enabled() else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		var guard_line = "GUARD\n" if blocked and alive and debug_mode_enabled else ""
-		var intent_text = str(enemy_state.get("next_intent", "待機"))
-		button.text = "%s%s[%s] %s\nHP %d/%d  B%d\n%s%s" % [
-			"TARGET\n" if enemy_index == selected and alive else "",
-			guard_line,
-			row_label,
-			str(enemy.get("name", "敵")),
-			int(enemy_state.get("hp", 0)),
-			int(enemy_state.get("max_hp", 0)),
-			int(enemy_state.get("block", 0)),
-			intent_text,
-			debug_line
-		]
-		button.icon = _load_image_texture(_enemy_image_path(enemy))
-		button.add_theme_font_size_override("font_size", 11 if _is_compact_view() else 12)
-		_apply_route_button_style(button, Color("332019") if enemy_index == selected and alive else Color("1a2738"), GOLD if enemy_index == selected and alive else (Color("667085") if blocked else _route_kind_edge("combat")))
+	desktop_battle_renderer.render_enemies(self)
 
 func _battle_enemies() -> Array:
 	if state == null or typeof(state.battle) != TYPE_DICTIONARY:
@@ -8489,75 +8424,7 @@ func _night_scroll_drag_target(start_scroll: int, start_pointer_x: float, curren
 	return maxi(0, start_scroll - roundi(current_pointer_x - start_pointer_x))
 
 func _render_mobile_battle() -> void:
-	if mobile_battle_panel == null:
-		return
-	var active = (_is_portrait_mock_view() or _use_landscape_pixel_battle()) and state != null and state.phase == "battle"
-	if not active:
-		if landscape_battle_top_bar != null:
-			landscape_battle_top_bar.visible = false
-		if landscape_battle_bottom_dock != null:
-			landscape_battle_bottom_dock.visible = false
-		mobile_battle_selected_card_index = -1
-		for button in mobile_battle_enemy_buttons:
-			button.visible = false
-		for button in mobile_battle_card_buttons:
-			button.visible = false
-		if mobile_battle_end_turn_button != null:
-			mobile_battle_end_turn_button.visible = false
-		for control in [mobile_battle_energy_label, mobile_battle_draw_pile_button, mobile_battle_discard_pile_button, mobile_battle_exhaust_pile_button]:
-			if control != null:
-				control.visible = false
-		for control in [mobile_battle_player_hp_bar, mobile_battle_player_hp_label, mobile_battle_player_block_panel, mobile_battle_status_flow, mobile_battle_status_detail_panel]:
-			if control != null:
-				control.visible = false
-		return
-	_render_mobile_battle_enemies()
-	_render_mobile_battle_cards()
-	if landscape_battle_top_bar != null:
-		landscape_battle_top_bar.visible = _use_landscape_pixel_battle()
-	if landscape_battle_bottom_dock != null:
-		landscape_battle_bottom_dock.visible = _use_landscape_pixel_battle()
-	if landscape_battle_title_label != null:
-		var alive_enemy_count = 0
-		for enemy_state_variant in _battle_enemies():
-			var enemy_state = _ensure_dict(enemy_state_variant)
-			if bool(enemy_state.get("alive", true)) and int(enemy_state.get("hp", 0)) > 0:
-				alive_enemy_count += 1
-		landscape_battle_title_label.text = "BATTLE // %s" % (_battle_enemy_group_label() if alive_enemy_count <= 1 else "敵編成 ×%d" % alive_enemy_count)
-	if landscape_battle_resource_label != null:
-		landscape_battle_resource_label.text = "HP %d/%d   ◆ MP %d   ◉ 逆流 %d/100   ↻ %s" % [
-			state.hp,
-			state.max_hp,
-			state.mp,
-			state.st,
-			_backflow_compact_count_text()
-		]
-	if landscape_battle_meta_label != null:
-		landscape_battle_meta_label.text = "LOOP %d  DAY %d" % [_display_loop_number(), state.day]
-	if not landscape_battle_resource_values.is_empty():
-		landscape_battle_resource_values["hp"].text = "%d/%d" % [state.hp, state.max_hp]
-		landscape_battle_resource_values["mp"].text = str(state.mp)
-		landscape_battle_resource_values["backflow"].text = "%d/100" % state.st
-		landscape_battle_resource_values["count"].text = _backflow_compact_count_text()
-	if landscape_battle_distortion_icon != null:
-		landscape_battle_distortion_icon.texture = _distortion_icon_texture()
-		landscape_battle_distortion_icon.tooltip_text = _distortion_icon_tooltip()
-	_refresh_landscape_relic_strip(landscape_battle_relic_flow, 48)
-	_layout_mobile_battle_elements()
-	if mobile_battle_end_turn_button != null:
-		mobile_battle_end_turn_button.visible = true
-		mobile_battle_end_turn_button.disabled = false
-	for control in [mobile_battle_energy_label, mobile_battle_draw_pile_button, mobile_battle_discard_pile_button, mobile_battle_exhaust_pile_button]:
-		if control != null:
-			control.visible = true
-	for control in [mobile_battle_player_hp_bar, mobile_battle_player_hp_label, mobile_battle_status_flow]:
-		if control != null:
-			control.visible = true
-	if _use_landscape_pixel_battle():
-		if mobile_battle_player_hp_bar != null:
-			mobile_battle_player_hp_bar.visible = false
-		if mobile_battle_player_hp_label != null:
-			mobile_battle_player_hp_label.visible = false
+	mobile_battle_renderer.render(self)
 
 func _layout_mobile_battle_elements() -> void:
 	if mobile_battle_panel == null:
@@ -8826,129 +8693,10 @@ func _layout_mobile_enemy_row(buttons: Array, panel_width: float, button_width: 
 		button.position = Vector2(start_x + float(index) * (button_width + gap), y + (16.0 - center_offset * 16.0 if arc else 0.0))
 
 func _render_mobile_battle_enemies() -> void:
-	var enemies = _battle_enemies()
-	var selected = int(state.battle.get("selected_enemy_index", 0))
-	for button_index in range(mobile_battle_enemy_buttons.size()):
-		var button = mobile_battle_enemy_buttons[button_index]
-		button.visible = false
-		button.disabled = true
-		button.set_meta("enemy_index", -1)
-		if button_index < mobile_battle_enemy_visuals.size():
-			var hidden_visual = _ensure_dict(mobile_battle_enemy_visuals[button_index])
-			var hidden_image = hidden_visual.get("image")
-			if hidden_image != null:
-				hidden_image.texture = null
-			var hidden_intent_icon = hidden_visual.get("intent_icon")
-			if hidden_intent_icon != null:
-				hidden_intent_icon.texture = null
-			var hidden_block_panel = hidden_visual.get("block_panel")
-			if hidden_block_panel != null:
-				hidden_block_panel.visible = false
-			for status_button_variant in _ensure_array(hidden_visual.get("status_buttons", [])):
-				var status_button = status_button_variant as Button
-				if status_button != null:
-					status_button.visible = false
-					status_button.icon = null
-	for enemy_index in range(enemies.size()):
-		var enemy_state = _ensure_dict(enemies[enemy_index])
-		var alive = bool(enemy_state.get("alive", true)) and int(enemy_state.get("hp", 0)) > 0
-		if not alive:
-			continue
-		var slot_index = int(enemy_state.get("slot_index", enemy_index))
-		if slot_index < 0 or slot_index >= mobile_battle_enemy_buttons.size():
-			continue
-		var button = mobile_battle_enemy_buttons[slot_index]
-		var enemy = _ensure_dict(enemy_state.get("data", {}))
-		var row_label = _enemy_row_label(str(enemy_state.get("row", _enemy_row_for_slot_index(slot_index))))
-		var blocked = _enemy_target_blocked_for_ui(enemy_index)
-		var intent_text = str(enemy_state.get("next_intent", state.battle.get("next_intent", "待機")))
-		var hp = int(enemy_state.get("hp", 0))
-		var max_hp = maxi(1, int(enemy_state.get("max_hp", 0)))
-		var block = int(enemy_state.get("block", 0))
-		var visual = _ensure_dict(mobile_battle_enemy_visuals[slot_index]) if slot_index < mobile_battle_enemy_visuals.size() else {}
-		var image = visual.get("image")
-		var status_buttons = _ensure_array(visual.get("status_buttons", []))
-		var name_label = visual.get("name")
-		var hp_bar = visual.get("hp_bar")
-		var hp_label = visual.get("hp")
-		var block_panel = visual.get("block_panel")
-		var block_icon = visual.get("block_icon")
-		var block_label = visual.get("block")
-		var intent_icon = visual.get("intent_icon")
-		var intent_label = visual.get("intent")
-		if image != null:
-			image.texture = _load_image_texture(_enemy_image_path(enemy))
-			image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if _pixel_art_prototype_enabled() else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			image.modulate = Color.WHITE
-		var status_entries = _enemy_status_icon_entries(enemy_state)
-		for status_index in range(status_buttons.size()):
-			var status_button = status_buttons[status_index] as Button
-			if status_button == null:
-				continue
-			if status_index >= status_entries.size():
-				status_button.visible = false
-				status_button.icon = null
-				continue
-			var status_entry = _ensure_dict(status_entries[status_index])
-			var status_key = "enemy:%d:%s" % [enemy_index, str(status_entry.get("id", ""))]
-			status_button.visible = true
-			status_button.text = str(status_entry.get("value_text", ""))
-			status_button.icon = _load_image_texture(str(status_entry.get("icon", "")))
-			status_button.tooltip_text = str(status_entry.get("detail", ""))
-			status_button.set_meta("status_id", status_key)
-			status_button.set_meta("status_detail", str(status_entry.get("detail", "")))
-			_style_status_icon_button(status_button, str(status_entry.get("kind", "buff")), status_key == mobile_battle_selected_status_id, true)
-		if name_label != null:
-			name_label.text = "%s  [%s]" % [str(enemy.get("name", row_label + "敵")), row_label]
-		if hp_bar != null:
-			hp_bar.max_value = max_hp
-			hp_bar.value = clampi(hp, 0, max_hp)
-		if hp_label != null:
-			hp_label.text = "HP %d / %d" % [hp, max_hp]
-		if block_panel != null:
-			block_panel.visible = block > 0
-		if block_label != null:
-			block_label.text = "B%d" % block
-		if intent_icon != null:
-			intent_icon.texture = _load_image_texture(_intent_icon_path(str(enemy_state.get("next_intent_type", "special"))))
-		if intent_label != null:
-			intent_label.text = intent_text
-		button.tooltip_text = "%s / %s%s" % [
-			row_label,
-			intent_text,
-			" / TARGET不可" if blocked else ""
-		]
-		button.text = ""
-		button.icon = null
-		button.disabled = false
-		button.visible = true
-		button.set_meta("enemy_index", enemy_index)
-		_style_battle_enemy_button(button, enemy_index == selected, false)
+	mobile_battle_renderer.render_enemies(self)
 
 func _render_mobile_battle_cards() -> void:
-	var hand = _ensure_array(state.battle.get("hand", []))
-	if mobile_battle_selected_card_index >= hand.size():
-		mobile_battle_selected_card_index = -1
-	for i in range(mobile_battle_card_buttons.size()):
-		var button = mobile_battle_card_buttons[i]
-		var card_visual = _ensure_dict(mobile_battle_card_visuals[i]) if i < mobile_battle_card_visuals.size() else {}
-		if i >= hand.size():
-			button.visible = false
-			button.disabled = true
-			button.set_meta("action_index", -1)
-			_hide_card_visual(card_visual)
-			continue
-		var card = _ensure_dict(hand[i])
-		var unavailable = _battle_card_unavailable_reason(card, false)
-		var disabled = unavailable != ""
-		button.text = ""
-		button.icon = null
-		button.tooltip_text = _battle_card_tooltip(card)
-		button.disabled = disabled
-		button.visible = true
-		button.set_meta("action_index", i)
-		_style_button(button, str(_battle_card_tone(card)))
-		_render_card_visual(card_visual, card, disabled)
+	mobile_battle_renderer.render_cards(self)
 
 func _mobile_battle_message() -> String:
 	var lines = [
