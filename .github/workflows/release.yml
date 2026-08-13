@@ -1,0 +1,146 @@
+name: Tagged release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build without publishing (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          lfs: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: ./.github/actions/setup-godot
+        with:
+          export-templates: "true"
+      - name: Install system and Node dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes jq ripgrep
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Validate version and source commit
+        id: version
+        env:
+          REQUESTED_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+        run: |
+          release_version="$(scripts/dev/validate_release_ref.sh "$REQUESTED_VERSION")"
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || {
+            echo "Release commit must be reachable from origin/main: ${GITHUB_SHA}" >&2
+            exit 1
+          }
+          echo "RELEASE_TAG=v${release_version}" >> "${GITHUB_ENV}"
+          echo "RELEASE_VERSION=${release_version}" >> "${GITHUB_ENV}"
+          echo "version=${release_version}" >> "${GITHUB_OUTPUT}"
+      - name: Export and smoke Web runtime
+        env:
+          COGAME_WEB_SMOKE_DIR: build/web
+        run: |
+          set -o pipefail
+          scripts/dev/web_runtime_smoke.sh | tee web-runtime.log
+      - name: Package Web release
+        env:
+          COGAME_RELEASE_DATE: ${{ steps.version.outputs.version }}
+        run: |
+          set -o pipefail
+          scripts/dev/package_web_release.sh | tee web-package.log
+      - name: Audit Windows release export
+        env:
+          COGAME_WINDOWS_EXPORT: "1"
+        run: |
+          set -o pipefail
+          scripts/dev/windows_release_check.sh | tee windows-release.log
+      - name: Package Windows release
+        env:
+          COGAME_WINDOWS_PACKAGE_NAME: CoGame-Windows-x86_64-pixel-${{ steps.version.outputs.version }}
+        run: |
+          set -o pipefail
+          scripts/dev/package_windows_release.sh | tee windows-package.log
+      - name: Generate release SBOM and integrity manifest
+        env:
+          SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          SOURCE_REVISION: ${{ github.sha }}
+          BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          artifact_args=()
+          for artifact in build/releases/*.zip; do
+            artifact_args+=(--artifact "$artifact")
+          done
+          SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" \
+            python3 scripts/dev/generate_release_metadata.py \
+              --release-dir build/releases \
+              "${artifact_args[@]}" \
+              --source-repository "$SOURCE_REPOSITORY" \
+              --source-revision "$SOURCE_REVISION" \
+              --build-id "$BUILD_ID" \
+              --godot-version "${GODOT_VERSION}" \
+              --windows-executable build/windows/CoGame.exe
+          (cd build/releases && shasum -a 256 -c CoGame-release-checksums.sha256)
+      - name: Attest release build provenance
+        if: github.event_name == 'push' && github.event.repository.visibility == 'public'
+        uses: actions/attest@v4
+        with:
+          subject-path: build/releases/*.zip
+      - name: Attest release SBOM
+        if: github.event_name == 'push' && github.event.repository.visibility == 'public'
+        uses: actions/attest@v4
+        with:
+          subject-path: build/releases/*.zip
+          sbom-path: build/releases/CoGame-SBOM.spdx.json
+      - name: Upload dry-run and recovery artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: |
+            web-runtime.log
+            web-package.log
+            windows-release.log
+            windows-package.log
+            outputs/web_runtime_report.json
+            outputs/web_runtime.png
+            build/releases/*.zip
+            build/releases/*.sha256
+            build/releases/CoGame-SBOM.spdx.json
+            build/releases/CoGame-release-manifest.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            build/releases/*.zip \
+            build/releases/*.sha256 \
+            build/releases/CoGame-SBOM.spdx.json \
+            build/releases/CoGame-release-manifest.json \
+            --verify-tag \
+            --title "CoGame ${RELEASE_TAG}" \
+            --generate-notes \
+            --notes "Windows版は現在Authenticode未署名です。配布物の検証には同梱の統合SHA-256を使用してください。"

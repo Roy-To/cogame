@@ -75,6 +75,7 @@ node scripts/dev/web_runtime_smoke_contract.mjs
 
 echo "== Release supply-chain metadata =="
 python3 scripts/dev/release_metadata_contract.py
+python3 scripts/dev/release_workflow_contract.py
 
 echo "== Header distortion icon =="
 COGAME_PIXEL_ART_PROTOTYPE=1 \

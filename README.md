@@ -141,6 +141,8 @@ python3 scripts/dev/generate_release_metadata.py \
 
 Windows実行ファイルのAuthenticode証明書テーブル有無は `python3 scripts/dev/windows_signature_check.py build/windows/CoGame.exe` で確認できる。証明書を用意した正式リリースでは `COGAME_WINDOWS_REQUIRE_CERTIFICATE_TABLE=1` を指定するとテーブル未付与を拒否する。この検査は署名者・タイムスタンプの暗号学的検証ではないため、署名導入時にはWindows SDKの `signtool verify /pa` も追加する。GitHub artifact attestationが生成された成果物は `gh attestation verify PATH -R OWNER/REPOSITORY` で検証する。
 
+GitHub上の正式公開は `vMAJOR.MINOR.PATCH` タグで `.github/workflows/release.yml` を起動する。タグのcommitが `main` の系譜にあることを確認した後、バージョン入りのWeb／Windows ZIP、SPDX SBOM、manifest、統合SHA-256をGitHub Releaseへ添付する。workflowの手動実行は同じ成果物を14日間のActions artifactとして生成するだけで、Releaseは公開しない。現在のWindows実行ファイルはAuthenticode未署名であり、公開ノートにもその旨を記載する。
+
 Web版は `Web Mobile Test` プリセットで `build/web/` へ書き出した後、次で通常配布用・itch用ZIPとSHA-256を作成する。
 
 ```bash
