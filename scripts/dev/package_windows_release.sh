@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-BUILD_DIR="${ROOT_DIR}/build/windows"
-RELEASE_DIR="${ROOT_DIR}/build/releases"
+BUILD_DIR="${COGAME_WINDOWS_BUILD_DIR:-${ROOT_DIR}/build/windows}"
+RELEASE_DIR="${COGAME_WINDOWS_RELEASE_DIR:-${ROOT_DIR}/build/releases}"
 PACKAGE_NAME="${COGAME_WINDOWS_PACKAGE_NAME:-CoGame-Windows-x86_64-pixel}"
 PACKAGE_PATH="${RELEASE_DIR}/${PACKAGE_NAME}.zip"
 CHECKSUM_PATH="${PACKAGE_PATH}.sha256"
@@ -23,6 +23,10 @@ for required_file in "${required_files[@]}"; do
 done
 
 mkdir -p "${RELEASE_DIR}"
+command -v zip >/dev/null 2>&1 || {
+  echo "zip is required" >&2
+  exit 1
+}
 STAGING_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cogame-windows-package.XXXXXX")"
 trap 'rm -rf "${STAGING_DIR}"' EXIT
 mkdir -p "${STAGING_DIR}/CoGame/licenses"
@@ -31,7 +35,11 @@ cp "${BUILD_DIR}/THIRD_PARTY_NOTICES.txt" "${STAGING_DIR}/CoGame/"
 cp "${BUILD_DIR}/licenses/OFL-NotoSansJP.txt" "${STAGING_DIR}/CoGame/licenses/"
 cp "${BUILD_DIR}/licenses/x12y16pxMaruMonica_LICENSE.txt" "${STAGING_DIR}/CoGame/licenses/"
 
-ditto -c -k --sequesterRsrc --keepParent "${STAGING_DIR}/CoGame" "${PACKAGE_PATH}"
+rm -f "${PACKAGE_PATH}" "${CHECKSUM_PATH}"
+(
+  cd "${STAGING_DIR}"
+  zip -q -r "${PACKAGE_PATH}" CoGame
+)
 (
   cd "${RELEASE_DIR}"
   shasum -a 256 "$(basename "${PACKAGE_PATH}")" >"$(basename "${CHECKSUM_PATH}")"

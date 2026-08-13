@@ -23,3 +23,11 @@ application package as assets/fonts/x12y16pxMaruMonica_LICENSE.txt.
 
 The application artwork under assets/generated/pixel_prototype was
 created specifically for this project using OpenAI image generation.
+
+Sound Effect Lab
+----------------
+The sound effects under assets/audio/se were downloaded from 効果音ラボ
+(https://soundeffect-lab.info/). Commercial game use and modification are
+permitted, and attribution is optional. Redistribution as a sound library,
+AI training use, and exclusive registration such as Content ID are prohibited.
+The source and license-check record is embedded as assets/audio/se/SOURCE.md.

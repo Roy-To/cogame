@@ -70,6 +70,9 @@ echo "== Web release hardening =="
 scripts/dev/web_release_hardening_check.sh
 node scripts/dev/web_runtime_smoke_contract.mjs
 
+echo "== Release supply-chain metadata =="
+python3 scripts/dev/release_metadata_contract.py
+
 echo "== Header distortion icon =="
 COGAME_PIXEL_ART_PROTOTYPE=1 \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/header_distortion_icon_check.gd

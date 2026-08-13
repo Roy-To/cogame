@@ -83,7 +83,7 @@ require_setting export_presets.cfg 'export_path="build/windows/CoGame.exe"'
 require_setting export_presets.cfg 'binary_format/embed_pck=true'
 require_setting export_presets.cfg 'binary_format/architecture="x86_64"'
 require_setting export_presets.cfg 'include_filter="docs/*.txt,assets/fonts/*.txt,assets/generated/pixel_prototype/*.png,THIRD_PARTY_NOTICES.txt"'
-require_setting export_presets.cfg 'exclude_filter="artifacts/*,assets/icons/*,assets/images/*,assets_web/*,assets/generated/pixel_runtime/images/ui/day/hospital_ward_interactive_v1.png,assets/generated/pixel_runtime/images/ui/night/night_route_map_pixel_v1.png,build/*,node_modules/*,outputs/*,scripts/dev/*,tmp/*"'
+require_setting export_presets.cfg 'exclude_filter="artifacts/*,assets/icons/*,assets/images/*,assets/marketing/*,assets_web/*,assets/generated/pixel_runtime/images/ui/day/hospital_ward_interactive_v1.png,assets/generated/pixel_runtime/images/ui/night/night_route_map_pixel_v1.png,build/*,node_modules/*,outputs/*,scripts/dev/*,tmp/*"'
 
 echo "== Runtime path portability =="
 runtime_path_hits="$(
@@ -170,6 +170,12 @@ export_bytes="$(stat -f '%z' "$EXPORT_PATH" 2>/dev/null || stat -c '%s' "$EXPORT
 export_manifest="${pack_dir}/windows-exe-manifest.tsv"
 python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "$EXPORT_PATH" >"$export_manifest"
 verify_release_manifest "$export_manifest" "Windows executable"
+if [[ "${COGAME_WINDOWS_REQUIRE_CERTIFICATE_TABLE:-0}" == "1" ]]; then
+  signature_status="$(python3 "${ROOT_DIR}/scripts/dev/windows_signature_check.py" "$EXPORT_PATH" --require-certificate-table)"
+else
+  signature_status="$(python3 "${ROOT_DIR}/scripts/dev/windows_signature_check.py" "$EXPORT_PATH")"
+fi
+echo "Windows Authenticode certificate table: ${signature_status}"
 
 licenses_dir="$(dirname "$EXPORT_PATH")/licenses"
 mkdir -p "$licenses_dir"

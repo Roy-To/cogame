@@ -47,4 +47,5 @@ runs:
       shell: bash
       run: |
         echo "GODOT_BIN=${RUNNER_TOOL_CACHE}/cogame-godot/godot" >> "${GITHUB_ENV}"
+        echo "GODOT_VERSION=4.6.stable" >> "${GITHUB_ENV}"
         echo "${RUNNER_TOOL_CACHE}/cogame-godot" >> "${GITHUB_PATH}"

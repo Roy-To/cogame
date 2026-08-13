@@ -83,6 +83,10 @@ jobs:
     name: Release package audit
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -124,6 +128,52 @@ jobs:
         env:
           COGAME_WINDOWS_EXPORT: "1"
         run: scripts/dev/windows_release_check.sh | tee windows-release.log
+      - name: Package Windows release
+        run: scripts/dev/package_windows_release.sh | tee windows-package.log
+      - name: Generate release SBOM and integrity manifest
+        env:
+          SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          SOURCE_REVISION: ${{ github.sha }}
+          BUILD_ID: ${{ github.run_id }}.${{ github.run_attempt }}
+        run: |
+          artifact_args=()
+          for artifact in build/releases/*.zip; do
+            artifact_args+=(--artifact "$artifact")
+          done
+          SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" \
+            python3 scripts/dev/generate_release_metadata.py \
+              --release-dir build/releases \
+              "${artifact_args[@]}" \
+              --source-repository "$SOURCE_REPOSITORY" \
+              --source-revision "$SOURCE_REVISION" \
+              --build-id "$BUILD_ID" \
+              --godot-version "${GODOT_VERSION}" \
+              --windows-executable build/windows/CoGame.exe
+          (cd build/releases && shasum -a 256 -c CoGame-release-checksums.sha256)
+      - name: Attest release build provenance
+        if: github.event_name != 'pull_request' && github.event.repository.visibility == 'public'
+        uses: actions/attest@v4
+        with:
+          subject-path: build/releases/*.zip
+      - name: Attest release SBOM
+        if: github.event_name != 'pull_request' && github.event.repository.visibility == 'public'
+        uses: actions/attest@v4
+        with:
+          subject-path: build/releases/*.zip
+          sbom-path: build/releases/CoGame-SBOM.spdx.json
+      - name: Upload release supply-chain metadata
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-supply-chain
+          path: |
+            windows-package.log
+            build/releases/*.zip
+            build/releases/*.sha256
+            build/releases/CoGame-SBOM.spdx.json
+            build/releases/CoGame-release-manifest.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload Windows audit artifacts
         if: always()
         uses: actions/upload-artifact@v6

@@ -126,6 +126,21 @@ COGAME_WINDOWS_EXPORT=1 scripts/dev/windows_release_check.sh
 scripts/dev/package_windows_release.sh
 ```
 
+Web／Windowsの配布ZIPを作成した後、SPDX 2.3 SBOM、source revision付きmanifest、統合SHA-256を生成する。
+
+```bash
+python3 scripts/dev/generate_release_metadata.py \
+  --release-dir build/releases \
+  --artifact build/releases/CoGame-Windows-x86_64-pixel.zip \
+  --artifact build/releases/CoGame-Web-trial-YYYYMMDD.zip \
+  --artifact build/releases/CoGame-Web-trial-YYYYMMDD-itch.zip \
+  --source-repository https://github.com/OWNER/REPOSITORY \
+  --source-revision "$(git rev-parse HEAD)" \
+  --windows-executable build/windows/CoGame.exe
+```
+
+Windows実行ファイルのAuthenticode証明書テーブル有無は `python3 scripts/dev/windows_signature_check.py build/windows/CoGame.exe` で確認できる。証明書を用意した正式リリースでは `COGAME_WINDOWS_REQUIRE_CERTIFICATE_TABLE=1` を指定するとテーブル未付与を拒否する。この検査は署名者・タイムスタンプの暗号学的検証ではないため、署名導入時にはWindows SDKの `signtool verify /pa` も追加する。GitHub artifact attestationが生成された成果物は `gh attestation verify PATH -R OWNER/REPOSITORY` で検証する。
+
 Web版は `Web Mobile Test` プリセットで `build/web/` へ書き出した後、次で通常配布用・itch用ZIPとSHA-256を作成する。
 
 ```bash
