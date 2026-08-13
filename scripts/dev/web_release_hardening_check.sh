@@ -6,11 +6,14 @@ fixture_root="$(mktemp -d)"
 trap 'rm -rf "${fixture_root}"' EXIT
 
 if [[ -z "${COGAME_NODE_MODULES:-}" ]]; then
+  local_modules="${ROOT_DIR}/node_modules"
   bundled_modules="/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules"
-  if [[ -s "${bundled_modules}/sharp/package.json" ]]; then
+  if [[ -s "${local_modules}/sharp/package.json" ]]; then
+    export COGAME_NODE_MODULES="${local_modules}"
+  elif [[ -s "${bundled_modules}/sharp/package.json" ]]; then
     export COGAME_NODE_MODULES="${bundled_modules}"
   else
-    echo "Web release hardening check requires sharp; set COGAME_NODE_MODULES." >&2
+    echo "Web release hardening check requires sharp in node_modules or COGAME_NODE_MODULES." >&2
     exit 1
   fi
 fi
