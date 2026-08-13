@@ -13,6 +13,8 @@ const PhaseCommandBusClass = preload("res://scripts/core/phase_command_bus.gd")
 const DiagnosticRecorderClass = preload("res://scripts/core/diagnostic_recorder.gd")
 const DiagnosticBundleClass = preload("res://scripts/core/diagnostic_bundle.gd")
 const RuntimeDiagnosticsClass = preload("res://scripts/core/runtime_diagnostics.gd")
+const PhaseActionPresenterClass = preload("res://scripts/ui/presenters/phase_action_presenter.gd")
+const PhaseCopyPresenterClass = preload("res://scripts/ui/presenters/phase_copy_presenter.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -166,6 +168,8 @@ var bgm_player = null
 var story_paginator = StoryPaginatorClass.new()
 var input_mode_manager = InputModeManagerClass.new()
 var phase_command_bus = PhaseCommandBusClass.new()
+var phase_action_presenter = PhaseActionPresenterClass.new()
+var phase_copy_presenter = PhaseCopyPresenterClass.new()
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
@@ -7325,33 +7329,7 @@ func _scene_title() -> String:
 			return _phase_title(state.phase)
 
 func _scene_detail() -> String:
-	match state.phase:
-		"day":
-			if _is_tutorial_loop():
-				return "1周目は導線を少し絞っている。本棚は Day2、記録ノートは Day3 で解放。"
-			if _is_loop2_plus():
-				return "病室と病棟で昼を過ごす。昼の行動は 2 回までで、同じ行動はその日は選べない。"
-			return "昼の行動は 2 回まで。同じ行動はその日は選べない。"
-		"night_map":
-			if _is_tutorial_loop():
-				return "1周目の夜は短めの分岐ルート。2周目以降は同系統の構成で少し長くなる。"
-			return "開いているノードから次の進路を選ぶ。金枠が現在の候補で、ルート図から直接押せる。"
-		"rest":
-			return "小休止。回復、削除、カード補充のいずれかを行う。"
-		"battle":
-			return director.status_text()
-		"shop":
-			if _is_loop2_plus():
-				return "記録ノートを開いてデッキを整理する。MP を使ってカード、削除、強化、レリックを扱える。"
-			return "MP を使ってカード購入、削除、強化、レリック購入ができる。"
-		"relic_reward":
-			return "エリート報酬。候補からレリックを 1 つ選ぶ。"
-		"memory_choice":
-			return _memory_choice_detail_text()
-		"ended":
-			return _ending_result_detail()
-		_:
-			return state.last_message
+	return phase_copy_presenter.scene_detail(self)
 
 func _scene_body_text() -> String:
 	if state == null or director == null:
@@ -9172,147 +9150,7 @@ func _build_actions() -> Array:
 	return phase_actions + navigation
 
 func _build_phase_actions() -> Array:
-	match state.phase:
-		"event":
-			var event_actions = []
-			for i in range(state.current_event.get("choices", []).size()):
-				var choice = state.current_event.get("choices", [])[i]
-				var completed_book = _event_choice_is_completed_book(choice)
-				var choice_label = "%s\n読了済み" % _event_choice_label(choice) if completed_book else _event_choice_label(choice)
-				event_actions.append(_action(choice_label, "event_choice", str(i), completed_book, "neutral" if completed_book else "event", _event_choice_tooltip(choice), _event_choice_icon(choice)))
-			if director != null and director.can_cancel_day_action():
-				event_actions.append(_action("昼行動選択に戻る", "cancel_day_action", "", false, "neutral", "この昼行動を取り消し、行動回数を戻します。", "戻"))
-			return event_actions
-		"day":
-			var walk_copy = _day_action_copy("walk")
-			var nap_copy = _day_action_copy("nap")
-			var chores_copy = _day_action_copy("chores")
-			var shop_copy = _day_action_copy("shop")
-			var book_copy = _day_action_copy("book")
-			var walk_locked = _tutorial_day_action_locked_reason("walk")
-			var nap_locked = _tutorial_day_action_locked_reason("nap")
-			var chores_locked = _tutorial_day_action_locked_reason("chores")
-			var shop_locked = _tutorial_day_action_locked_reason("shop")
-			var book_locked = _tutorial_day_action_locked_reason("book")
-			return [
-				_day_action_button("walk", walk_copy, walk_locked),
-				_day_action_button("nap", nap_copy, nap_locked),
-				_day_action_button("chores", chores_copy, chores_locked),
-				_day_action_button("shop", shop_copy, shop_locked),
-				_day_action_button("book", book_copy, book_locked)
-			]
-		"shop":
-			var shop_actions = [
-				_action(_shop_remove_label(), "shop", "remove", _shop_remove_disabled(), "danger", _shop_remove_tooltip(), "削", "res://assets/icons/shop/shop_remove_v2.png", 72),
-				_action(_shop_upgrade_label(), "shop", "upgrade", _shop_upgrade_disabled(), "shop", _shop_upgrade_tooltip(), "強", "res://assets/icons/shop/shop_upgrade.png", 72)
-			]
-			for i in range(6):
-				var card = _shop_card_offer(i)
-				var card_disabled = card.is_empty() or _shop_card_unavailable_reason(card) != ""
-				var card_label = "売り切れ" if card.is_empty() else _shop_card_label(card)
-				var card_tone = "neutral" if card_disabled else _tone_for_rarity(str(card.get("rarity", "common")))
-				var card_action = _action(card_label, "shop", "buy_card_%d" % i, card_disabled, card_tone, _shop_card_tooltip(card), "札", _card_image_path(card))
-				card_action["card"] = card
-				shop_actions.append(card_action)
-			for i in range(3):
-				var relic = _shop_relic_offer(i)
-				var disabled = relic.is_empty() or _shop_relic_unavailable_reason(relic) != ""
-				var label = "売り切れ" if relic.is_empty() else _shop_relic_label(relic)
-				var tone = "neutral" if disabled else _tone_for_rarity(str(relic.get("rarity", "common")))
-				shop_actions.append(_action(label, "shop", "buy_relic_%d" % i, disabled, tone, _shop_relic_tooltip(relic), "宝", _relic_image_path(relic), 32))
-			shop_actions.append(_action("夢日記を閉じる\n買い物を終了", "shop", "leave", false, "neutral", "夢日記を閉じて買い物を終えます。", "×", "res://assets/icons/shop/action_close.png", 28))
-			return shop_actions
-		"night_map":
-			var actions = []
-			for index_variant in _available_route_indices():
-				var route_index = int(index_variant)
-				var node = state.night_nodes[route_index]
-				var depth = int(node.get("depth", route_index)) + 1
-				var prefix = "列%d  " % depth
-				actions.append(_action(prefix + str(node.get("label", node.get("token", "node"))), "night_node", str(route_index), false, _tone_for_node(str(node.get("kind", "event"))), "", _route_node_icon(node), _route_node_image_path(node)))
-			return actions
-		"rest":
-			return [
-				_option_list_action("休憩コマンド", "最大HPの30%回復", "rest", "heal", "rest", "res://assets/icons/map/map_rest.png"),
-				_option_list_action("不要札の削除", "不要札を1枚消す", "rest", "delete", "danger", "res://assets/icons/shop/shop_remove_v2.png"),
-				_option_list_action("報酬コマンド", "カード3択を見る", "rest", "card", "shop", "res://assets/images/ui/ui_card_back.png")
-			]
-		"final_choice":
-			return [
-				_action("見る\n扉の先を受け入れる", "final", "see", false, "memory", "", "扉"),
-				_action("閉じる\n夜明けを見ないで進む", "final", "close", false, "danger", "", "閉")
-			]
-		"battle":
-			var battle_actions = []
-			for i in range(state.battle.get("hand", []).size()):
-				var card = state.battle.get("hand", [])[i]
-				var cost = int(card.get("cost", -1))
-				var locked = bool(card.get("locked", false))
-				var unavailable = _battle_card_unavailable_reason(card)
-				var disabled = unavailable != ""
-				var prefix = "LOCK " if locked else "X " if cost < 0 else "%dE " % cost
-				var label_suffix = "\n%s" % unavailable if unavailable != "" else ""
-				var card_action = _action(_battle_card_label(card, prefix, label_suffix), "battle_card", str(i), disabled, _battle_card_tone(card), _battle_card_tooltip(card), _battle_card_icon(card), _card_image_path(card))
-				card_action["card"] = card
-				battle_actions.append(card_action)
-			battle_actions.append(_action("ターン終了\n敵の行動へ進む", "battle_end_turn", "", false, "neutral", "", "終"))
-			return battle_actions
-		"card_reward":
-			var reward_actions = []
-			for i in range(state.pending_card_choices.size()):
-				var card = state.pending_card_choices[i]
-				var card_action = _action(_reward_card_label(card), "pick_card", str(i), false, _tone_for_rarity(str(card.get("rarity", "common"))), _card_tooltip(card), "札", _card_image_path(card))
-				card_action["card"] = card
-				reward_actions.append(card_action)
-			reward_actions.append(_action("見送る", "skip_card", "", false, "neutral"))
-			return reward_actions
-		"relic_reward":
-			var relic_actions = []
-			for i in range(state.pending_relic_choices.size()):
-				var relic = state.pending_relic_choices[i]
-				var rarity = str(relic.get("rarity", "common"))
-				relic_actions.append(_option_list_action(
-					str(relic.get("name", "Unknown")),
-					str(relic.get("desc", "")),
-					"pick_relic",
-					str(i),
-					_tone_for_rarity(rarity),
-					_relic_image_path(relic),
-					rarity.to_upper()
-				))
-			return relic_actions
-		"card_delete":
-			var delete_actions = []
-			for i in range(state.pending_delete_choices.size()):
-				var deck_index = int(state.pending_delete_choices[i])
-				var card_to_delete = state.deck[deck_index]
-				delete_actions.append(_action("削除\n%s" % str(card_to_delete.get("name", "Unknown")), "delete_card", str(i), false, "danger", "", "削"))
-			delete_actions.append(_action("やめる", "cancel_delete", "", false, "neutral", "", "×"))
-			return delete_actions
-		"card_upgrade":
-			var upgrade_actions = []
-			for i in range(state.pending_upgrade_choices.size()):
-				var deck_index = int(state.pending_upgrade_choices[i])
-				var card_to_upgrade = state.deck[deck_index]
-				upgrade_actions.append(_action("強化\n%s" % str(card_to_upgrade.get("name", "Unknown")), "upgrade_card", str(i), false, "shop", "", "強"))
-			return upgrade_actions
-		"memory_choice":
-			return [
-				_action(_memory_action_label("seal"), "memory", "seal", false, "rest", "", "封", MEMORY_CHOICE_ICON_SEAL, 48),
-				_action(_memory_action_label("touch"), "memory", "touch", false, "memory", "", "触", MEMORY_CHOICE_ICON_TOUCH, 48),
-				_action(_memory_action_label("write"), "memory", "write", false, "shop", "", "書", MEMORY_CHOICE_ICON_WRITE, 48)
-			]
-		"ended":
-			if director != null and director.is_tutorial_run():
-				return [
-					_action("タイトルへ戻る", "back_to_title", "", false, "memory", "", "家")
-				]
-			return [
-				_action("次のループを始める", "new_run", "", false, "memory", "", "↻"),
-				_action("タイトルへ戻る", "back_to_title", "", false, "neutral", "", "家")
-			]
-		_:
-			return []
+	return phase_action_presenter.build(self)
 
 func _action(label: String, cmd: String, arg: String, disabled: bool = false, tone: String = "neutral", tooltip: String = "", icon: String = "", image_path: String = "", icon_max_width: int = 0) -> Dictionary:
 	return {"label": label, "cmd": cmd, "arg": arg, "disabled": disabled, "tone": tone, "tooltip": tooltip, "icon": icon, "image_path": image_path, "icon_max_width": icon_max_width}
@@ -9958,35 +9796,7 @@ func _memory_touch_card() -> Dictionary:
 	return director.data.get_card(card_id)
 
 func _action_hint() -> String:
-	match state.phase:
-		"day":
-			if _is_tutorial_loop():
-				return "残り昼行動 %d。1周目は導線を絞っている。本棚は Day2、記録ノートは Day3 で解放。" % state.day_actions_left
-			if _is_loop2_plus():
-				return "残り昼行動 %d。病棟散策、休息、病棟の手伝い、記録ノート、談話室の本棚から 2 つ選ぶ。" % state.day_actions_left
-			return "残り昼行動 %d。重複した行動はその日は選べない。" % state.day_actions_left
-		"night_map":
-			if _is_tutorial_loop():
-				return "1周目も分岐あり。2周目以降は同じ系統のマスで 1 列ぶん長くなる。"
-			return "金枠のノードが現在の分岐候補。左のルート図を直接押すか、下の候補ボタンから進める。"
-		"rest":
-			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強。"
-		"battle":
-			if _debug_tools_available():
-				return "カードをドラッグ。敵対象は敵へ、自分対象は下のメッセージ欄へ。上部の『敵を一撃で倒す』で選択中の敵を倒せる。"
-			return "カードをドラッグ。攻撃・弱体は敵へ、ガード・回復・パワーは下のメッセージ欄へドロップする。"
-		"shop":
-			return "店ではカード6枠、レリック3枠、削除、強化をまとめて扱える。閉じるまで店内に残る。"
-		"card_reward":
-			return "候補を押すと拡大表示。内容を確認してから取得するか、見送る。"
-		"relic_reward":
-			if state.pending_return_phase == "__boss_memory__":
-				return "Day2 / Day4 / Day6 ボス報酬。各プールから抽選された 3択から 1 つ選ぶ。"
-			return "エリート報酬。レリックを 1 つ選ぶ。"
-		"memory_choice":
-			return "ボス勝利後の分岐。封じると安定、触れると伸びるが逆流しやすい。"
-		_:
-			return "画面下のボタンから現在フェーズの処理を進める。"
+	return phase_copy_presenter.action_hint(self)
 
 func _execute_phase_command(command: Dictionary) -> bool:
 	if director == null or state == null:
@@ -10316,9 +10126,7 @@ func _on_debug_defeat_enemy_pressed() -> void:
 	_refresh_ui()
 
 func _phase_title(phase: String) -> String:
-	if phase == "shop" and _is_loop2_plus():
-		return "Record Notes"
-	return PhaseRegistry.title(phase)
+	return phase_copy_presenter.title(phase, self)
 
 func _debug_tools_available() -> bool:
 	return OS.is_debug_build()

@@ -2,11 +2,16 @@ extends SceneTree
 
 const PhaseRegistry = preload("res://scripts/core/phase_registry.gd")
 const NightRoutePlanner = preload("res://scripts/core/night_route_planner.gd")
+const PhaseActionPresenter = preload("res://scripts/ui/presenters/phase_action_presenter.gd")
+const PhaseCopyPresenter = preload("res://scripts/ui/presenters/phase_copy_presenter.gd")
+const RunDirector = preload("res://scripts/core/run_director.gd")
 
 var failures = []
 
 func _init() -> void:
 	_check_phase_registry()
+	_check_phase_presenters()
+	_check_run_services()
 	_check_night_route_planner()
 	if failures.is_empty():
 		print("Phase boundary checks: ok")
@@ -29,6 +34,37 @@ func _check_phase_registry() -> void:
 	_expect(PhaseRegistry.group("battle") == "battle", "battle group is stable")
 	_expect(PhaseRegistry.surface("card_reward") == "reward_cards", "card reward surface is stable")
 	_expect(PhaseRegistry.surface("unknown") == "default", "unknown phase uses safe surface")
+
+func _check_phase_presenters() -> void:
+	var action_presenter = PhaseActionPresenter.new()
+	var copy_presenter = PhaseCopyPresenter.new()
+	var expected_owners = {
+		"event": "story",
+		"day": "day",
+		"shop": "day",
+		"night_map": "route",
+		"rest": "route",
+		"final_choice": "story",
+		"battle": "battle",
+		"card_reward": "reward",
+		"relic_reward": "reward",
+		"card_delete": "reward",
+		"card_upgrade": "reward",
+		"memory_choice": "story",
+		"ended": "story"
+	}
+	for phase_id in PhaseRegistry.all_ids():
+		_expect(action_presenter.owner_for(str(phase_id)) == str(expected_owners.get(phase_id, "")), "action presenter owner: %s" % phase_id)
+		_expect(copy_presenter.supports_phase(str(phase_id)), "copy presenter supports: %s" % phase_id)
+	_expect(action_presenter.owner_for("unknown") == "", "unknown phase has no action presenter")
+	_expect(not copy_presenter.supports_phase("unknown"), "unknown phase has no copy presenter")
+
+func _check_run_services() -> void:
+	var director = RunDirector.new()
+	_expect(director.shop_service != null, "shop phase has a dedicated service")
+	_expect(director.shop_service.host == director, "shop service is bound to the director")
+	_expect(director.reward_service != null, "reward phases have a dedicated service")
+	_expect(director.reward_service.host == director, "reward service is bound to the director")
 
 func _check_night_route_planner() -> void:
 	var planner = NightRoutePlanner.new()
