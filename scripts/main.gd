@@ -15,7 +15,7 @@ const DiagnosticBundleClass = preload("res://scripts/core/diagnostic_bundle.gd")
 const RuntimeDiagnosticsClass = preload("res://scripts/core/runtime_diagnostics.gd")
 const PhaseActionPresenterClass = preload("res://scripts/ui/presenters/phase_action_presenter.gd")
 const PhaseCopyPresenterClass = preload("res://scripts/ui/presenters/phase_copy_presenter.gd")
-const RunHistoryServiceClass = preload("res://scripts/core/run_history_service.gd")
+const RunHistoryPresenterClass = preload("res://scripts/ui/presenters/run_history_presenter.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -171,7 +171,7 @@ var input_mode_manager = InputModeManagerClass.new()
 var phase_command_bus = PhaseCommandBusClass.new()
 var phase_action_presenter = PhaseActionPresenterClass.new()
 var phase_copy_presenter = PhaseCopyPresenterClass.new()
-var run_history_service = RunHistoryServiceClass.new()
+var run_history_presenter = RunHistoryPresenterClass.new()
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
@@ -7444,91 +7444,17 @@ func _story_play_seconds() -> float:
 	return total
 
 func _format_play_duration(seconds: float) -> String:
-	var total_seconds = maxi(0, int(round(seconds)))
-	var hours = int(total_seconds / 3600)
-	var minutes = int((total_seconds % 3600) / 60)
-	var remaining_seconds = total_seconds % 60
-	if hours > 0:
-		return "%d:%02d:%02d" % [hours, minutes, remaining_seconds]
-	return "%02d:%02d" % [minutes, remaining_seconds]
+	return run_history_presenter.format_duration(seconds)
 
 func _run_history_comparison_text() -> String:
-	if director == null:
+	if director == null or state == null:
 		return ""
-	var lines = []
-	if state != null:
-		var mode_summary = director.run_history_mode_summary(state.run_mode)
-		if int(mode_summary.get("count", 0)) > 0:
-			lines.append("モード履歴：%s" % _format_run_mode_history_summary(state.run_mode, mode_summary, false))
-	var parts = []
-	var loop2_average = director.run_history_average("loop2")
-	var loop3_average = director.run_history_average("loop3_plus")
-	if int(loop2_average.get("count", 0)) > 0:
-		parts.append("Loop2 %s / %.1f戦" % [
-			_format_play_duration(float(loop2_average.get("active_play_seconds", 0.0))),
-			float(loop2_average.get("battle_count", 0.0))
-		])
-	if int(loop3_average.get("count", 0)) > 0:
-		parts.append("Loop3+ %s / %.1f戦" % [
-			_format_play_duration(float(loop3_average.get("active_play_seconds", 0.0))),
-			float(loop3_average.get("battle_count", 0.0))
-		])
-	if not parts.is_empty():
-		lines.append("履歴平均：%s" % "　".join(parts))
-	return "" if lines.is_empty() else "\n%s" % "\n".join(lines)
+	return run_history_presenter.comparison_text(_run_history_entries(), state.run_mode)
 
 func _refresh_config_run_history() -> void:
 	if config_run_history_label == null:
 		return
-	var history = _run_history_entries()
-	if history.is_empty():
-		config_run_history_label.text = "完走すると、Normal / Hard のクリア・Retire傾向、周回テンポ、直近5周がここに記録されます。"
-		return
-	var lines = []
-	var has_mode_summary = false
-	for run_mode in ["normal", "hard"]:
-		var mode_summary = run_history_service.mode_summary(history, run_mode)
-		if int(mode_summary.get("count", 0)) <= 0:
-			continue
-		if not has_mode_summary:
-			lines.append("モード別（本編）")
-			has_mode_summary = true
-		lines.append(_format_run_mode_history_summary(run_mode, mode_summary, true))
-	if has_mode_summary:
-		lines.append("")
-	lines.append("周回テンポ")
-	var loop2_average = run_history_service.average(history, "loop2")
-	var loop3_average = run_history_service.average(history, "loop3_plus")
-	if int(loop2_average.get("count", 0)) > 0:
-		lines.append("Loop 2 平均　%s / %.1f戦（n=%d）" % [
-			_format_play_duration(float(loop2_average.get("active_play_seconds", 0.0))),
-			float(loop2_average.get("battle_count", 0.0)),
-			int(loop2_average.get("count", 0))
-		])
-	if int(loop3_average.get("count", 0)) > 0:
-		lines.append("Loop 3+ 平均　%s / %.1f戦（n=%d）" % [
-			_format_play_duration(float(loop3_average.get("active_play_seconds", 0.0))),
-			float(loop3_average.get("battle_count", 0.0)),
-			int(loop3_average.get("count", 0))
-		])
-	lines.append("")
-	lines.append("直近の完走")
-	var first_index = maxi(0, history.size() - 5)
-	for index in range(history.size() - 1, first_index - 1, -1):
-		var item = _ensure_dict(history[index])
-		var loop_label = _run_history_loop_label(item)
-		var ending_label = _run_history_ending_label(item)
-		var recent_line = "%s　%s　%s / %d戦" % [
-			loop_label,
-			ending_label,
-			_format_play_duration(float(item.get("active_play_seconds", 0.0))),
-			int(item.get("battle_count", 0))
-		]
-		var retire_count = int(item.get("retire_count", -1))
-		if retire_count >= 0:
-			recent_line += " / Retire %d" % retire_count
-		lines.append(recent_line)
-	config_run_history_label.text = "\n".join(lines)
+	config_run_history_label.text = run_history_presenter.config_text(_run_history_entries(), ACHIEVEMENTS)
 
 func _run_history_entries() -> Array:
 	if session_active and director != null:
@@ -7536,39 +7462,8 @@ func _run_history_entries() -> Array:
 	var profile = _achievement_profile()
 	return _ensure_array(profile.get("run_history", [])).duplicate(true)
 
-func _format_run_mode_history_summary(run_mode: String, summary: Dictionary, show_sample_count: bool) -> String:
-	var count = int(summary.get("count", 0))
-	var clear_count = int(summary.get("clear_count", 0))
-	var clear_percent = int(round(float(summary.get("clear_rate", 0.0)) * 100.0))
-	var retire_sample_count = int(summary.get("retire_sample_count", 0))
-	var retire_text = "Retire平均 —"
-	if retire_sample_count > 0:
-		retire_text = "Retire平均 %.1f" % float(summary.get("retire_count", 0.0))
-		if show_sample_count:
-			retire_text += "（計測n=%d）" % retire_sample_count
-	return "%s　クリア %d/%d（%d%%） / %s" % [_run_mode_label(run_mode), clear_count, count, clear_percent, retire_text]
-
-func _run_history_loop_label(item: Dictionary) -> String:
-	var group = str(item.get("group", ""))
-	var loop_label = "Tutorial"
-	if group == "loop2":
-		loop_label = "Loop 2"
-	elif group != "tutorial":
-		loop_label = "Loop %d" % maxi(3, int(item.get("loop_index", 3)))
-	return "%s / %s" % [loop_label, _run_mode_label(item.get("run_mode", "hard"))]
-
 func _run_mode_label(value) -> String:
 	return "Hard" if str(value).to_lower() == "hard" else "Normal"
-
-func _run_history_ending_label(item: Dictionary) -> String:
-	var stored_title = str(item.get("ending_title", ""))
-	if stored_title != "":
-		return stored_title
-	var ending_id = str(item.get("ending_id", ""))
-	for achievement in ACHIEVEMENTS:
-		if str(achievement.get("id", "")) == ending_id:
-			return str(achievement.get("title", ending_id))
-	return ending_id if ending_id != "" else "Ending"
 
 func _display_loop_number() -> int:
 	if director == null:
