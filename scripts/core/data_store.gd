@@ -1,6 +1,10 @@
 extends RefCounted
 class_name DataStore
 
+const DataContractsClass = preload("res://scripts/generated/data_contracts.gd")
+
+var load_diagnostics: Array = []
+
 var run_config = {}
 var day_schedule = {}
 var memory_choices = {}
@@ -41,32 +45,35 @@ func _init() -> void:
 	load_all()
 
 func load_all() -> void:
-	run_config = _load_json("res://data/run_config.json")
-	day_schedule = _load_json("res://data/day_schedule.json")
-	memory_choices = _load_json("res://data/memory_choices.json")
-	fixed_day_night_events = _load_json("res://data/fixed_day_night_events.json")
-	ending_rules = _load_json("res://data/ending_rules.json")
-	ending_texts = _load_json("res://data/ending_texts.json")
-	backflow_events = _load_json("res://data/backflow_events.json")
-	books = _ensure_dict(_load_json("res://data/books.json"))
-	cards = _ensure_array(_load_json("res://data/cards.json"))
-	for card in _ensure_array(_load_json("res://data/cards_expansion.json")):
+	load_diagnostics.clear()
+	run_config = _load_json("res://data/run_config.json", TYPE_DICTIONARY)
+	day_schedule = _load_json("res://data/day_schedule.json", TYPE_DICTIONARY)
+	memory_choices = _load_json("res://data/memory_choices.json", TYPE_DICTIONARY)
+	fixed_day_night_events = _load_json("res://data/fixed_day_night_events.json", TYPE_DICTIONARY)
+	ending_rules = _load_json("res://data/ending_rules.json", TYPE_DICTIONARY)
+	ending_texts = _load_json("res://data/ending_texts.json", TYPE_DICTIONARY)
+	backflow_events = _load_json("res://data/backflow_events.json", TYPE_DICTIONARY)
+	books = _load_json("res://data/books.json", TYPE_DICTIONARY)
+	cards = _load_json("res://data/cards.json", TYPE_ARRAY)
+	for card in _load_json("res://data/cards_expansion.json", TYPE_ARRAY):
 		cards.append(card)
-	curses = _ensure_array(_load_json("res://data/curses.json"))
-	relics = _ensure_array(_load_json("res://data/relics.json"))
-	day_events = _ensure_array(_load_json("res://data/events_day.json"))
-	night_events = _ensure_array(_load_json("res://data/events_night.json"))
-	enemies = _ensure_array(_load_json("res://data/enemies.json"))
-	for enemy in _ensure_array(_load_json("res://data/enemies_expansion.json")):
+	curses = _load_json("res://data/curses.json", TYPE_ARRAY)
+	relics = _load_json("res://data/relics.json", TYPE_ARRAY)
+	day_events = _load_json("res://data/events_day.json", TYPE_ARRAY)
+	night_events = _load_json("res://data/events_night.json", TYPE_ARRAY)
+	enemies = _load_json("res://data/enemies.json", TYPE_ARRAY)
+	for enemy in _load_json("res://data/enemies_expansion.json", TYPE_ARRAY):
 		enemies.append(enemy)
-	encounter_templates = _ensure_array(_load_json("res://data/encounter_templates.json"))
-	for template in _ensure_array(_load_json("res://data/encounter_templates_expansion.json")):
+	encounter_templates = _load_json("res://data/encounter_templates.json", TYPE_ARRAY)
+	for template in _load_json("res://data/encounter_templates_expansion.json", TYPE_ARRAY):
 		encounter_templates.append(template)
-	for template in _ensure_array(_load_json("res://data/boss_encounter_templates.json")):
+	for template in _load_json("res://data/boss_encounter_templates.json", TYPE_ARRAY):
 		encounter_templates.append(template)
-	encounter_template_gates = _ensure_dict(_load_json("res://data/encounter_template_gates.json"))
-	bosses = _ensure_array(_load_json("res://data/bosses.json"))
+	encounter_template_gates = _load_json("res://data/encounter_template_gates.json", TYPE_DICTIONARY)
+	bosses = _load_json("res://data/bosses.json", TYPE_ARRAY)
 	_build_indices()
+	for diagnostic in load_diagnostics:
+		push_warning("Data contract: %s expected %s, got %s" % [diagnostic.get("path", ""), diagnostic.get("expected", "value"), diagnostic.get("actual", "unknown")])
 
 func starting_deck() -> Array:
 	var deck = []
@@ -682,15 +689,25 @@ func _pick_index_for_mode(rng: RandomNumberGenerator, pool: Array, mode: String)
 			return i
 	return pool.size() - 1
 
-func _load_json(path: String):
+func _load_json(path: String, expected_type: int = TYPE_NIL):
 	if not FileAccess.file_exists(path):
-		return {}
+		load_diagnostics.append({"path": path, "expected": "existing file", "actual": "missing"})
+		return [] if expected_type == TYPE_ARRAY else {}
 	var text = FileAccess.get_file_as_string(path)
-	var parsed = JSON.parse_string(text)
-	if parsed == null:
-		push_warning("Failed to parse JSON: %s" % path)
-		return {}
+	var parser = JSON.new()
+	var error = parser.parse(text)
+	if error != OK:
+		load_diagnostics.append({"path": "%s:%d" % [path, parser.get_error_line()], "expected": "valid JSON", "actual": parser.get_error_message()})
+		return [] if expected_type == TYPE_ARRAY else {}
+	var parsed = parser.data
+	if expected_type == TYPE_ARRAY:
+		return DataContractsClass.as_array(parsed, path, load_diagnostics)
+	if expected_type == TYPE_DICTIONARY:
+		return DataContractsClass.as_dictionary(parsed, path, load_diagnostics)
 	return parsed
+
+func typed_string(value: Dictionary, field: String, json_path: String, fallback: String = "") -> String:
+	return DataContractsClass.string_field(value, field, json_path, load_diagnostics, fallback)
 
 func _ensure_array(value) -> Array:
 	return value if typeof(value) == TYPE_ARRAY else []

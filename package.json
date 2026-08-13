@@ -2,7 +2,9 @@
   "name": "cogame-development-tools",
   "private": true,
   "scripts": {
-    "validate:data": "node scripts/dev/validate_data_schemas.mjs"
+    "validate:data": "node scripts/dev/validate_data_schemas.mjs",
+    "generate:data-contracts": "node scripts/dev/generate_data_contracts.mjs",
+    "check:data-contracts": "node scripts/dev/generate_data_contracts.mjs --check"
   },
   "devDependencies": {
     "ajv": "8.20.0",

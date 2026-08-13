@@ -28,6 +28,8 @@ jq empty data/*.json
 
 echo "== JSON Schema =="
 npm run --silent validate:data
+npm run --silent check:data-contracts
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/generated_data_contracts_check.gd
 
 echo "== Data references =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/data_reference_check.gd

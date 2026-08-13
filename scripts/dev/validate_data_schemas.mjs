@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { catalogSchemas } from "./data_contract_manifest.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const schemaDir = path.join(root, "schemas");
@@ -11,28 +12,6 @@ const schemaFiles = fs.readdirSync(schemaDir).filter((name) => name.endsWith(".s
 const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
 addFormats(ajv);
 for (const name of schemaFiles) ajv.addSchema(readJson(path.join(schemaDir, name)));
-
-const catalogSchemas = {
-  "bgm_tracks.json": "bgm-catalog.schema.json",
-  "cards.json": "card-catalog.schema.json",
-  "cards_expansion.json": "card-catalog.schema.json",
-  "curses.json": "card-catalog.schema.json",
-  "enemies.json": "enemy-catalog.schema.json",
-  "enemies_expansion.json": "enemy-catalog.schema.json",
-  "bosses.json": "enemy-catalog.schema.json",
-  "encounter_templates.json": "encounter-catalog.schema.json",
-  "encounter_templates_expansion.json": "encounter-catalog.schema.json",
-  "boss_encounter_templates.json": "encounter-catalog.schema.json",
-  "events_day.json": "event-catalog.schema.json",
-  "events_night.json": "event-catalog.schema.json",
-  "relics.json": "relic-catalog.schema.json"
-};
-const objectCatalogs = [
-  "backflow_events.json", "books.json", "day_schedule.json", "encounter_template_gates.json",
-  "ending_rules.json", "ending_texts.json", "fixed_day_night_events.json", "memory_choices.json",
-  "run_config.json", "statuses.json"
-];
-for (const name of objectCatalogs) catalogSchemas[name] = "object-catalog.schema.json";
 
 const failures = [];
 for (const [catalog, schemaName] of Object.entries(catalogSchemas)) {
