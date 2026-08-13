@@ -20,6 +20,9 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+echo "== Godot asset import =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" --editor --quit
+
 echo "== JSON syntax =="
 jq empty data/*.json
 
