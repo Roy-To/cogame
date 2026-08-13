@@ -17,6 +17,7 @@ const PhaseActionPresenterClass = preload("res://scripts/ui/presenters/phase_act
 const PhaseCopyPresenterClass = preload("res://scripts/ui/presenters/phase_copy_presenter.gd")
 const RunHistoryPresenterClass = preload("res://scripts/ui/presenters/run_history_presenter.gd")
 const TitleSlotPresenterClass = preload("res://scripts/ui/presenters/title_slot_presenter.gd")
+const CardCopyPresenterClass = preload("res://scripts/ui/presenters/card_copy_presenter.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -174,6 +175,7 @@ var phase_action_presenter = PhaseActionPresenterClass.new()
 var phase_copy_presenter = PhaseCopyPresenterClass.new()
 var run_history_presenter = RunHistoryPresenterClass.new()
 var title_slot_presenter = TitleSlotPresenterClass.new()
+var card_copy_presenter = CardCopyPresenterClass.new()
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
@@ -9446,13 +9448,7 @@ func _hide_card_visual(visual: Dictionary) -> void:
 		visual["root"].visible = false
 
 func _card_type_label(card_type: String) -> String:
-	return {
-		"attack": "アタック",
-		"skill": "スキル",
-		"power": "パワー",
-		"memory": "記憶",
-		"curse": "呪い"
-	}.get(card_type, card_type)
+	return card_copy_presenter.type_label(card_type)
 
 func _event_choice_label(choice: Dictionary) -> String:
 	return str(choice.get("label", "選択"))
@@ -9511,155 +9507,25 @@ func _event_choice_icon(choice: Dictionary) -> String:
 	return "選"
 
 func _card_tooltip(card: Dictionary) -> String:
-	var lines = [
-		str(card.get("name", "Unknown")),
-		"Rarity: %s / Cost: %s / Type: %s" % [
-			str(card.get("rarity", "common")),
-			_card_cost_label(card),
-			str(card.get("type", "card"))
-			],
-			"%s / Role: %s / BackRow: %s" % [_card_target_badge(card), str(card.get("role", "none")), str(bool(card.get("can_target_back_row", false)))]
-		]
-	var text = str(card.get("text", ""))
-	if text != "":
-		lines.append(text)
-	var effect_text = _effects_summary(card.get("effects", []))
-	if effect_text != "":
-		lines.append("使用時: %s" % effect_text)
-	var start_text = _effects_summary(card.get("battle_start_effects", []))
-	if start_text != "":
-		lines.append("戦闘開始時: %s" % start_text)
-	var draw_text = _effects_summary(card.get("on_draw_effects", []))
-	if draw_text != "":
-		lines.append("ドロー時: %s" % draw_text)
-	var end_text = _effects_summary(card.get("end_turn_effects", []))
-	if end_text != "":
-		lines.append("ターン終了時: %s" % end_text)
-	return "\n".join(lines)
+	return card_copy_presenter.card_tooltip(card, self)
 
 func _effects_summary(effects_value, include_empty: bool = false) -> String:
-	if typeof(effects_value) != TYPE_ARRAY:
-		return ""
-	var parts = []
-	var backflow_st_delta = 0
-	for effect_variant in effects_value:
-		if typeof(effect_variant) != TYPE_DICTIONARY:
-			continue
-		backflow_st_delta += _effect_backflow_st_delta(effect_variant)
-	var backflow_summary_added = false
-	for effect_variant in effects_value:
-		if typeof(effect_variant) == TYPE_DICTIONARY and str(effect_variant.get("op", "")) in ["pressure_add", "st_add", "st_sub"]:
-			if not backflow_summary_added and backflow_st_delta != 0:
-				parts.append("逆流値 %s%d" % ["+" if backflow_st_delta > 0 else "", backflow_st_delta])
-				backflow_summary_added = true
-			continue
-		var text = _effect_summary(effect_variant)
-		if text != "":
-			parts.append(text)
-	if parts.is_empty() and include_empty:
-		return "効果なし"
-	return " / ".join(parts)
+	return card_copy_presenter.effects_summary(effects_value, include_empty, self)
 
 func _effect_summary(effect_value) -> String:
-	if typeof(effect_value) != TYPE_DICTIONARY:
-		return ""
-	var effect = effect_value
-	var amount = int(effect.get("amount", 0))
-	match str(effect.get("op", "")):
-		"hp_damage":
-			return "HP -%d" % amount
-		"hp_heal":
-			return "HP +%d" % amount
-		"block_add":
-			return "防御 +%d" % amount
-		"draw":
-			return "ドロー +%d" % amount
-		"energy_add":
-			return "Energy +%d" % amount
-		"mp_add":
-			return "MP %s%d" % ["+" if amount >= 0 else "", amount]
-		"st_add":
-			return "逆流値 +%d" % amount
-		"pressure_add":
-			var st_delta = _effect_backflow_st_delta(effect)
-			return "逆流値 %s%d" % ["+" if st_delta > 0 else "", st_delta]
-		"st_sub":
-			return "逆流値 -%d" % amount
-		"distortion_add":
-			return _distortion_effect_label(amount)
-		"distortion_sub":
-			return _distortion_effect_label(-amount)
-		"card_add":
-			var card = director.data.get_card(str(effect.get("card_id", ""))) if director != null else {}
-			return "カード +%s" % str(card.get("name", effect.get("card_id", "")))
-		"card_upgrade":
-			return "カード強化 +%d" % int(effect.get("count", 1))
-		"status_add":
-			return "%s +%d" % [_status_label_for_ui(str(effect.get("status", effect.get("status_id", "状態")))), amount]
-		"status_remove":
-			var status_id = str(effect.get("status", effect.get("status_id", "状態")))
-			var status_label = "全デバフ" if status_id == "debuff" else _status_label_for_ui(status_id)
-			return "%s -%d" % [status_label, amount]
-		"hand_discard_random":
-			return "手札破棄 +%d" % amount
-		"queue_backflow_roll":
-			return "逆流判定"
-		"buff_add":
-			return _buff_effect_summary(effect)
-		"flag_add":
-			return _flag_effect_summary(str(effect.get("flag_id", "")))
-	return ""
+	return card_copy_presenter.effect_summary(effect_value, self)
 
 func _effect_backflow_st_delta(effect: Dictionary) -> int:
-	var amount = int(effect.get("amount", 0))
-	match str(effect.get("op", "")):
-		"pressure_add":
-			var multiplier = 6
-			if director != null and director.data != null:
-				multiplier = max(1, int(director.data.backflow_events.get("pressure_to_st_multiplier", multiplier)))
-			return amount * multiplier
-		"st_add":
-			return amount
-		"st_sub":
-			return -amount
-	return 0
+	return card_copy_presenter._effect_backflow_st_delta(effect, self)
 
 func _buff_effect_summary(effect: Dictionary) -> String:
-	var meta = effect.get("meta", {})
-	if typeof(meta) != TYPE_DICTIONARY:
-		meta = {}
-	var amount = int(meta.get("amount", 1))
-	match str(effect.get("buff_id", "")):
-		"next_night_block_start":
-			return "次戦開始時 Block＋%d" % amount
-		"next_night_heal_start":
-			return "夜開始 HP +%d" % amount
-		"night_reward_extra_choice":
-			return "次カード報酬候補 +%d" % amount
-		"night_elite_reward_boost":
-			return "次エリート報酬候補 +%d" % amount
-		"next_battles_enemy_warp":
-			return "次戦が歪む"
-	return ""
+	return card_copy_presenter._buff_effect_summary(effect)
 
 func _flag_effect_summary(flag_id: String) -> String:
-	if ["book_sleep", "book_key", "book_mirror"].has(flag_id):
-		return "読む: %s" % _book_title_for_ui(flag_id)
-	return ""
+	return card_copy_presenter._flag_effect_summary(flag_id, self)
 
 func _book_title_for_ui(book_id: String) -> String:
-	if director != null and director.data != null:
-		var title = director.data.book_title(book_id)
-		if title != book_id:
-			return title
-	match book_id:
-		"book_sleep":
-			return "睡眠と夢"
-		"book_key":
-			return "鍵と境界"
-		"book_mirror":
-			return "鏡の章"
-	return book_id
+	return card_copy_presenter._book_title(book_id, self)
 
 func _memory_choice_detail_text() -> String:
 	var boss = state.pending_memory_boss if state != null else {}
@@ -9701,45 +9567,10 @@ func _memory_effect_summary(choice: Dictionary) -> String:
 	return "効果：" + " / ".join(parts)
 
 func _distortion_effect_label(amount: int) -> String:
-	if amount >= 3:
-		return "歪みが大きく増加"
-	if amount == 2:
-		return "歪みが増加"
-	if amount == 1:
-		return "歪みがやや増加"
-	if amount == -1:
-		return "歪みがやや減少"
-	if amount <= -2:
-		return "歪みが減少"
-	return ""
+	return card_copy_presenter.distortion_effect_label(amount)
 
 func _status_label_for_ui(status_id: String) -> String:
-	match status_id:
-		"weak":
-			return "弱体"
-		"vulnerable":
-			return "脆弱"
-		"sedate":
-			return "鎮静"
-		"reflect":
-			return "反射"
-		"fury":
-			return "怒気"
-		"pursuit":
-			return "追撃"
-		"offense":
-			return "攻勢"
-		"defense":
-			return "守勢"
-		"next_turn_energy_add":
-			return "次ターンEnergy"
-		"next_turn_draw_add":
-			return "次ターンドロー"
-		"hand_limit_add":
-			return "手札上限"
-		"enemy_damage_mul":
-			return "敵ダメージ倍率"
-	return status_id
+	return card_copy_presenter.status_label(status_id)
 
 func _memory_touch_card_name() -> String:
 	var card = _memory_touch_card()
@@ -10103,51 +9934,16 @@ func _is_loop2_plus() -> bool:
 	return state != null and not _is_tutorial_loop() and state.loop_index >= 2
 
 func _card_cost_label(card: Dictionary) -> String:
-	var cost = int(card.get("cost", -1))
-	if cost < 0:
-		return "X"
-	return "%dE" % cost
+	return card_copy_presenter.cost_label(card)
 
 func _card_target_badge(card: Dictionary) -> String:
-	var label = str(card.get("target_label", ""))
-	if label != "":
-		return "対象:%s" % label
-	var target = str(card.get("target", "actor"))
-	return "対象:%s" % {
-		"target": "単体",
-		"actor": "自分",
-		"all_enemies": "全体",
-		"random_enemy": "ランダム",
-		"front_enemy": "前列",
-		"same_row": "列",
-		"back_enemy": "後列可",
-		"lowest_hp_enemy": "低HP",
-		"highest_attack_enemy": "高攻撃"
-	}.get(target, target)
+	return card_copy_presenter.target_badge(card)
 
 func _battle_card_label(card: Dictionary, prefix: String, suffix: String) -> String:
-	var text = str(card.get("text", ""))
-	if text.length() > 34:
-		text = text.substr(0, 33) + "..."
-	return "%s%s\n%s  %s%s" % [
-		prefix,
-		str(card.get("name", "Card")),
-		_card_target_badge(card),
-		text,
-		suffix
-	]
+	return card_copy_presenter.battle_label(card, prefix, suffix)
 
 func _reward_card_label(card: Dictionary) -> String:
-	var text = str(card.get("text", ""))
-	if text.length() > 42:
-		text = text.substr(0, 41) + "..."
-	return "%s\n[%s / %s / %s]\n%s" % [
-		str(card.get("name", "Unknown")),
-		str(card.get("rarity", "common")),
-		_card_cost_label(card),
-		_card_target_badge(card),
-		text
-	]
+	return card_copy_presenter.reward_label(card)
 
 func _shop_relic_offer(index: int) -> Dictionary:
 	if state == null or index < 0 or index >= state.shop_relic_offers.size():
@@ -10204,19 +10000,7 @@ func _day_action_unavailable_reason(action: String, lock_reason: String) -> Stri
 	return ""
 
 func _shop_card_label(card: Dictionary) -> String:
-	var reason = _shop_card_unavailable_reason(card)
-	var suffix = "\n%s" % reason if reason != "" else ""
-	var text = str(card.get("text", ""))
-	if text.length() > 38:
-		text = text.substr(0, 37) + "..."
-	return "%s\n[%s / %s / MP %d]\n%s%s" % [
-		str(card.get("name", "Unknown")),
-		str(card.get("rarity", "common")),
-		_card_cost_label(card),
-		director.shop_card_cost(card),
-		text,
-		suffix
-	]
+	return card_copy_presenter.shop_label(card, self)
 
 func _shop_card_unavailable_reason(card: Dictionary) -> String:
 	if card.is_empty():
@@ -10227,13 +10011,7 @@ func _shop_card_unavailable_reason(card: Dictionary) -> String:
 	return ""
 
 func _shop_card_tooltip(card: Dictionary) -> String:
-	if card.is_empty():
-		return "この枠は売り切れ。"
-	var reason = _shop_card_unavailable_reason(card)
-	var tooltip = _card_tooltip(card)
-	if reason != "":
-		return "%s\n\n%s" % [reason, tooltip]
-	return tooltip
+	return card_copy_presenter.shop_tooltip(card, self)
 
 func _shop_relic_unavailable_reason(relic: Dictionary) -> String:
 	if relic.is_empty():

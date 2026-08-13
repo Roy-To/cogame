@@ -122,6 +122,9 @@ echo "== Content behavior =="
 COGAME_CONTENT_SLOT="${COGAME_CHECK_CONTENT_SLOT:-78}" \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/content_behavior_check.gd
 
+echo "== Card copy presenter =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/card_copy_presenter_check.gd
+
 echo "== Audit gameplay regressions =="
 COGAME_AUDIT_GAMEPLAY_SLOT="${COGAME_CHECK_AUDIT_GAMEPLAY_SLOT:-76}" \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/audit_gameplay_regression_check.gd
