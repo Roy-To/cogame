@@ -2906,6 +2906,7 @@ func _record_run_history(ending_id: String) -> void:
 		"battle_seconds": float(state.phase_play_seconds.get("battle", 0.0)),
 		"story_seconds": story_seconds,
 		"battle_count": state.run_battle_count,
+		"retire_count": state.retire_count,
 		"battle_kinds": state.run_battle_kinds.duplicate(true),
 		"completed_at_unix": int(Time.get_unix_time_from_system())
 	})
@@ -2936,6 +2937,36 @@ func run_history_average(group: String) -> Dictionary:
 		"story_seconds": story_total / count,
 		"battle_count": battle_count_total / count
 	}
+
+func run_history_mode_summary(run_mode: String) -> Dictionary:
+	var mode = _sanitize_run_mode(run_mode)
+	var count = 0
+	var clear_count = 0
+	var retire_sample_count = 0
+	var retire_total = 0.0
+	for item_variant in run_history:
+		var item = _ensure_dict(item_variant)
+		if str(item.get("group", "")) == "tutorial" or _sanitize_run_mode(str(item.get("run_mode", "hard"))) != mode:
+			continue
+		count += 1
+		if _run_history_ending_is_clear(str(item.get("ending_id", ""))):
+			clear_count += 1
+		var retire_count = int(item.get("retire_count", -1))
+		if retire_count >= 0:
+			retire_sample_count += 1
+			retire_total += retire_count
+	if count <= 0:
+		return {"count": 0}
+	return {
+		"count": count,
+		"clear_count": clear_count,
+		"clear_rate": float(clear_count) / float(count),
+		"retire_sample_count": retire_sample_count,
+		"retire_count": retire_total / float(retire_sample_count) if retire_sample_count > 0 else 0.0
+	}
+
+func _run_history_ending_is_clear(ending_id: String) -> bool:
+	return ending_id in ["ed_normal_clear", "ed_true_clear", "ed_fiction_clear", "ed_secret_margin"]
 
 func _default_statistics() -> Dictionary:
 	return {

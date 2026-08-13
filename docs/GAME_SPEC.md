@@ -23,6 +23,7 @@ This project is a data-driven 7-day roguelike with:
 - Hard Loop 2 keeps the previous extended night route; enemy HP, rewards, MP, and shop prices are unchanged.
 - Loop 3+ keeps the existing repeated-route compression and common-battle MP credit in both modes during the first Normal tuning pass.
 - Existing saves without a mode field load as Hard so an active route does not change under the player.
+- Completed main-run history aggregates clear rate and measured average Retire count separately for Normal and Hard. Legacy rows without a Retire metric remain marked unavailable instead of being treated as zero.
 
 See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 

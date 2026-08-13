@@ -245,6 +245,10 @@ func _normalize_run_history(value: Array) -> Array:
 		var source = _ensure_dict(value[index])
 		if source.is_empty():
 			continue
+		var retire_count = -1
+		var retire_value = source.get("retire_count", null)
+		if (typeof(retire_value) == TYPE_INT or typeof(retire_value) == TYPE_FLOAT) and float(retire_value) >= 0.0:
+			retire_count = int(retire_value)
 		result.append({
 			"loop_index": maxi(1, int(source.get("loop_index", 1))),
 			"run_mode": _normalize_run_mode(source.get("run_mode", "hard"), "hard"),
@@ -255,6 +259,7 @@ func _normalize_run_history(value: Array) -> Array:
 			"battle_seconds": maxf(0.0, float(source.get("battle_seconds", 0.0))),
 			"story_seconds": maxf(0.0, float(source.get("story_seconds", 0.0))),
 			"battle_count": maxi(0, int(source.get("battle_count", 0))),
+			"retire_count": retire_count,
 			"battle_kinds": _ensure_dict(source.get("battle_kinds", {})).duplicate(true),
 			"completed_at_unix": maxi(0, int(source.get("completed_at_unix", 0)))
 		})

@@ -687,6 +687,19 @@ func _test_save_version_matrix() -> void:
 		_expect(normalized.get("profile", {}).get("seen_event_ids", []).has("ev_matrix_seen"), "save version %d migrates run event history" % version)
 		_expect(normalized.get("profile", {}).has("run_history"), "save version %d adds run history" % version)
 		_expect(str(normalized.get("profile", {}).get("run_history", [])[0].get("ending_title", "")) == "NORMAL END", "save version %d preserves run history ending title" % version)
+		_expect(int(normalized.get("profile", {}).get("run_history", [])[0].get("retire_count", 0)) == -1, "save version %d keeps legacy run-history Retire unavailable" % version)
+	var malformed_history = manager.normalize_payload({
+		"version": SaveManager.SAVE_VERSION,
+		"profile": {"run_history": [
+			{"retire_count": -3},
+			{"retire_count": "invalid"},
+			{"retire_count": 2}
+		]},
+		"run": {"day": 1, "phase": "day"},
+		"meta": {}
+	}, _slot(1)).get("profile", {}).get("run_history", [])
+	_expect(int(malformed_history[0].get("retire_count", 0)) == -1 and int(malformed_history[1].get("retire_count", 0)) == -1, "malformed or negative history Retire values stay unavailable")
+	_expect(int(malformed_history[2].get("retire_count", -1)) == 2, "valid history Retire value survives normalization")
 
 func _test_rng_state_survives_continue() -> void:
 	var slot_id = _slot(8)
@@ -884,8 +897,23 @@ func _test_run_mode_roundtrip_and_routes() -> void:
 	_expect(str(_ensure_dict(saved_payload.get("run", {})).get("run_mode", "")) == "normal", "save payload retains Normal mode")
 	_expect(str(_ensure_dict(saved_payload.get("meta", {})).get("run_mode", "")) == "normal", "save metadata retains Normal mode")
 	state.ending_title = "mode test"
+	state.retire_count = 2
 	director._record_run_history("ed_normal_clear")
 	_expect(str(_ensure_dict(director.run_history.back()).get("run_mode", "")) == "normal", "completed-run history retains the selected mode")
+	_expect(int(_ensure_dict(director.run_history.back()).get("retire_count", -1)) == 2, "completed-run history retains the Retire count")
+	director.run_history = [
+		{"run_mode": "normal", "group": "loop2", "ending_id": "ed_normal_clear", "retire_count": 0},
+		{"run_mode": "normal", "group": "loop2", "ending_id": "ed_bad1", "retire_count": 2},
+		{"run_mode": "normal", "group": "loop3_plus", "ending_id": "ed_secret_margin", "retire_count": -1},
+		{"run_mode": "hard", "group": "loop2", "ending_id": "ed_fiction_clear", "retire_count": 1},
+		{"run_mode": "hard", "group": "tutorial", "ending_id": "ed_hospital", "retire_count": 3}
+	]
+	var normal_summary = director.run_history_mode_summary("normal")
+	_expect(int(normal_summary.get("count", 0)) == 3 and int(normal_summary.get("clear_count", 0)) == 2, "Normal history summary counts main-game clears separately")
+	_expect(is_equal_approx(float(normal_summary.get("clear_rate", 0.0)), 2.0 / 3.0), "Normal history summary calculates clear rate")
+	_expect(int(normal_summary.get("retire_sample_count", 0)) == 2 and is_equal_approx(float(normal_summary.get("retire_count", 0.0)), 1.0), "Normal history summary excludes unavailable Retire samples")
+	var hard_summary = director.run_history_mode_summary("hard")
+	_expect(int(hard_summary.get("count", 0)) == 1 and int(hard_summary.get("clear_count", 0)) == 1, "Hard history summary excludes tutorial rows")
 
 	state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "hard")
 	var hard_lengths = [7, 6, 8, 7, 9, 8, 9]
