@@ -37,6 +37,16 @@ func _init() -> void:
 		failures.append("fastest animation speed is not preserved")
 	if bool(fastest_settings.get("repeat_run_assist", true)):
 		failures.append("repeat-run assist opt-out is not preserved")
+	var accessible_settings = manager.normalize({"text_scale": 1.3, "high_contrast": true, "reduced_motion": true})
+	if float(accessible_settings.get("text_scale", 0.0)) != 1.3:
+		failures.append("large text scale is not preserved")
+	if not bool(accessible_settings.get("high_contrast", false)):
+		failures.append("high contrast is not preserved")
+	if not bool(accessible_settings.get("reduced_motion", false)):
+		failures.append("reduced motion is not preserved")
+	var invalid_accessibility = manager.normalize({"text_scale": 9.0})
+	if float(invalid_accessibility.get("text_scale", 0.0)) != 1.0:
+		failures.append("invalid text scale does not use default")
 	manager.apply(normalized)
 	if AudioServer.get_bus_index("BGM") < 0:
 		failures.append("BGM audio bus is missing")

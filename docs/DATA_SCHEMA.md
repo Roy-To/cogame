@@ -99,8 +99,12 @@ Slot saves are normalized to:
 - `version`: settings schema version.
 - `master_volume`, `bgm_volume`, `se_volume`: percentages from 0 to 100.
 - `fullscreen`: window mode flag.
-- `window_size`: one of `540x960`, `720x1280`, or `900x1600`.
-- `animation_speed`: `1.0` standard, `1.5` fast, or `0.0` no motion.
+- `window_size`: one of the supported landscape (`1280x720`, `1600x900`, `1920x1080`) or portrait (`540x960`, `720x1280`, `900x1600`) sizes.
+- `animation_speed`: `0.75` slow, `1.0` standard, `1.5` fast, `2.0` fastest, or `0.0` no animation.
+- `text_scale`: `1.0`, `1.15`, or `1.3`.
+- `high_contrast`: enables stronger text outlines and background separation.
+- `reduced_motion`: suppresses ambient movement, combat flashes, lunges, fragments, and screen shake without changing gameplay.
+- `repeat_run_assist`: shortens eligible previously read events from Loop 3 onward.
 
 Legacy saves with top-level `loop_index`, `persistent_memory_flags`, and `state` are migrated at load time. Legacy `ap` fields are ignored.
 

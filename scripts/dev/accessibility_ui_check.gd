@@ -1,0 +1,64 @@
+extends SceneTree
+
+func _init() -> void:
+	var scene = load("res://scenes/main.tscn").instantiate()
+	root.add_child(scene)
+	_run.call_deferred(scene)
+
+func _run(scene) -> void:
+	for _frame in range(3):
+		await process_frame
+	if scene.se_player != null:
+		scene.se_player.free()
+		scene.se_player = null
+	scene.settings["text_scale"] = 1.3
+	scene.settings["high_contrast"] = true
+	scene.settings["reduced_motion"] = true
+	scene._apply_accessibility_settings()
+	var title_size = scene.title_quick_config_button.get_theme_font_size("font_size")
+	if title_size != 26:
+		_fail("130 percent text scale did not update explicit font override: %d" % title_size)
+		return
+	scene._apply_accessibility_settings()
+	if scene.title_quick_config_button.get_theme_font_size("font_size") != title_size:
+		_fail("text scale compounded after reapplication")
+		return
+	if scene.theme.get_constant("outline_size", "Button") < 2:
+		_fail("high contrast did not enable text outline")
+		return
+	if scene._motion_effects_enabled() or scene._flash_effects_enabled():
+		_fail("reduced motion did not suppress motion and flash effects")
+		return
+	scene._show_config_panel()
+	if scene.config_text_scale_option.get_selected_metadata() != 1.3:
+		_fail("Config did not select saved text scale")
+		return
+	if scene.config_high_contrast_option.get_selected_metadata() != true:
+		_fail("Config did not select high contrast")
+		return
+	if scene.config_reduced_motion_option.get_selected_metadata() != true:
+		_fail("Config did not select reduced motion")
+		return
+	scene.settings["text_scale"] = 1.0
+	scene.settings["high_contrast"] = false
+	scene.settings["reduced_motion"] = false
+	scene._apply_accessibility_settings()
+	if scene.title_quick_config_button.get_theme_font_size("font_size") != 20:
+		_fail("default text scale did not restore base font size")
+		return
+	if not scene._motion_effects_enabled() or not scene._flash_effects_enabled():
+		_fail("normal motion settings were not restored")
+		return
+	print("ACCESSIBILITY_UI_OK")
+	if scene.bgm_player != null:
+		scene.bgm_player.queue_free()
+		scene.bgm_player = null
+	scene.theme = null
+	scene.queue_free()
+	for _frame in range(3):
+		await process_frame
+	quit(0)
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)

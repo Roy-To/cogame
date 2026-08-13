@@ -84,6 +84,7 @@ const MOBILE_NIGHT_NODE_SIZE = Vector2(140, 126)
 const MOBILE_NIGHT_NODE_ICON_SIZE = 80
 const MOBILE_NIGHT_NODE_ICON_TOP = 6
 const ACHIEVEMENT_HINT_UNLOCK_LOOPS = 3
+const ACCESSIBILITY_FONT_SIZE_KEYS = ["font_size", "normal_font_size", "bold_font_size", "italics_font_size", "mono_font_size"]
 const ACHIEVEMENTS = [
 	{
 		"id": "tutorial_clear",
@@ -225,6 +226,9 @@ var config_fullscreen_option
 var config_window_size_option
 var config_animation_option
 var config_repeat_run_assist_option
+var config_text_scale_option
+var config_high_contrast_option
+var config_reduced_motion_option
 var config_run_history_label
 var config_status_label
 var config_tutorial_description
@@ -471,6 +475,7 @@ func _ready() -> void:
 	runtime_diagnostics = RuntimeDiagnosticsClass.new()
 	add_child(runtime_diagnostics)
 	_build_ui()
+	_apply_accessibility_settings()
 	if OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
 		_start_slot_with_tutorial(int(OS.get_environment("COGAME_AUTO_LOAD_SLOT")), true, false)
 		_apply_auto_phase_from_env()
@@ -617,7 +622,7 @@ func _process(delta: float) -> void:
 			game_scroll.scroll_vertical = 0
 		reset_scroll_frames -= 1
 	var animation_speed = _animation_speed()
-	if animation_speed <= 0.0:
+	if not _motion_effects_enabled():
 		return
 	var time_s = float(Time.get_ticks_msec()) / 1000.0 * animation_speed
 	for item in ambient_nodes:
@@ -2728,7 +2733,20 @@ func _build_config_panel(parent: Control) -> void:
 		{"label": "既読を短縮する", "value": true},
 		{"label": "すべて通常表示", "value": false}
 	])
-	for option in [config_fullscreen_option, config_window_size_option, config_animation_option, config_repeat_run_assist_option]:
+	config_text_scale_option = _make_config_option_row(box, "文字サイズ", [
+		{"label": "100%（標準）", "value": 1.0},
+		{"label": "115%", "value": 1.15},
+		{"label": "130%", "value": 1.3}
+	])
+	config_high_contrast_option = _make_config_option_row(box, "高コントラスト", [
+		{"label": "標準", "value": false},
+		{"label": "文字を強調", "value": true}
+	])
+	config_reduced_motion_option = _make_config_option_row(box, "演出軽減", [
+		{"label": "標準", "value": false},
+		{"label": "揺れ・点滅を抑える", "value": true}
+	])
+	for option in [config_fullscreen_option, config_window_size_option, config_animation_option, config_repeat_run_assist_option, config_text_scale_option, config_high_contrast_option, config_reduced_motion_option]:
 		option.item_selected.connect(_on_config_option_changed)
 
 	var history_heading = Label.new()
@@ -4712,6 +4730,7 @@ func _show_title_overlay() -> void:
 	_refresh_background_image()
 	game_root.visible = false
 	_sync_bgm_context()
+	call_deferred("_apply_accessibility_settings")
 
 func _refresh_title_overlay() -> void:
 	_apply_title_progress_visuals()
@@ -4975,6 +4994,9 @@ func _sync_config_controls(value: Dictionary) -> void:
 	_select_config_option(config_window_size_option, str(normalized["window_size"]))
 	_select_config_option(config_animation_option, float(normalized["animation_speed"]))
 	_select_config_option(config_repeat_run_assist_option, bool(normalized["repeat_run_assist"]))
+	_select_config_option(config_text_scale_option, float(normalized["text_scale"]))
+	_select_config_option(config_high_contrast_option, bool(normalized["high_contrast"]))
+	_select_config_option(config_reduced_motion_option, bool(normalized["reduced_motion"]))
 	_refresh_config_labels()
 
 func _select_config_option(option: OptionButton, value) -> void:
@@ -5009,7 +5031,10 @@ func _config_from_controls() -> Dictionary:
 		"fullscreen": bool(config_fullscreen_option.get_selected_metadata()),
 		"window_size": str(config_window_size_option.get_selected_metadata()),
 		"animation_speed": float(config_animation_option.get_selected_metadata()),
-		"repeat_run_assist": bool(config_repeat_run_assist_option.get_selected_metadata())
+		"repeat_run_assist": bool(config_repeat_run_assist_option.get_selected_metadata()),
+		"text_scale": float(config_text_scale_option.get_selected_metadata()),
+		"high_contrast": bool(config_high_contrast_option.get_selected_metadata()),
+		"reduced_motion": bool(config_reduced_motion_option.get_selected_metadata())
 	})
 
 func _reset_config_defaults() -> void:
@@ -5021,6 +5046,7 @@ func _save_and_close_config() -> void:
 	settings = _config_from_controls()
 	var saved = settings_manager.save_settings(settings)
 	settings_manager.apply(settings)
+	_apply_accessibility_settings()
 	config_panel.visible = false
 	config_overlay.visible = false
 	_play_se("se_save_complete", -3.0, 0.02)
@@ -5057,6 +5083,7 @@ func _confirm_skip_tutorial_new_game() -> void:
 	settings = _config_from_controls()
 	settings_manager.save_settings(settings)
 	settings_manager.apply(settings)
+	_apply_accessibility_settings()
 	if config_tutorial_skip_confirm_panel != null:
 		config_tutorial_skip_confirm_panel.visible = false
 	config_panel.visible = false
@@ -5075,6 +5102,7 @@ func _replay_tutorial_from_config() -> void:
 	settings = _config_from_controls()
 	settings_manager.save_settings(settings)
 	settings_manager.apply(settings)
+	_apply_accessibility_settings()
 	var slot_id = selected_slot if session_active else SaveManagerClass.DEFAULT_SLOT
 	if session_active and director != null and state != null and director.current_slot() == slot_id:
 		director.begin_tutorial_replay()
@@ -5111,6 +5139,48 @@ func _enter_game_from_config(slot_id: int) -> void:
 
 func _animation_speed() -> float:
 	return float(settings.get("animation_speed", 1.0))
+
+func _motion_effects_enabled() -> bool:
+	return not bool(settings.get("reduced_motion", false)) and _animation_speed() > 0.0
+
+func _flash_effects_enabled() -> bool:
+	return not bool(settings.get("reduced_motion", false)) and _animation_speed() > 0.0
+
+func _apply_accessibility_settings() -> void:
+	if theme == null:
+		return
+	var text_scale = float(settings.get("text_scale", 1.0))
+	if not [1.0, 1.15, 1.3].has(text_scale):
+		text_scale = 1.0
+	if not has_meta("accessibility_default_font_size"):
+		set_meta("accessibility_default_font_size", theme.default_font_size if theme.default_font_size > 0 else 16)
+	var base_default_size = int(get_meta("accessibility_default_font_size", 16))
+	theme.default_font_size = maxi(1, int(round(float(base_default_size) * text_scale)))
+	var high_contrast = bool(settings.get("high_contrast", false))
+	for control_type in ["Label", "RichTextLabel", "Button", "OptionButton", "CheckBox", "LineEdit"]:
+		theme.set_constant("outline_size", control_type, 2 if high_contrast else 0)
+		theme.set_color("font_outline_color", control_type, Color("000000", 0.96))
+	_apply_accessibility_to_node(self, text_scale)
+	if background_scrim != null:
+		if high_contrast:
+			var contrast_color = background_scrim.color
+			contrast_color.a = maxf(contrast_color.a, 0.62)
+			background_scrim.color = contrast_color
+		else:
+			_refresh_background_image()
+
+func _apply_accessibility_to_node(node: Node, text_scale: float) -> void:
+	var control = node as Control
+	if control != null:
+		for font_key in ACCESSIBILITY_FONT_SIZE_KEYS:
+			var metadata_key = "accessibility_base_%s" % font_key
+			if control.has_theme_font_size_override(font_key) and not control.has_meta(metadata_key):
+				control.set_meta(metadata_key, control.get_theme_font_size(font_key))
+			if control.has_meta(metadata_key):
+				var base_size = int(control.get_meta(metadata_key, 0))
+				control.add_theme_font_size_override(font_key, maxi(1, int(round(float(base_size) * text_scale))))
+	for child in node.get_children():
+		_apply_accessibility_to_node(child, text_scale)
 
 func _distortion_icon_texture() -> Texture2D:
 	var value = clampi(int(state.distortion) if state != null else 0, 0, DISTORTION_ICON_MAX_LEVEL)
@@ -5372,7 +5442,7 @@ func _reset_game_scroll_to_top() -> void:
 
 func _animate_reveal() -> void:
 	var speed = _animation_speed()
-	if speed <= 0.0:
+	if not _motion_effects_enabled():
 		for node in reveal_nodes:
 			node.modulate.a = 1.0
 		return
@@ -5390,6 +5460,7 @@ func _refresh_ui() -> void:
 		game_root.visible = false
 		_refresh_background_image()
 		_sync_bgm_context()
+		call_deferred("_apply_accessibility_settings")
 		return
 	_sync_event_choice_confirmation_state()
 	game_root.visible = true
@@ -5462,6 +5533,7 @@ func _refresh_ui() -> void:
 	_refresh_background_image()
 	_apply_screen_layout()
 	_render_actions()
+	call_deferred("_apply_accessibility_settings")
 	_refresh_input_prompt()
 	call_deferred("_ensure_phase_focus")
 	_sync_bgm_context()
@@ -5728,13 +5800,13 @@ func _refresh_backflow_effect() -> void:
 	var speed = _animation_speed()
 	for panel in [battle_panel_node, mobile_battle_panel]:
 		if panel != null and panel.visible:
-			if speed > 0.0:
+			if _flash_effects_enabled():
 				panel.modulate = Color("d98cc6")
 				var flash_tween = create_tween()
 				flash_tween.tween_property(panel, "modulate", Color.WHITE, 0.45 / speed)
 			else:
 				panel.modulate = Color.WHITE
-	if speed <= 0.0:
+	if not _motion_effects_enabled():
 		get_tree().create_timer(2.0).timeout.connect(_hide_backflow_alert.bind(generation))
 		return
 	var alert_tween = create_tween()
@@ -5817,7 +5889,7 @@ func _play_enemy_attack_event(effect_data: Dictionary) -> void:
 		return
 	var hp_damage = int(effect_data.get("hp_damage", 0))
 	var speed = _animation_speed()
-	if speed <= 0.0:
+	if not _motion_effects_enabled():
 		_play_se("se_enemy_attack", -2.0, 0.025)
 		if hp_damage > 0:
 			_play_se("se_hp_damage_player", -1.0, 0.025)
@@ -5928,6 +6000,8 @@ func _play_enemy_defeat_effect(effect_data: Dictionary) -> void:
 	if effect_data.is_empty():
 		return
 	_play_se("se_enemy_defeat", -1.0, 0.035)
+	if not _motion_effects_enabled():
+		return
 	var effect_kind = str(effect_data.get("effect_kind", "common"))
 	var effect_color = Color("a7efff")
 	if effect_kind == "elite":
@@ -6020,7 +6094,7 @@ func _spawn_enemy_defeat_fragments(effect_rect: Rect2, color: Color) -> void:
 		fragment_tween.chain().tween_callback(fragment.queue_free)
 
 func _play_boss_defeat_shake() -> void:
-	if game_root == null or _animation_speed() <= 0.0:
+	if game_root == null or not _motion_effects_enabled():
 		return
 	var origin = game_root.position
 	var duration = 0.035 / _animation_speed()
@@ -6076,7 +6150,7 @@ func _flash_combat_item(target: CanvasItem, flash_color: Color) -> void:
 	if target == null or not target.visible:
 		return
 	var speed = _animation_speed()
-	if speed <= 0.0:
+	if not _flash_effects_enabled():
 		target.modulate = Color.WHITE
 		return
 	var target_control = target as Control

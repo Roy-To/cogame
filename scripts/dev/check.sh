@@ -56,6 +56,7 @@ echo "== Diagnostics and performance budgets =="
 
 echo "== Settings =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/settings_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/accessibility_ui_check.gd
 
 echo "== Corrupt save protection =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/corrupt_save_check.gd

@@ -86,7 +86,7 @@ Route IDs, ending IDs, and statistics keys are stable implementation identifiers
 
 - Config is available from the title overlay, including while a run is active through the title return button.
 - Settings are stored separately from save slots in `user://settings.json` and applied at startup.
-- Supported settings are Master / BGM / SE volume, windowed / fullscreen mode, landscape or portrait window size, animation speed, and repeat-run assist. The Windows-first default is 1280x720; portrait layouts remain available for mobile use and explicit selection.
+- Supported settings are Master / BGM / SE volume, windowed / fullscreen mode, landscape or portrait window size, animation speed, text scale, high contrast, reduced motion, and repeat-run assist. The Windows-first default is 1280x720; portrait layouts remain available for mobile use and explicit selection.
 - Repeat-run assist never changes Loop 1 or Loop 2. From Loop 3 onward it auto-resolves previously seen single-choice events and removes one confirmation step from previously seen branching events; unseen events and first-time main-loop story remain fully visible.
 - From Loop 3 onward, night routes remove at most one repeated common-combat column per night. Elite, boss, treasure, and final gates remain; the skipped common battle's fixed MP reward is credited on night entry.
 - Runtime guarantees `BGM` and `SE` Audio Bus names. Music uses `BGM`; sound effects use `SE`.

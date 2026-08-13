@@ -2,7 +2,7 @@ extends RefCounted
 class_name SettingsManager
 
 const SETTINGS_PATH = "user://settings.json"
-const SETTINGS_VERSION = 3
+const SETTINGS_VERSION = 4
 const WINDOW_SIZES = [
 	"1280x720",
 	"1600x900",
@@ -19,7 +19,10 @@ const DEFAULTS = {
 	"fullscreen": false,
 	"window_size": "1280x720",
 	"animation_speed": 1.0,
-	"repeat_run_assist": true
+	"repeat_run_assist": true,
+	"text_scale": 1.0,
+	"high_contrast": false,
+	"reduced_motion": false
 }
 
 func load_settings() -> Dictionary:
@@ -65,6 +68,10 @@ func normalize(value: Dictionary) -> Dictionary:
 	var animation_speed = float(value.get("animation_speed", result["animation_speed"]))
 	result["animation_speed"] = animation_speed if [0.0, 0.75, 1.0, 1.5, 2.0].has(animation_speed) else float(result["animation_speed"])
 	result["repeat_run_assist"] = bool(value.get("repeat_run_assist", result["repeat_run_assist"]))
+	var text_scale = float(value.get("text_scale", result["text_scale"]))
+	result["text_scale"] = text_scale if [1.0, 1.15, 1.3].has(text_scale) else float(result["text_scale"])
+	result["high_contrast"] = bool(value.get("high_contrast", result["high_contrast"]))
+	result["reduced_motion"] = bool(value.get("reduced_motion", result["reduced_motion"]))
 	result["version"] = SETTINGS_VERSION
 	return result
 
