@@ -87,6 +87,9 @@ COGAME_PIXEL_ART_PROTOTYPE=1 \
 echo "== Ended save navigation =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/ended_new_game_navigation_check.gd
 
+echo "== Title save slots =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/title_slot_presenter_check.gd
+
 echo "== Repeat-run tempo =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/repeat_run_tempo_check.gd
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/run_history_service_check.gd

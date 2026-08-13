@@ -4,6 +4,7 @@ const PhaseRegistry = preload("res://scripts/core/phase_registry.gd")
 const NightRoutePlanner = preload("res://scripts/core/night_route_planner.gd")
 const PhaseActionPresenter = preload("res://scripts/ui/presenters/phase_action_presenter.gd")
 const PhaseCopyPresenter = preload("res://scripts/ui/presenters/phase_copy_presenter.gd")
+const TitleSlotPresenter = preload("res://scripts/ui/presenters/title_slot_presenter.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
 
 var failures = []
@@ -38,6 +39,8 @@ func _check_phase_registry() -> void:
 func _check_phase_presenters() -> void:
 	var action_presenter = PhaseActionPresenter.new()
 	var copy_presenter = PhaseCopyPresenter.new()
+	var title_slot_presenter = TitleSlotPresenter.new()
+	_expect(not title_slot_presenter.can_continue({"has_save": true, "phase": "ended"}), "title presenter owns ended-save Continue policy")
 	var expected_owners = {
 		"event": "story",
 		"day": "day",

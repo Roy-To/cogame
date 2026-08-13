@@ -16,6 +16,7 @@ const RuntimeDiagnosticsClass = preload("res://scripts/core/runtime_diagnostics.
 const PhaseActionPresenterClass = preload("res://scripts/ui/presenters/phase_action_presenter.gd")
 const PhaseCopyPresenterClass = preload("res://scripts/ui/presenters/phase_copy_presenter.gd")
 const RunHistoryPresenterClass = preload("res://scripts/ui/presenters/run_history_presenter.gd")
+const TitleSlotPresenterClass = preload("res://scripts/ui/presenters/title_slot_presenter.gd")
 
 const BG_BASE = Color("09111d")
 const BG_DEEP = Color("132238")
@@ -172,6 +173,7 @@ var phase_command_bus = PhaseCommandBusClass.new()
 var phase_action_presenter = PhaseActionPresenterClass.new()
 var phase_copy_presenter = PhaseCopyPresenterClass.new()
 var run_history_presenter = RunHistoryPresenterClass.new()
+var title_slot_presenter = TitleSlotPresenterClass.new()
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
@@ -4742,20 +4744,13 @@ func _refresh_title_overlay() -> void:
 	_apply_title_progress_visuals()
 	var summaries = save_manager.list_slots()
 	var default_summary = summaries[SaveManagerClass.DEFAULT_SLOT - 1] if summaries.size() >= SaveManagerClass.DEFAULT_SLOT else {}
-	var default_has_save = bool(default_summary.get("has_save", false))
-	var default_can_continue = _save_summary_can_continue(default_summary)
-	var default_ended = default_has_save and str(default_summary.get("phase", "")) == "ended"
+	var quick_actions = title_slot_presenter.quick_actions(default_summary)
 	if title_quick_continue_button != null:
-		title_quick_continue_button.visible = not default_ended
-		title_quick_continue_button.disabled = not default_can_continue
-		if default_can_continue:
-			title_quick_continue_button.tooltip_text = "保存から再開する。"
-		elif default_has_save:
-			title_quick_continue_button.tooltip_text = "エンディング到達済みです。New Game から次のランを始めてください。"
-		else:
-			title_quick_continue_button.tooltip_text = "ロード可能な保存がない。"
+		title_quick_continue_button.visible = bool(quick_actions.get("continue_visible", true))
+		title_quick_continue_button.disabled = bool(quick_actions.get("continue_disabled", true))
+		title_quick_continue_button.tooltip_text = str(quick_actions.get("continue_tooltip", ""))
 	if title_quick_new_button != null:
-		title_quick_new_button.tooltip_text = ("エンディングの記録を保持して、次のランを始める。" if default_ended else "現在の進行を最初から始める。チュートリアル完走などの記録は保持される。")
+		title_quick_new_button.tooltip_text = str(quick_actions.get("new_tooltip", ""))
 	if title_quick_config_button != null:
 		title_quick_config_button.tooltip_text = "音量・表示・演出設定を開く。"
 	if title_achievements_button != null:
@@ -4764,21 +4759,18 @@ func _refresh_title_overlay() -> void:
 		var info = slot_cards[i]
 		var summary = summaries[i]
 		var slot_id = int(summary.get("slot_id", i + 1))
-		var has_save = bool(summary.get("has_save", false))
-		var has_files = bool(summary.get("has_files", has_save))
-		var is_corrupt = bool(summary.get("is_corrupt", false))
-		var can_continue = _save_summary_can_continue(summary)
-		var ended = has_save and str(summary.get("phase", "")) == "ended"
+		var slot_view = title_slot_presenter.slot_view(summary, _phase_title)
+		var can_continue = bool(slot_view.get("can_continue", false))
 		info["slot_tag"].text = "現在プレイ中" if session_active and selected_slot == slot_id else ""
-		info["summary"].text = _slot_summary_text(summary)
-		info["meta"].text = _slot_meta_text(summary)
-		info["body"].text = _slot_body_text(summary)
+		info["summary"].text = str(slot_view.get("summary_text", ""))
+		info["meta"].text = str(slot_view.get("meta_text", ""))
+		info["body"].text = str(slot_view.get("body_text", ""))
 		info["continue"].visible = can_continue
 		info["continue"].disabled = not can_continue
 		info["continue"].tooltip_text = "保存から再開する。" if can_continue else ""
-		info["new"].text = "破損データを置き換える" if is_corrupt else ("ニューゲームを始める" if ended else ("最初から始める" if has_save else "新しく始める"))
-		info["new"].tooltip_text = "破損した保存を削除し、新しいプレイで置き換える。" if is_corrupt else ("現在のラン進行をリセットする。プロフィール記録は保持される。" if has_save else "Day 1 から新しいプレイを始める。")
-		info["delete"].visible = has_files
+		info["new"].text = str(slot_view.get("new_text", ""))
+		info["new"].tooltip_text = str(slot_view.get("new_tooltip", ""))
+		info["delete"].visible = bool(slot_view.get("delete_visible", false))
 		info["delete"].disabled = session_active and selected_slot == slot_id
 		info["delete"].tooltip_text = "現在プレイ中の保存は削除できない。" if info["delete"].disabled else "保存を削除する。"
 
@@ -4823,54 +4815,7 @@ func _apply_title_progress_visuals() -> void:
 		title_version_label.add_theme_constant_override("shadow_offset_y", 1)
 
 func _save_summary_can_continue(summary: Dictionary) -> bool:
-	return bool(summary.get("has_save", false)) and not bool(summary.get("is_corrupt", false)) and str(summary.get("phase", "")) != "ended"
-
-func _slot_summary_text(summary: Dictionary) -> String:
-	if bool(summary.get("is_corrupt", false)):
-		return "保存データが破損しています"
-	if not bool(summary.get("has_save", false)):
-		return "空きスロット"
-	var title = str(summary.get("ending_title", ""))
-	var mode_label = _run_mode_label(summary.get("run_mode", "hard"))
-	if title != "":
-		return "Loop %d / Day %d / %s\nEnding: %s" % [int(summary.get("display_loop", 1)), int(summary.get("day", 1)), mode_label, title]
-	return "Loop %d / Day %d / %s\n%s" % [int(summary.get("display_loop", 1)), int(summary.get("day", 1)), mode_label, _phase_title(str(summary.get("phase", "day")))]
-
-func _slot_meta_text(summary: Dictionary) -> String:
-	if bool(summary.get("is_corrupt", false)):
-		return "メイン保存とバックアップを読み込めません。"
-	if not bool(summary.get("has_save", false)):
-		return "このスロットは未使用。"
-	var updated = int(summary.get("updated_at_unix", 0))
-	var updated_text = _format_timestamp(updated)
-	var pending_backflow_count = int(summary.get("pending_backflow_count", 0))
-	var backflow_text = "逆流値 %d  累計 %d回" % [int(summary.get("st", 0)), int(summary.get("backflow_total_count", 0))]
-	if pending_backflow_count > 0:
-		backflow_text += "  逆流予約 ×%d" % pending_backflow_count
-	return "HP %d/%d  MP %d  記憶接触 %d  %s\n更新: %s" % [
-		int(summary.get("hp", 0)),
-		int(summary.get("max_hp", 0)),
-		int(summary.get("mp", 0)),
-		int(summary.get("touch_count", 0)),
-		backflow_text,
-		updated_text
-	]
-
-func _slot_body_text(summary: Dictionary) -> String:
-	if bool(summary.get("is_corrupt", false)):
-		return "続行はできません。削除するか、明示的に新しいプレイで置き換えてください。"
-	if not bool(summary.get("has_save", false)):
-		return "夢に潜る準備はできている。新規開始で Day 1 から入る。"
-	var last = str(summary.get("last_message", ""))
-	if last == "":
-		last = "前回のログがまだ無い。"
-	return last
-
-func _format_timestamp(unix_time: int) -> String:
-	if unix_time <= 0:
-		return "-"
-	var dt = Time.get_datetime_dict_from_unix_time(unix_time)
-	return "%04d-%02d-%02d %02d:%02d" % [int(dt.year), int(dt.month), int(dt.day), int(dt.hour), int(dt.minute)]
+	return title_slot_presenter.can_continue(summary)
 
 func _show_achievements_panel() -> void:
 	if achievements_overlay == null:
