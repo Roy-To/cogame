@@ -129,6 +129,9 @@ echo "== Card copy presenter =="
 echo "== Battle renderer boundaries =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/battle_renderer_boundary_check.gd
 
+echo "== Battle engine boundaries =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/battle_engine_boundary_check.gd
+
 echo "== Screen view boundaries =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/screen_view_boundary_check.gd
 
