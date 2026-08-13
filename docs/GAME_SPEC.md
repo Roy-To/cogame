@@ -82,6 +82,7 @@ Route IDs, ending IDs, and statistics keys are stable implementation identifiers
 - Failure and instant endings use distinct classifications rather than the generic `Ending` label.
 - Result copy is stored in `data/ending_texts.json` as `result_label` and `result_reason`; stable ending IDs are unchanged.
 - The run summary may show Loop, Day, HP, MP, deck size, relic count, and cumulative Backflow. It must not expose exact hidden Distortion.
+- During main runs, cumulative Backflow is presented as `安定 0–7 / 注意 8–14 / 危険 15–24 / 臨界 25+`. At `7`, `14`, and `24`, the HUD warns that the next Backflow crosses a risk boundary. Labels describe ending pressure without revealing route names or hidden Distortion conditions. The fixed-ending tutorial keeps a plain cumulative count.
 - The ending summary records focused active playtime and displays total, battle, and story/choice time. Title and Config time are excluded; frame hitches contribute at most 0.5 seconds per frame.
 - The profile retains up to 100 completed-run telemetry entries. The ending summary compares average active time and battle count for Loop 2 versus Loop 3+ when those samples exist. Config shows both averages with sample counts and the five most recent completed runs, including loop, ending, active time, and battle count.
 

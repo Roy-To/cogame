@@ -129,6 +129,11 @@ func _capture() -> void:
 		scene.state.tutorial_mode = true
 		scene.state.loop_index = 1
 		scene._refresh_ui()
+	if OS.has_environment("COGAME_CAPTURE_BACKFLOW_TOTAL") and scene != null and scene.state != null:
+		scene.state.tutorial_mode = false
+		scene.state.loop_index = maxi(2, scene.state.loop_index)
+		scene.state.backflow_total_count = maxi(0, int(OS.get_environment("COGAME_CAPTURE_BACKFLOW_TOTAL")))
+		scene._refresh_ui()
 	if OS.get_environment("COGAME_CAPTURE_HISTORY_SAMPLE") == "1" and scene != null and scene.state != null and scene.director != null:
 		scene.state.run_mode = "normal"
 		scene.state.retire_count = 2

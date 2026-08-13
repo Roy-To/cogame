@@ -3418,7 +3418,7 @@ func _update_landscape_pixel_hud(hud: Dictionary, title_text: String) -> void:
 		resource_values["hp"].text = "%d/%d" % [state.hp, state.max_hp]
 		resource_values["mp"].text = str(state.mp)
 		resource_values["backflow"].text = "%d/100" % state.st
-		resource_values["count"].text = str(state.backflow_total_count)
+		resource_values["count"].text = _backflow_compact_count_text()
 	var distortion_icon = hud.get("distortion_icon")
 	if distortion_icon != null:
 		distortion_icon.texture = _distortion_icon_texture()
@@ -5157,8 +5157,85 @@ func _st_tooltip_text() -> String:
 	var value = int(state.st) if state != null else 0
 	var pending = int(state.pending_backflow_count) if state != null else 0
 	var pending_text = "\n逆流予約 ×%d：次の戦闘開始時に発生します。" % pending if pending > 0 else ""
-	var total = int(state.backflow_total_count) if state != null else 0
-	return "逆流値 %d/100　累計 %d回\n100に達すると100消費して逆流が1回発生します。\nターン終了時、持ち越さず失うEN × Dayだけ増加します。%s" % [value, total, pending_text]
+	return "逆流値 %d/100　%s\n100に達すると100消費して逆流が1回発生します。\nターン終了時、持ち越さず失うEN × Dayだけ増加します。%s\n\n%s" % [value, _backflow_cumulative_text(), pending_text, _backflow_count_tooltip()]
+
+func _backflow_risk_thresholds() -> Dictionary:
+	var defaults = {"stable_max": 7, "caution_max": 14, "danger_max": 24, "critical_min": 25}
+	if director == null or director.data == null:
+		return defaults
+	var rules = _ensure_dict(director.data.ending_rules)
+	var routes = _ensure_dict(rules.get("routes", {}))
+	var true_route = _ensure_dict(routes.get("true", {}))
+	var normal_route = _ensure_dict(routes.get("normal", {}))
+	var fiction_route = _ensure_dict(routes.get("fiction", {}))
+	var backflow_rules = _ensure_dict(rules.get("backflow", {}))
+	var values = [
+		true_route.get("backflow_max", defaults["stable_max"]),
+		normal_route.get("backflow_max", defaults["caution_max"]),
+		fiction_route.get("backflow_max", defaults["danger_max"]),
+		backflow_rules.get("bad_min", defaults["critical_min"])
+	]
+	for value in values:
+		if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+			return defaults
+	var stable_max = int(values[0])
+	var caution_max = int(values[1])
+	var danger_max = int(values[2])
+	var critical_min = int(values[3])
+	if stable_max < 0 or caution_max <= stable_max or danger_max <= caution_max or critical_min != danger_max + 1:
+		return defaults
+	return {"stable_max": stable_max, "caution_max": caution_max, "danger_max": danger_max, "critical_min": critical_min}
+
+func _backflow_risk_state(count: int = -1) -> Dictionary:
+	var total = maxi(0, int(state.backflow_total_count) if count < 0 and state != null else count)
+	if state != null and bool(state.tutorial_mode):
+		return {"id": "tutorial", "label": "", "color": TEXT_MUTE, "next_threshold": -1, "next_label": "", "remaining": -1}
+	var thresholds = _backflow_risk_thresholds()
+	var stable_max = int(thresholds["stable_max"])
+	var caution_max = int(thresholds["caution_max"])
+	var danger_max = int(thresholds["danger_max"])
+	if total <= stable_max:
+		return {"id": "stable", "label": "安定", "color": TEAL, "next_threshold": stable_max + 1, "next_label": "注意", "remaining": stable_max + 1 - total}
+	if total <= caution_max:
+		return {"id": "caution", "label": "注意", "color": GOLD, "next_threshold": caution_max + 1, "next_label": "危険", "remaining": caution_max + 1 - total}
+	if total <= danger_max:
+		return {"id": "danger", "label": "危険", "color": RED, "next_threshold": danger_max + 1, "next_label": "臨界", "remaining": danger_max + 1 - total}
+	return {"id": "critical", "label": "臨界", "color": Color("d98cc6"), "next_threshold": -1, "next_label": "", "remaining": -1}
+
+func _backflow_cumulative_text(count: int = -1) -> String:
+	var total = maxi(0, int(state.backflow_total_count) if count < 0 and state != null else count)
+	var text = "累計%d回" % total
+	var risk = _backflow_risk_state(total)
+	if str(risk.get("label", "")) == "":
+		return text
+	text += "　%s" % str(risk.get("label", ""))
+	if int(risk.get("remaining", -1)) == 1:
+		text += "・あと1回で%s" % str(risk.get("next_label", ""))
+	return text
+
+func _backflow_compact_count_text(count: int = -1) -> String:
+	var total = maxi(0, int(state.backflow_total_count) if count < 0 and state != null else count)
+	var risk = _backflow_risk_state(total)
+	if str(risk.get("label", "")) == "":
+		return str(total)
+	var text = "%d %s" % [total, str(risk.get("label", ""))]
+	if int(risk.get("remaining", -1)) == 1:
+		text += "・残1"
+	return text
+
+func _backflow_count_tooltip() -> String:
+	var base = "逆流の累計発生回数\nこの周回で逆流が発生した合計回数です。"
+	if state != null and bool(state.tutorial_mode):
+		return base
+	var thresholds = _backflow_risk_thresholds()
+	var stable_max = int(thresholds["stable_max"])
+	var caution_max = int(thresholds["caution_max"])
+	var danger_max = int(thresholds["danger_max"])
+	var text = "%s\n本編では累計回数が結末の方向に影響します。\n安定 0–%d / 注意 %d–%d / 危険 %d–%d / 臨界 %d以上" % [base, stable_max, stable_max + 1, caution_max, caution_max + 1, danger_max, danger_max + 1]
+	var risk = _backflow_risk_state()
+	if int(risk.get("remaining", -1)) == 1:
+		text += "\nあと1回の逆流で「%s」に入ります。" % str(risk.get("next_label", ""))
+	return text
 
 func _resource_tooltip_text(metric_id: String) -> String:
 	match metric_id:
@@ -5171,7 +5248,7 @@ func _resource_tooltip_text(metric_id: String) -> String:
 		"backflow":
 			return "逆流値\n100に達すると100消費して逆流が1回発生します。\nターン終了時、持ち越さず失うEN × Dayだけ増加します。"
 		"backflow_count":
-			return "逆流の累計発生回数\nこの周回で逆流が発生した合計回数です。"
+			return _backflow_count_tooltip()
 		"block":
 			return "ブロック\n受けるダメージを軽減し、基本的に次のターンへ持ち越しません。"
 	return ""
@@ -5179,7 +5256,7 @@ func _resource_tooltip_text(metric_id: String) -> String:
 func _backflow_status_text() -> String:
 	if state == null:
 		return "逆流 0/100"
-	var text = "逆流 %d/100 累計%d回" % [state.st, state.backflow_total_count]
+	var text = "逆流 %d/100 %s" % [state.st, _backflow_cumulative_text()]
 	if state.pending_backflow_count > 0:
 		text += " 予約×%d" % state.pending_backflow_count
 	return text
@@ -5444,7 +5521,7 @@ func _refresh_ui() -> void:
 	_set_header_resource_value("hp", "%d/%d" % [state.hp, state.max_hp])
 	_set_header_resource_value("mp", str(state.mp))
 	_set_header_resource_value("energy", "%d/%d" % [_current_energy_for_ui(), _max_energy_for_ui()])
-	_set_header_resource_value("backflow", "%d/100  累計%d回" % [state.st, state.backflow_total_count])
+	_set_header_resource_value("backflow", "%d/100  %s" % [state.st, _backflow_cumulative_text()])
 	var energy_metric = _ensure_dict(header_resource_values.get("energy", {}))
 	var energy_panel = energy_metric.get("panel")
 	if energy_panel != null:
@@ -5459,7 +5536,7 @@ func _refresh_ui() -> void:
 	_refresh_enemy_defeat_effect()
 
 	_update_metric(hp_metric, state.hp, state.max_hp, "%d / %d" % [state.hp, state.max_hp])
-	var backflow_value_text = "%d / 100  累計 %d回" % [state.st, state.backflow_total_count]
+	var backflow_value_text = "%d / 100  %s" % [state.st, _backflow_cumulative_text()]
 	if state.pending_backflow_count > 0:
 		backflow_value_text += "  予約 ×%d" % state.pending_backflow_count
 	_update_metric(st_metric, state.st, 100, backflow_value_text)
@@ -5476,6 +5553,7 @@ func _refresh_ui() -> void:
 	_refresh_collection_panel()
 	_refresh_scene_panel()
 	_refresh_battle_panel()
+	_apply_backflow_risk_presentation()
 	_refresh_event_choice_previews()
 	_refresh_backflow_effect()
 	_refresh_book_completion_effect()
@@ -5657,6 +5735,36 @@ func _set_header_resource_value(metric_id: String, text_value: String) -> void:
 	var value = metric.get("value")
 	if value != null:
 		value.text = text_value
+
+func _apply_backflow_risk_presentation() -> void:
+	if state == null:
+		return
+	var risk = _backflow_risk_state()
+	var color = risk.get("color", TEXT_MUTE)
+	var tooltip = _backflow_count_tooltip()
+	var header_metric = _ensure_dict(header_resource_values.get("backflow", {}))
+	var header_panel = header_metric.get("panel")
+	var header_value = header_metric.get("value")
+	if header_panel != null:
+		header_panel.tooltip_text = tooltip
+	if header_value != null:
+		header_value.tooltip_text = tooltip
+		header_value.add_theme_color_override("font_color", color)
+	if not st_metric.is_empty():
+		var metric_value = st_metric.get("value")
+		if metric_value != null:
+			metric_value.add_theme_color_override("font_color", color)
+	for hud_variant in [landscape_night_hud, landscape_day_hud, landscape_adv_hud, landscape_action_hud]:
+		var hud = _ensure_dict(hud_variant)
+		var count_label = _ensure_dict(hud.get("resource_values", {})).get("count")
+		if count_label != null:
+			count_label.tooltip_text = tooltip
+			count_label.add_theme_color_override("font_color", color)
+	if not landscape_battle_resource_values.is_empty():
+		var battle_count_label = landscape_battle_resource_values.get("count")
+		if battle_count_label != null:
+			battle_count_label.tooltip_text = tooltip
+			battle_count_label.add_theme_color_override("font_color", color)
 
 func _sync_card_delete_overlay() -> void:
 	if state != null and state.phase == "card_delete":
@@ -8415,12 +8523,12 @@ func _render_mobile_battle() -> void:
 				alive_enemy_count += 1
 		landscape_battle_title_label.text = "BATTLE // %s" % (_battle_enemy_group_label() if alive_enemy_count <= 1 else "敵編成 ×%d" % alive_enemy_count)
 	if landscape_battle_resource_label != null:
-		landscape_battle_resource_label.text = "HP %d/%d   ◆ MP %d   ◉ 逆流 %d/100   ↻ %d" % [
+		landscape_battle_resource_label.text = "HP %d/%d   ◆ MP %d   ◉ 逆流 %d/100   ↻ %s" % [
 			state.hp,
 			state.max_hp,
 			state.mp,
 			state.st,
-			state.backflow_total_count
+			_backflow_compact_count_text()
 		]
 	if landscape_battle_meta_label != null:
 		landscape_battle_meta_label.text = "LOOP %d  DAY %d" % [_display_loop_number(), state.day]
@@ -8428,7 +8536,7 @@ func _render_mobile_battle() -> void:
 		landscape_battle_resource_values["hp"].text = "%d/%d" % [state.hp, state.max_hp]
 		landscape_battle_resource_values["mp"].text = str(state.mp)
 		landscape_battle_resource_values["backflow"].text = "%d/100" % state.st
-		landscape_battle_resource_values["count"].text = str(state.backflow_total_count)
+		landscape_battle_resource_values["count"].text = _backflow_compact_count_text()
 	if landscape_battle_distortion_icon != null:
 		landscape_battle_distortion_icon.texture = _distortion_icon_texture()
 		landscape_battle_distortion_icon.tooltip_text = _distortion_icon_tooltip()

@@ -204,6 +204,8 @@ done
 
 capture phases history_config day COGAME_CAPTURE_HISTORY_SAMPLE=1
 capture phases history_ended ended COGAME_CAPTURE_HISTORY_SAMPLE=1
+capture phases backflow_14 day COGAME_CAPTURE_BACKFLOW_TOTAL=14
+capture phases backflow_15 battle COGAME_CAPTURE_BACKFLOW_TOTAL=15
 
 capture battle hand1_enemy1 battle \
   COGAME_CAPTURE_HAND_SIZE=1 COGAME_CAPTURE_ENEMY_COUNT=1
@@ -246,7 +248,7 @@ script_check landscape_card_play res://scripts/dev/pixel_landscape_interaction_c
 journey_check normal_release_journey COGAME_PIXEL_ART_PROTOTYPE=0
 journey_check pixel_release_journey COGAME_PIXEL_ART_PROTOTYPE=1
 
-expected_count=$((${#PHASES[@]} + ${#BATTLE_CASES[@]} + ${#REGRESSION_CASES[@]} + 2))
+expected_count=$((${#PHASES[@]} + ${#BATTLE_CASES[@]} + ${#REGRESSION_CASES[@]} + 4))
 actual_count=$(find "${OUTPUT_DIR}/phases" "${OUTPUT_DIR}/battle" "${OUTPUT_DIR}/regression" -type f -name '*.png' | wc -l | tr -d ' ')
 if [[ "${actual_count}" -ne "${expected_count}" ]]; then
   echo "Expected ${expected_count} screenshots, found ${actual_count}." >&2

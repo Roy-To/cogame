@@ -84,6 +84,9 @@ echo "== Header distortion icon =="
 COGAME_PIXEL_ART_PROTOTYPE=1 \
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/header_distortion_icon_check.gd
 
+echo "== Backflow risk visibility =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/backflow_risk_ui_check.gd
+
 echo "== Ended save navigation =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/ended_new_game_navigation_check.gd
 
