@@ -14,7 +14,8 @@ func build(phase: String, host) -> Array:
 		"relic_reward":
 			var relic_actions = []
 			for i in range(host.state.pending_relic_choices.size()):
-				var relic = host.state.pending_relic_choices[i]
+				var choice = host._ensure_dict(host.state.pending_relic_choices[i])
+				var relic = host.director.data.get_relic(str(choice.get("id", "")))
 				var rarity = str(relic.get("rarity", "common"))
 				relic_actions.append(host._option_list_action(str(relic.get("name", "Unknown")), str(relic.get("desc", "")), "pick_relic", str(i), host._tone_for_rarity(rarity), host._relic_image_path(relic), rarity.to_upper()))
 			return relic_actions

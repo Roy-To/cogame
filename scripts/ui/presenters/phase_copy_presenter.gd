@@ -33,7 +33,7 @@ func scene_detail(host) -> String:
 				return "記録ノートを開いてデッキを整理する。MP を使ってカード、削除、強化、レリックを扱える。"
 			return "MP を使ってカード購入、削除、強化、レリック購入ができる。"
 		"relic_reward":
-			return "エリート報酬。候補からレリックを 1 つ選ぶ。"
+			return "レリックは取得するまで選び直せる。"
 		"memory_choice":
 			return host._memory_choice_detail_text()
 		"ended":
@@ -55,7 +55,7 @@ func action_hint(host) -> String:
 				return "1周目も分岐あり。2周目以降は同じ系統のマスで 1 列ぶん長くなる。"
 			return "金枠のノードが現在の分岐候補。左のルート図を直接押すか、下の候補ボタンから進める。"
 		"rest":
-			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強。"
+			return "選べるのは1つ。削除をやめたり、カードを見送ったりしても小休止は終了します。"
 		"battle":
 			if not host.card_forecast.enemy_hint.is_empty():
 				return host.card_forecast.enemy_hint
@@ -67,9 +67,7 @@ func action_hint(host) -> String:
 		"card_reward":
 			return "候補を押すと拡大表示。内容を確認してから取得するか、見送る。"
 		"relic_reward":
-			if str(host.state.pending_return_phase) == "__boss_memory__":
-				return "Day2 / Day4 / Day6 ボス報酬。各プールから抽選された 3択から 1 つ選ぶ。"
-			return "エリート報酬。レリックを 1 つ選ぶ。"
+			return host.director.narrative_text()
 		"memory_choice":
 			return "ボス勝利後の分岐。封じると安定、触れると伸びるが逆流しやすい。"
 	return "画面下のボタンから現在フェーズの処理を進める。"

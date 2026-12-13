@@ -1,5 +1,7 @@
 extends RefCounted
 
+const DIRECTIONS = {"ui_left": SIDE_LEFT, "ui_up": SIDE_TOP, "ui_right": SIDE_RIGHT, "ui_down": SIDE_BOTTOM}
+
 # Only the foremost dialog may receive shortcuts. Leave its own GUI events
 # to Godot, including scrolling and activation of focused controls.
 static func _active_overlay(host) -> Control:
@@ -13,6 +15,8 @@ static func route(host, event: InputEvent) -> void:
 		host.call_deferred("_ensure_phase_focus")
 		host._refresh_input_prompt()
 		host.card_forecast.input_changed()
+		if host.deck_overlay.visible:
+			host.deck_controller.update_card_focus()
 	var overlay = _active_overlay(host)
 	if overlay != null:
 		_reset_main_touch_scroll(host)
@@ -58,6 +62,9 @@ static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 		elif _is_release(event):
 			host.deck_preview_text_scroll_active = false
 		return
+	elif _navigate_dialog(host, overlay, event):
+		host.get_viewport().set_input_as_handled()
+		return
 	elif event.is_action_pressed("game_confirm") or event.is_action_pressed("ui_accept"):
 		var focused = host.get_viewport().gui_get_focus_owner()
 		if focused != null and overlay.is_ancestor_of(focused) and focused.is_visible_in_tree():
@@ -67,6 +74,52 @@ static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 	else:
 		return
 	host.get_viewport().set_input_as_handled()
+
+# Focus can otherwise escape to cards or phase buttons behind the dialog.
+static func _navigate_dialog(host, overlay: Control, event: InputEvent) -> bool:
+	if overlay not in [host.deck_overlay, host.deck_preview_overlay, host.relic_detail_overlay]:
+		return false
+	var side = -1
+	for direction in DIRECTIONS:
+		if event.is_action_pressed(direction, true):
+			side = DIRECTIONS[direction]
+			break
+	var forward = event.is_action_pressed("ui_focus_next", true, true)
+	var back = event.is_action_pressed("ui_focus_prev", true)
+	if side < 0 and not forward and not back:
+		return false
+	var focused = host.get_viewport().gui_get_focus_owner()
+	if focused == null or not overlay.is_ancestor_of(focused):
+		_focus_dialog(host, overlay)
+		return true
+	if overlay == host.deck_overlay:
+		var next: Control
+		if side >= 0:
+			next = focused.find_valid_focus_neighbor(side)
+		else:
+			next = focused.find_next_valid_focus() if forward else focused.find_prev_valid_focus()
+		if next != null and overlay.is_ancestor_of(next):
+			next.grab_focus()
+		elif forward or back:
+			if back and not host.deck_card_buttons.is_empty():
+				host.deck_card_buttons.back().grab_focus()
+			else:
+				host.deck_close_button.grab_focus()
+		return true
+	var buttons = [host.deck_preview_close_button, host.deck_preview_delete_button, host.deck_preview_reward_button]
+	if overlay == host.relic_detail_overlay:
+		buttons = [host.relic_purchase_button, host.relic_reward_button, host.relic_detail_close_button]
+	for button in buttons:
+		if button != focused and button.is_visible_in_tree() and not button.disabled:
+			button.grab_focus()
+			break
+	return true
+
+static func _focus_dialog(host, overlay: Control) -> void:
+	if overlay == host.relic_detail_overlay:
+		host.relic_detail_close_button.grab_focus()
+	elif overlay in [host.deck_overlay, host.deck_preview_overlay]:
+		host.deck_controller.focus_default()
 
 static func _handle_semantic_input(host, event: InputEvent) -> bool:
 	if not host.session_active or host.state == null or host.director == null:
@@ -101,6 +154,10 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 		host._on_deck_button_pressed()
 		host.get_viewport().set_input_as_handled()
 		return true
+	if event.is_action_pressed("game_cancel") and host.event_choice_confirm_index >= 0 and host.mobile_event_choice_preview.panel.is_visible_in_tree():
+		host._on_mobile_event_choice_back_pressed()
+		host.get_viewport().set_input_as_handled()
+		return true
 	if event.is_action_pressed("game_cancel") and host._story_pagination_active() and host.story_paginator.has_previous():
 		host._change_story_page(-1)
 		host.get_viewport().set_input_as_handled()
@@ -119,9 +176,14 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 	return false
 
 static func ensure_phase_focus(host) -> void:
-	if not host.input_mode_manager.uses_focus_navigation() or not host.session_active or _active_overlay(host) != null:
+	if not host.input_mode_manager.uses_focus_navigation() or not host.session_active:
 		return
 	var focused = host.get_viewport().gui_get_focus_owner()
+	var overlay = _active_overlay(host)
+	if overlay != null:
+		if focused == null or not overlay.is_ancestor_of(focused):
+			_focus_dialog(host, overlay)
+		return
 	if focused is Control and focused.is_visible_in_tree() and focused.focus_mode != Control.FOCUS_NONE:
 		if not (focused is BaseButton) or not focused.disabled:
 			return

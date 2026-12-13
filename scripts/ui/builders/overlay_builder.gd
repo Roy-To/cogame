@@ -139,6 +139,14 @@ static func build_relic_detail_popup(host) -> void:
 	host.relic_detail_description_label.add_theme_color_override("font_color", host.TEXT_SOFT)
 	box.add_child(host.relic_detail_description_label)
 
+	host.relic_detail_forecast_label = Label.new()
+	host.relic_detail_forecast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host.relic_detail_forecast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	host.relic_detail_forecast_label.add_theme_font_size_override("font_size", 18)
+	host.relic_detail_forecast_label.add_theme_color_override("font_color", host.TEAL)
+	host.relic_detail_forecast_label.hide()
+	box.add_child(host.relic_detail_forecast_label)
+
 	host.relic_purchase_button = Button.new()
 	host.relic_purchase_button.custom_minimum_size = Vector2(280, 52)
 	host.relic_purchase_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -149,11 +157,22 @@ static func build_relic_detail_popup(host) -> void:
 	host.relic_purchase_button.hide()
 	box.add_child(host.relic_purchase_button)
 
+	host.relic_reward_button = Button.new()
+	host.relic_reward_button.text = "このレリックを取得"
+	host.relic_reward_button.custom_minimum_size = Vector2(280, 52)
+	host.relic_reward_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	host.relic_reward_button.pressed.connect(host.relic_preview.confirm.bind(host))
+	UiStyles.style_button(host, host.relic_reward_button, "memory")
+	host.relic_reward_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host.relic_reward_button.add_theme_font_size_override("font_size", 16)
+	host.relic_reward_button.hide()
+	box.add_child(host.relic_reward_button)
+
 	var close_button = Button.new()
+	host.relic_detail_close_button = close_button
 	close_button.text = "閉じる"
 	close_button.custom_minimum_size = Vector2(180, 46)
 	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close_button.pressed.connect(host._hide_relic_detail_popup)
 	UiStyles.style_button(host, close_button, "neutral")
@@ -242,7 +261,7 @@ static func build_deck_overlay(host) -> void:
 	host.deck_close_button = Button.new()
 	host.deck_close_button.text = "閉じる"
 	host.deck_close_button.custom_minimum_size = Vector2(132, 56)
-	host.deck_close_button.focus_mode = Control.FOCUS_NONE
+	host.deck_close_button.focus_mode = Control.FOCUS_ALL
 	UiStyles.style_button(host, host.deck_close_button, "neutral")
 	host.deck_close_button.pressed.connect(host._on_deck_overlay_close_pressed)
 	header.add_child(host.deck_close_button)
@@ -260,6 +279,7 @@ static func build_deck_overlay(host) -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
 	box.add_child(scroll)
 
 	host.deck_canvas = Control.new()

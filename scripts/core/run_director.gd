@@ -373,14 +373,18 @@ func enter_night_node(index: int) -> void:
 		"final":
 			ending_service.enter_finale()
 
+func rest_heal_amount() -> int:
+	var ratio = 0.3 + battle_traits.relic_bonus_float_total("rest_heal_ratio_add")
+	var recovery = maxi(6, ceili(float(state.max_hp) * ratio))
+	return mini(recovery, maxi(0, state.max_hp - state.hp))
+
 func resolve_rest(option: String) -> void:
 	if state.phase != "rest":
 		return
 	match option:
 		"heal":
-			var heal_ratio = 0.3 + battle_traits.relic_bonus_float_total("rest_heal_ratio_add")
-			var heal_amount = maxi(6, int(ceil(float(state.max_hp) * heal_ratio)))
-			state.hp = mini(state.max_hp, state.hp + heal_amount)
+			var heal_amount = rest_heal_amount()
+			state.hp += heal_amount
 			state.log_event("小休止で HP +%d。" % heal_amount)
 			_advance_after_node()
 		"delete":
@@ -1829,13 +1833,12 @@ func _spend_mp(cost: int, label: String) -> bool:
 	state.log_event("%s に MP %d を使った。" % [label, cost])
 	return true
 
-func _consume_reward_choice_bonus() -> int:
-	var bonus = state.reward_choice_bonus
-	state.reward_choice_bonus = 0
-	return bonus
+func preview_reward_choice_count(base: int = 3) -> int:
+	return base + state.reward_choice_bonus + battle_traits.relic_bonus_total("card_reward_choice_add")
 
 func _reward_choice_count(base: int) -> int:
-	var count = base + _consume_reward_choice_bonus() + battle_traits.relic_bonus_total("card_reward_choice_add")
+	var count = preview_reward_choice_count(base)
+	state.reward_choice_bonus = 0
 	return count
 
 func _apply_relic_battle_end_effects(include_win_effects: bool = false) -> void:

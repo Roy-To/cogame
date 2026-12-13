@@ -12,6 +12,8 @@ var deck_preview_text_scroll_start_value = 0.0
 
 var host
 var filters
+var deck_origin: Control
+var preview_origin: Control
 
 func build_filters(box: VBoxContainer) -> void:
 	filters = preload("res://scripts/ui/deck_filters.gd").new()
@@ -28,6 +30,8 @@ func show_deck_overlay() -> void:
 	_open_overlay("deck")
 
 func _open_overlay(source: String) -> void:
+	if not host.deck_overlay.visible:
+		deck_origin = host.get_viewport().gui_get_focus_owner()
 	host.deck_overlay_source = source
 	_restore_deck_preview_parent()
 	deck_delete_mode = host.state.phase == "card_delete"
@@ -39,6 +43,32 @@ func _open_overlay(source: String) -> void:
 	host.deck_overlay.move_to_front()
 	host.deck_overlay.visible = true
 	update_deck_button_state()
+	focus_default()
+
+func focus_default() -> void:
+	if not host.input_mode_manager.uses_focus_navigation():
+		return
+	if host.deck_preview_overlay.is_visible_in_tree():
+		if host.deck_preview_reward_button.visible:
+			host.deck_preview_reward_button.grab_focus()
+		elif deck_upgrade_mode and host.deck_preview_delete_button.visible:
+			host.deck_preview_delete_button.grab_focus()
+		else:
+			# Require an explicit move before a destructive removal.
+			host.deck_preview_close_button.grab_focus()
+	elif host.deck_overlay.is_visible_in_tree():
+		if host.deck_card_buttons.is_empty():
+			host.deck_close_button.grab_focus()
+		else:
+			host.deck_card_buttons[0].grab_focus()
+
+func _restore_focus(origin: Control) -> void:
+	if not host.input_mode_manager.uses_focus_navigation():
+		return
+	if is_instance_valid(origin) and origin.is_visible_in_tree() and not (origin is Button and origin.disabled):
+		origin.grab_focus()
+	else:
+		host.call_deferred("_ensure_phase_focus")
 
 func hide_deck_overlay() -> void:
 	if host.deck_overlay != null and host.deck_overlay.visible:
@@ -54,7 +84,10 @@ func hide_deck_overlay() -> void:
 	deck_delete_selected_choice = -1
 	deck_upgrade_selected_choice = -1
 	host.card_reward_preview_choice = -1
+	preview_origin = null
 	update_deck_button_state()
+	_restore_focus(deck_origin)
+	deck_origin = null
 
 func on_deck_button_pressed() -> void:
 	if host.deck_overlay != null and host.deck_overlay.visible and host.deck_overlay_source == "deck":
@@ -91,19 +124,26 @@ func battle_pile_cards(pile_kind: String) -> Array:
 	return host._ensure_array(host.state.battle.get(pile_key, []))
 
 func on_deck_overlay_close_pressed() -> void:
-	if deck_delete_mode and host.director != null and host.state != null and host.state.phase == "card_delete":
-		host._execute_phase_command({"cmd": "cancel_delete"})
-		host.director.save_run()
+	var action = ""
+	if host.director != null and host.state != null:
+		if deck_delete_mode and host.state.phase == "card_delete":
+			action = "delete"
+		elif deck_upgrade_mode and host.state.phase == "card_upgrade":
+			action = "upgrade"
+	if action.is_empty():
 		hide_deck_overlay()
-		host._refresh_ui()
 		return
-	if deck_upgrade_mode and host.director != null and host.state != null and host.state.phase == "card_upgrade":
-		host._execute_phase_command({"cmd": "cancel_upgrade"})
-		host.director.save_run()
-		hide_deck_overlay()
-		host._refresh_ui()
-		return
+	host._execute_phase_command({"cmd": "cancel_" + action})
+	host.director.save_run()
 	hide_deck_overlay()
+	host._refresh_ui()
+	# The shop grid reparents its buttons on refresh, losing the old focus.
+	if host.state.phase == "shop" and host.input_mode_manager.uses_focus_navigation():
+		var option = "remove" if action == "delete" else "upgrade"
+		for i in range(host.current_actions.size()):
+			if host.current_actions[i].arg == option and not host.action_buttons[i].disabled:
+				host.action_buttons[i].grab_focus()
+				break
 
 func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 	var scroll = host.deck_canvas.get_parent()
@@ -168,7 +208,9 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 			button.size = card_size
 			button.custom_minimum_size = card_size
 			button.z_index = card_index + 1
-			button.focus_mode = Control.FOCUS_NONE
+			button.set_meta("stack_order", button.z_index)
+			button.focus_entered.connect(update_card_focus)
+			button.focus_exited.connect(button.set_z_index.bind(button.z_index))
 			button.tooltip_text = host._battle_card_tooltip(card)
 			button.set_meta("deck_card", card.duplicate(true))
 			button.set_meta("deck_cost", cost)
@@ -176,6 +218,11 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 			host._style_button(button, host._battle_card_tone(card))
 			button.pressed.connect(_show_deck_card_preview.bind(card.duplicate(true), int(card.get("_deck_choice_index", -1))))
 			host.deck_canvas.add_child(button)
+			# Overlapping cards are not geometric neighbors to Godot.
+			if card_index > 0:
+				var above = host.deck_card_buttons.back()
+				above.focus_neighbor_bottom = above.get_path_to(button)
+				button.focus_neighbor_top = button.get_path_to(above)
 			var visual = host._attach_card_visual(button, false)
 			host._render_card_visual(visual, card, false)
 			host.deck_card_buttons.append(button)
@@ -201,11 +248,16 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 	host.deck_summary_label.text = "%s  全%d枚" % [source_title, total]
 	if filters.selected_type != null or filters.selected_cost != null:
 		host.deck_summary_label.text += "   %d枚表示" % cards.size()
-	host.deck_hint_label.text = "カードを選ぶと拡大します。内容を確認してから『このカードを削除』を押してください。" if deck_delete_mode else ("未強化カードから1枚選び、内容を確認して強化してください。キャンセルすると前の画面へ戻ります。" if deck_upgrade_mode else "種類とコストを組み合わせて絞り込めます。カードを押すと拡大します。")
+	host.deck_hint_label.text = "種類とコストを組み合わせて絞り込めます。カードを押すと拡大します。"
 	if deck_delete_mode:
+		host.deck_hint_label.text = "カードを選んで拡大し、内容を確認してから削除してください。"
 		host.deck_close_button.text = "削除をやめる"
 		host.deck_close_button.disabled = false
 	elif deck_upgrade_mode:
+		host.deck_hint_label.text = "未強化カードを選び、強化前後の効果を比べられます。"
+		if host.state.pending_return_phase == "shop" and host.state.flags.get("shop_upgrade_used_this_visit", false):
+			var cost = int(host.director.data.run_config.get("shop", {}).get("upgrade_cost_mp", 2))
+			host.deck_hint_label.text = "残り %d MP。キャンセルすると強化費用の %d MP が戻ります。" % [host.state.mp, cost]
 		host.deck_close_button.text = "キャンセル"
 		host.deck_close_button.disabled = false
 	elif host.deck_overlay_source in ["draw", "discard", "exhaust"]:
@@ -214,6 +266,14 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 	else:
 		host.deck_close_button.text = "閉じる"
 		host.deck_close_button.disabled = false
+
+func update_card_focus() -> void:
+	var button = host.get_viewport().gui_get_focus_owner()
+	if button == null or not button.has_meta("stack_order"):
+		return
+	# Raise the selected card only while navigating with keys or a pad.
+	# Pointer hit-testing still uses the original overlapped order.
+	button.z_index = host.deck_card_buttons.size() + 1 if host.input_mode_manager.uses_focus_navigation() else button.get_meta("stack_order")
 
 func _deck_card_less(a, b) -> bool:
 	var card_a = host._ensure_dict(a)
@@ -235,6 +295,7 @@ func _deck_card_type_order(card_type: String) -> int:
 	return {"attack": 0, "skill": 1, "power": 2}.get(card_type, 3)
 
 func _show_deck_card_preview(card: Dictionary, deck_choice_index: int = -1) -> void:
+	preview_origin = host.get_viewport().gui_get_focus_owner()
 	deck_delete_selected_choice = deck_choice_index if deck_delete_mode else -1
 	deck_upgrade_selected_choice = deck_choice_index if deck_upgrade_mode else -1
 	_configure_deck_preview_comparison(deck_upgrade_mode)
@@ -245,12 +306,19 @@ func _show_deck_card_preview(card: Dictionary, deck_choice_index: int = -1) -> v
 	if host.deck_preview_delete_button != null:
 		host.deck_preview_delete_button.visible = (deck_delete_mode and deck_delete_selected_choice >= 0) or (deck_upgrade_mode and deck_upgrade_selected_choice >= 0)
 		var remove_cost = host.state.pending_shop_remove_cost if host.state != null else -1
-		host.deck_preview_delete_button.text = "このカードを強化" if deck_upgrade_mode else ("MP %dでこのカードを削除" % remove_cost if remove_cost > 0 else "このカードを削除")
-		host._style_button(host.deck_preview_delete_button, "shop" if deck_upgrade_mode else "danger")
+		var confirm = host.deck_preview_delete_button
+		confirm.text = "このカードを強化" if deck_upgrade_mode else "このカードを削除"
+		if deck_delete_mode and remove_cost >= 0:
+			var price = "無料" if remove_cost == 0 else "%d MP" % remove_cost
+			confirm.text = "%sで削除　残り %d MP" % [price, host.state.mp - remove_cost]
+		host._style_button(confirm, "shop" if deck_upgrade_mode else "danger")
+		confirm.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		confirm.add_theme_font_size_override("font_size", 16)
 	if host.deck_preview_reward_button != null:
 		host.deck_preview_reward_button.visible = host.card_reward_preview_choice >= 0
 	host.deck_preview_overlay.move_to_front()
 	host.deck_preview_overlay.visible = true
+	focus_default()
 
 func _render_preview(visual: Dictionary, panel: Button, card: Dictionary) -> void:
 	host._render_card_visual(visual, card, false)
@@ -301,6 +369,8 @@ func hide_deck_card_preview() -> void:
 		host.deck_preview_reward_button.text = "このカードを取得"
 	host.deck_preview_overlay.visible = false
 	_restore_deck_preview_parent()
+	_restore_focus(preview_origin)
+	preview_origin = null
 
 func _restore_deck_preview_parent() -> void:
 	if host.deck_preview_overlay != null and host.deck_overlay != null and host.deck_preview_overlay.get_parent() != host.deck_overlay:
