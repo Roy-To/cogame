@@ -17,7 +17,7 @@ static func apply_screen_layout(host) -> void:
 	var portrait = ResponsiveLayout.is_portrait_mock_view(host)
 	var tall_battle = kind == "battle" and portrait
 	var card_rewards = host.state != null and host.state.phase == "card_reward" and portrait
-	var compact_options = portrait and host._action_surface_kind() == "option_list"
+	var compact_options = portrait and host._uses_option_list()
 	host.app_title_label.visible = kind != "battle" and not card_rewards and not compact_options
 	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle or card_rewards else Control.SIZE_FILL
 	var kind_changed = kind != host.last_screen_layout_kind

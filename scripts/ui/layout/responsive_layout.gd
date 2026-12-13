@@ -12,7 +12,7 @@ static func apply_responsive_layout(host) -> void:
 	var desktop_battle = desktop and screen_layout_kind(host) == "battle"
 	var desktop_story = desktop and screen_layout_kind(host) == "story"
 	var choices_first = desktop and actions_before_detail(host)
-	var portrait_options = portrait_mock and host._action_surface_kind() == "option_list"
+	var portrait_options = portrait_mock and host._uses_option_list()
 	if host.main_shell != null:
 		host.main_shell.add_theme_constant_override("separation", 0 if landscape_pixel_surface else 16)
 	if host.game_scroll != null:

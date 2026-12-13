@@ -707,7 +707,7 @@ func _notification(what: int) -> void:
 			_cancel_mobile_battle_drag()
 		night_preview.clear()
 		mobile_night_last_focus_index = -2
-		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self) or _action_surface_kind() == "option_list")
+		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self) or _uses_option_list())
 		var previous_focus = get_viewport().gui_get_focus_owner() if session_active else null
 		if choice_surface and not _is_portrait_mock_view() and not _use_landscape_pixel_story():
 			_reset_event_choice_confirmation()
@@ -997,11 +997,18 @@ func _configure_shop_layout() -> void:
 	var footer_row: HBoxContainer = action_card_reward_layout["footer_row"]
 	shop_grid.visible = true
 	footer_row.visible = true
-	shop_grid.columns = 2 if _is_portrait_mock_view() else 3 if _is_compact_view() else 4
+	var portrait = _is_portrait_mock_view()
+	shop_grid.columns = 2 if portrait else 3 if _is_compact_view() else 4
 	for i in range(current_actions.size()):
 		var button = action_buttons[i]
 		var item = _ensure_dict(current_actions[i])
-		var is_leave = str(item.get("cmd", "")) == "shop" and str(item.get("arg", "")) == "leave"
+		var arg = str(item.get("arg", ""))
+		var is_leave = arg == "leave"
+		# Only the card slots share a row on a phone. Keep empty slots in
+		# the grid so a purchase never moves the next card under the finger.
+		if portrait and not is_leave and not arg.begins_with("buy_card_"):
+			action_grid.move_child(button, footer_row.get_index() if arg.begins_with("buy_relic_") else shop_grid.get_index())
+			continue
 		var destination: Node = footer_row if is_leave else shop_grid
 		button.reparent(destination, false)
 		destination.move_child(button, destination.get_child_count() - 1)
@@ -3257,7 +3264,7 @@ func _render_actions() -> void:
 			var card = _ensure_dict(item.get("card", {}))
 			if card.is_empty():
 				_hide_card_visual(card_visual)
-				if ["rest", "relic_reward"].has(state.phase):
+				if _action_surface_kind() == "option_list" or (state.phase == "shop" and _is_portrait_mock_view() and button.get_parent() == action_grid):
 					button.text = ""
 					button.icon = null
 					_render_action_icon_label_visual(icon_label_visual, item)
@@ -3272,7 +3279,7 @@ func _render_actions() -> void:
 				var shop_price_mp = -1
 				if state.phase == "shop" and str(item.get("cmd", "")) == "shop" and str(item.get("arg", "")).begins_with("buy_card_"):
 					shop_price_mp = director.shop_card_cost(card)
-				if button.get_parent() == action_card_reward_layout.portrait_grid:
+				if button.get_parent() == action_card_reward_layout.portrait_grid or (shop_price_mp >= 0 and _is_portrait_mock_view()):
 					_hide_card_visual(card_visual)
 					card_visual = action_card_reward_layout.portrait_grid.card_face(button, i)
 				_render_card_visual(card_visual, card, button.disabled, shop_price_mp)
@@ -3284,7 +3291,7 @@ func _render_actions() -> void:
 			_hide_action_icon_label_visual(icon_label_visual)
 	if state.phase == "card_reward" and _is_portrait_mock_view():
 		action_card_reward_layout.portrait_grid.fit_choices(self)
-	elif _action_surface_kind() == "option_list" and _is_portrait_mock_view():
+	elif _uses_option_list() and _is_portrait_mock_view():
 		action_card_reward_layout.portrait_grid.fit_options(self)
 	_render_mobile_day_actions()
 	_render_mobile_adventure()
@@ -4043,6 +4050,9 @@ func _style_action_button_for_surface(button: Button, item: Dictionary) -> void:
 	if is_card:
 		button.custom_minimum_size = Vector2(180 if portrait_mock else 152, 210 if surface == "battle_hand" else 280 if portrait_mock else 230)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _uses_option_list() -> bool:
+	return _action_surface_kind() == "option_list" or (state != null and state.phase == "shop")
 
 func _action_surface_kind() -> String:
 	if state == null:

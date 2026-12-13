@@ -273,6 +273,8 @@ for pixel in 0 1; do
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_STORY_QA_DIR="${OUTPUT_DIR}/previews"
   script_check "shop_preview_${pixel}" res://scripts/dev/shop_preview_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=shop COGAME_SHOP_PREVIEW_DIR="${OUTPUT_DIR}/previews"
+  script_check "portrait_shop_${pixel}" res://scripts/dev/portrait_shop_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=shop COGAME_OPTIONS_DIR="${OUTPUT_DIR}/previews"
   script_check "deck_filters_${pixel}" res://scripts/dev/deck_filters_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_DECK_FILTERS_DIR="${OUTPUT_DIR}/previews"
   script_check "memory_preview_${pixel}" res://scripts/dev/memory_preview_check.gd \

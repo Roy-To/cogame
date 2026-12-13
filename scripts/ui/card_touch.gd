@@ -53,7 +53,7 @@ func _track_scroll(scroll: ScrollContainer) -> void:
 func _begin(event: InputEvent, button: Button, shared_action: bool) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION or button.disabled:
 		return
-	if shared_action and (host.state == null or (host.state.phase not in ["card_reward", "relic_reward", "rest"] and not host._story_phase_supported())):
+	if shared_action and (host.state == null or (host.state.phase != "card_reward" and not host._uses_option_list() and not host._story_phase_supported())):
 		return
 	if event is InputEventScreenTouch and event.pressed and not event.canceled:
 		target = button

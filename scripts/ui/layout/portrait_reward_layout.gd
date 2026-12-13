@@ -12,7 +12,7 @@ var columns = 1
 var host
 var original_fonts = {}
 var option_icons = []
-var faces = []
+var faces = {}
 
 func _init() -> void:
 	hide()
@@ -23,8 +23,9 @@ func _init() -> void:
 # Reuse the comparison face, including its high-contrast rules panel.
 # The same buttons must keep their ordinary faces for the next shop or hand.
 func card_face(button: Button, index: int) -> Dictionary:
-	if index == faces.size():
-		faces.append(CardWidgets.attach_preview_visual(button))
+	if not faces.has(index):
+		faces[index] = CardWidgets.attach_preview_visual(button)
+		CardWidgets.set_card_visual_rect(faces[index].shop_price, 0.46, 0.17, 0.94, 0.31)
 	faces[index].aspect.show()
 	return faces[index]
 
@@ -49,6 +50,9 @@ func fit_options(game) -> void:
 	for i in host.current_actions.size():
 		var row = host.action_icon_label_visuals[i]
 		var button = host.action_buttons[i]
+		if not row.root.visible:
+			_fit_shop_slot(button, i, pixels)
+			continue
 		_font(row.title, 16 / pixels)
 		_font(row.detail, 14 / pixels)
 		_font(row.badge, 11 / pixels)
@@ -60,6 +64,23 @@ func fit_options(game) -> void:
 		if not row.root.minimum_size_changed.is_connected(update):
 			row.root.minimum_size_changed.connect(update)
 		_fit_row(button, row.root)
+
+func _fit_shop_slot(button: Button, index: int, pixels: float) -> void:
+	if button.get_parent() == host.action_card_reward_layout.footer_row:
+		_font(button, 15 / pixels)
+		button.custom_minimum_size = Vector2(0, ceilf(58 / pixels))
+		return
+	# The two-column shelf manages the button positions. Leave room for
+	# the frame, scrollbar and column gap when sizing the card faces.
+	var width = floorf(host.get_viewport_rect().size.x * 0.5) - 48
+	button.custom_minimum_size = Vector2(0, ceilf(width / RATIO))
+	if not faces.has(index) or not faces[index].aspect.visible:
+		_font(button, 14 / pixels)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return
+	var visual = faces[index]
+	DeckPreviewLayout.fit_card_labels(host, visual, width / DeckPreviewLayout.CARD.x)
+	_font(visual.shop_price, 13 / pixels)
 
 func _fit_row(button: Button, margin: MarginContainer) -> void:
 	if host == null or option_icons.is_empty() or not margin.visible:
@@ -75,7 +96,7 @@ func restore() -> void:
 	if footer.get_child_count() > 0:
 		footer.get_child(0).focus_neighbor_top = NodePath()
 	host.action_grid.size_flags_vertical = SIZE_FILL
-	for visual in faces:
+	for visual in faces.values():
 		visual.aspect.hide()
 	for icon in option_icons:
 		icon.custom_minimum_size = Vector2(64, 64)

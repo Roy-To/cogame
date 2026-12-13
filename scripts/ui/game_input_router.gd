@@ -24,7 +24,7 @@ static func route(host, event: InputEvent) -> void:
 	var changed = host.input_mode_manager.observe(event)
 	# Hiding a two-line keyboard hint on touch-down can slide a different
 	# option under the emulated mouse press. Reflow after the click instead.
-	var options = host._action_surface_kind() == "option_list"
+	var options = host._uses_option_list()
 	if options and event is InputEventMouseButton and not event.pressed:
 		host.call_deferred("_refresh_input_prompt")
 	if changed:
@@ -299,7 +299,7 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 	return false
 
 static func _reveal_option(host, button: Control) -> bool:
-	if host._action_surface_kind() != "option_list" or not host._is_portrait_mock_view():
+	if not host._uses_option_list() or not host._is_portrait_mock_view():
 		return false
 	if button not in host.action_buttons or not button.is_visible_in_tree() or button.disabled:
 		return false
@@ -416,7 +416,7 @@ static func _handle_main_touch_scroll(host, event: InputEvent) -> bool:
 			host.main_touch_scroll_dragging = true
 			# The page can scroll in canvas units before the gesture crosses
 			# the button's threshold in display pixels. Cancel its click now.
-			if host.card_touch.finger == event.index and (host._story_phase_supported() or host._action_surface_kind() == "option_list"):
+			if host.card_touch.finger == event.index and (host._story_phase_supported() or host._uses_option_list()):
 				host.card_touch.cancel()
 		host.game_scroll.scroll_vertical = host.main_touch_scroll_start_value - int(drag_delta.y)
 		host.get_viewport().set_input_as_handled()

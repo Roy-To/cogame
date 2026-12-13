@@ -77,11 +77,14 @@ static func place(host, fit) -> void:
 static func place_card(host, panel: Button, visual: Dictionary, origin: Vector2, zoom: float) -> void:
 	panel.size = CARD * zoom
 	panel.position = origin
+	fit_card_labels(host, visual, zoom)
+
+static func fit_card_labels(host, visual: Dictionary, zoom: float) -> void:
 	_font(host, visual.cost, 25 * zoom)
-	_fit_line(host, visual.name, 22 * zoom, panel.size.x * 0.69)
+	_fit_line(host, visual.name, 22 * zoom, CARD.x * zoom * 0.69)
 	# The rules panel spans 88% of the face with eight pixels of padding on
 	# each side. Long target names should not leave a single character below.
-	_fit_line(host, visual.type, 17 * zoom, panel.size.x * 0.88 - 18)
+	_fit_line(host, visual.type, 17 * zoom, CARD.x * zoom * 0.88 - 18)
 	for label in [visual.name, visual.cost]:
 		label.add_theme_constant_override("outline_size", ceili(3 * zoom))
 		label.add_theme_color_override("font_outline_color", Color("0b121f"))

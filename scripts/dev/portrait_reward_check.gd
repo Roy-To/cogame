@@ -195,5 +195,5 @@ func _check_actions() -> void:
 	await _tap(scene.action_buttons[4])
 	_expect(scene.state.phase == "memory_choice" and scene.state.deck == after, "Skip failed or changed the deck")
 	_expect(not scene.action_card_reward_layout.portrait_grid.visible, "Portrait grid stayed open during boss memory choice")
-	for visual in scene.action_card_reward_layout.portrait_grid.faces:
+	for visual in scene.action_card_reward_layout.portrait_grid.faces.values():
 		_expect(not visual.aspect.visible, "Reward art leaked onto a shared button")
