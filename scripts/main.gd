@@ -732,8 +732,8 @@ func _build_ui() -> void:
 	ConfigBuilder.build_config_panel(self)
 	OverlayBuilder.build_tutorial_overlay(self)
 	save_retry_button = Button.new()
-	save_retry_button.text = "未保存　保存に失敗しました　｜　再試行"
-	save_retry_button.tooltip_text = "現在の進行をもう一度保存します。"
+	save_retry_button.text = "未保存　｜　再試行"
+	save_retry_button.tooltip_text = "保存に失敗しました。現在の進行をもう一度保存します。"
 	save_retry_button.custom_minimum_size = Vector2(0, 48)
 	save_retry_button.z_index = 300
 	save_retry_button.hide()
