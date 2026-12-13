@@ -132,22 +132,32 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		return {"st_gain": state.st - st + 100 * rolls, "st_after": state.st, "rolls": rolls, "mp_delta": state.mp - mp}
 
 	func _draw_cards(count: int) -> void:
-		if count <= 0 or state.battle.hand.size() >= _current_player_hand_limit():
-			return
-		_mask_unknown_draws(state.battle.draw_pile)
-		super._draw_cards(count)
-
-	func _reshuffle_discard_into_draw() -> void:
-		var discard = state.battle.discard_pile
-		_mask_unknown_draws(discard)
-		state.battle.draw_pile = discard
-		state.battle.discard_pile = []
+		# Split at the reshuffle boundary. Discard modifiers remain active until
+		# the pile actually moves, and the forecast never shuffles with live RNG.
+		while count > 0 and state.phase == "battle":
+			var room = _current_player_hand_limit() - state.battle.hand.size()
+			if room <= 0:
+				return
+			if state.battle.draw_pile.is_empty():
+				if state.battle.discard_pile.is_empty():
+					return
+				state.battle.draw_pile = state.battle.discard_pile
+				state.battle.discard_pile = []
+			var batch = mini(count, mini(room, state.battle.draw_pile.size()))
+			_mask_unknown_draws(state.battle.draw_pile, batch)
+			super._draw_cards(batch)
+			count -= batch
 
 	# A known last card and piles with equivalent triggers are deterministic.
 	# For mixed triggers keep the hand size, but never look at which card is on
 	# top, even on a second draw or an indirect draw from an active power.
-	func _mask_unknown_draws(pile: Array) -> void:
+	func _mask_unknown_draws(pile: Array, count: int) -> void:
 		if pile.size() < 2:
+			return
+		if count == pile.size() and pile.all(func(card): return card.get("on_draw_effects", []).is_empty()):
+			# Every card is guaranteed. Canonical order also prevents a later
+			# random discard on the simulation from revealing the hidden order.
+			pile.sort_custom(func(a, b): return JSON.stringify(a) < JSON.stringify(b))
 			return
 		for key in ["on_draw_effects", "end_turn_effects", "passive_battle_mods"]:
 			var common = pile[0].get(key, [])

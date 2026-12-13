@@ -63,6 +63,21 @@ func _prepare(id: String, destination: String = "day") -> void:
 func _day() -> void:
 	_prepare("ev_loop2_nap_drip")
 	var state = scene.state
+	if not _mobile():
+		await _settle()
+		var before = state.to_dict()
+		var rng = scene.director.rng.state
+		var choices = _buttons()
+		choices[1].grab_focus()
+		await _settle()
+		_expect(scene.desktop_event_choice_preview.panel.is_visible_in_tree(), "Keyboard inspection should show a preview")
+		_expect(scene.game_scroll.get_global_rect().encloses(choices[1].get_global_rect()), "Focused event choice is offscreen")
+		choices[2].grab_focus()
+		await _settle()
+		_expect(not scene.desktop_event_choice_preview.panel.visible and scene.event_choice_confirm_index == -1, "Return action retained the previous preview")
+		_expect(scene.game_scroll.get_global_rect().encloses(choices[2].get_global_rect()), "Focused return action is offscreen")
+		_expect(state.to_dict() == before and scene.director.rng.state == rng, "Keyboard inspection changed the event")
+		scene.get_viewport().gui_release_focus()
 	await _inspect(1, ["耳を塞ぐ", "MP 18→29", "逆流値 97→5", "逆流予約 +1回", "注意→危険", "遅れたベル"], "day")
 	# Later loops skip confirmation, so all consequences must also be on the button.
 	state.loop_index = 3

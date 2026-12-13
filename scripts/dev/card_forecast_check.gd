@@ -114,6 +114,24 @@ func _hidden_draws() -> bool:
 			_expect(first == _preview(), "Preview revealed the order of %s in %s" % [curse, pile])
 			_expect(first.get("unknown_draw", false) and first.ending.uncertain, "Missing draw warning for %s in %s" % [curse, pile])
 			_expect(not Forecast.predict(game).uncertain, "An undrawn card must not affect the turn forecast")
+		_battle("skl_shallow_sleep")
+		state.hp = 8
+		state.battle.draw_pile = []
+		state.battle[pile] = [game.data.get_card("curse_grit"), game.data.get_card("atk_strike")]
+		var forced = _preview()
+		state.battle[pile].reverse()
+		_expect(forced == _preview() and not forced.uncertain and forced.ending.lethal, "Cannot miss a forced lethal curse in %s" % pile)
+		state.battle[pile].append(game.data.get_card("atk_strike"))
+		_expect(_preview().unknown_draw, "A third card makes the two-card draw uncertain")
+		state.battle[pile].pop_back()
+		state.battle.hand[0] = game.data.get_card("skl_count_cards")
+		var discard = _preview()
+		state.battle[pile].reverse()
+		_expect(discard.uncertain and discard == _preview(), "Random discard after drawing the entire pile leaked its order")
+		state.battle.hand[0] = game.data.get_card("skl_shallow_sleep")
+		for i in range(9):
+			state.battle.hand.append(game.data.get_card("atk_strike"))
+		_expect(_preview().unknown_draw, "The hand limit prevents drawing the entire pile")
 	_battle("skl_breath")
 	state.hp = 8
 	state.battle.draw_pile = [game.data.get_card("curse_grit")]
