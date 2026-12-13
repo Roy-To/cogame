@@ -43,7 +43,9 @@ static func _is_release(event: InputEvent) -> bool:
 
 static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 	var cancel = event.is_action_pressed("ui_cancel") or event.is_action_pressed("game_cancel")
-	if overlay == host.relic_detail_overlay and cancel:
+	if overlay == host.config_overlay and cancel and host.config_tutorial_skip_confirm_panel.visible:
+		host._cancel_skip_tutorial_new_game()
+	elif overlay == host.relic_detail_overlay and cancel:
 		host._hide_relic_detail_popup()
 	elif overlay == host.deck_preview_overlay and cancel:
 		host._hide_deck_card_preview()
@@ -122,6 +124,8 @@ static func ensure_phase_focus(host) -> void:
 	if host.state != null and host.state.phase == "battle":
 		candidates.append_array(host.mobile_battle_card_buttons)
 		candidates.append(host.mobile_battle_end_turn_button)
+	elif host.state != null and host.state.phase == "day" and host.mobile_day_panel.is_visible_in_tree():
+		candidates.append_array(host.mobile_day_buttons)
 	else:
 		candidates.append_array(host.mobile_adv_choice_buttons)
 		candidates.append_array(host.action_buttons)

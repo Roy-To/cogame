@@ -8,15 +8,40 @@ func quick_actions(default_summary: Dictionary) -> Dictionary:
 	var continue_tooltip = "保存から再開する。"
 	if not can_continue:
 		continue_tooltip = "エンディング到達済みです。New Game から次のランを始めてください。" if has_save else "ロード可能な保存がない。"
+	var newer = bool(default_summary.get("has_newer_save", false))
+	var notice = ""
+	if newer:
+		notice = "新しいバージョンの保存データです。ゲームを更新してください。"
+	elif default_summary.get("is_corrupt", false):
+		notice = "保存データが破損しています。New Game で置き換えられます。"
+	elif default_summary.get("from_backup", false):
+		notice = "バックアップから復元できます。" if not ended else "バックアップに完走記録があります。"
+	elif ended:
+		notice = "エンディングの記録を引き継いで次のランを始められます。"
+	var new_tooltip = "現在の進行を最初から始める。チュートリアル完走などの記録は保持される。"
+	if ended:
+		new_tooltip = "エンディングの記録を保持して、次のランを始める。"
+	if newer or default_summary.get("is_corrupt", false):
+		new_tooltip = notice
+	if notice != "":
+		continue_tooltip = notice
 	return {
+		"notice": notice,
+		"new_disabled": newer,
 		"continue_visible": not ended,
 		"continue_disabled": not can_continue,
 		"continue_tooltip": continue_tooltip,
-		"new_tooltip": "エンディングの記録を保持して、次のランを始める。" if ended else "現在の進行を最初から始める。チュートリアル完走などの記録は保持される。"
+		"new_tooltip": new_tooltip
 	}
 
 
 func slot_view(summary: Dictionary, phase_title: Callable) -> Dictionary:
+	if summary.get("has_newer_save", false):
+		var notice = quick_actions(summary).notice
+		return {
+			"can_continue": false, "summary_text": notice, "meta_text": "", "body_text": "",
+			"new_text": "更新が必要です", "new_tooltip": notice, "delete_visible": false
+		}
 	var has_save = bool(summary.get("has_save", false))
 	var has_files = bool(summary.get("has_files", has_save))
 	var is_corrupt = bool(summary.get("is_corrupt", false))
@@ -33,7 +58,7 @@ func slot_view(summary: Dictionary, phase_title: Callable) -> Dictionary:
 
 
 func can_continue(summary: Dictionary) -> bool:
-	return bool(summary.get("has_save", false)) and not bool(summary.get("is_corrupt", false)) and str(summary.get("phase", "")) != "ended"
+	return not summary.get("has_newer_save", false) and bool(summary.get("has_save", false)) and not bool(summary.get("is_corrupt", false)) and str(summary.get("phase", "")) != "ended"
 
 
 func _summary_text(summary: Dictionary, phase_title: Callable) -> String:

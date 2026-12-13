@@ -153,7 +153,6 @@ static func _build_skip_confirmation(host) -> void:
 	skip_confirm_margin.add_child(skip_confirm_box)
 
 	host.config_tutorial_skip_confirm_label = Label.new()
-	host.config_tutorial_skip_confirm_label.text = "チュートリアルのロックを解除して、本番モードを最初から開始します。\nチュートリアルのストーリーを完走せずに進めてもよろしいですか？"
 	host.config_tutorial_skip_confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	host.config_tutorial_skip_confirm_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	host.config_tutorial_skip_confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -166,13 +165,15 @@ static func _build_skip_confirmation(host) -> void:
 	skip_confirm_box.add_child(skip_confirm_buttons)
 
 	var skip_confirm_ok = Button.new()
+	host.config_tutorial_confirm_button = skip_confirm_ok
 	skip_confirm_ok.text = "OK"
 	skip_confirm_ok.custom_minimum_size = Vector2(150, 50)
 	UiStyles.style_button(host, skip_confirm_ok, "memory")
-	skip_confirm_ok.pressed.connect(host._confirm_skip_tutorial_new_game)
+	skip_confirm_ok.pressed.connect(host._confirm_tutorial_change)
 	skip_confirm_buttons.add_child(skip_confirm_ok)
 
 	var skip_confirm_cancel = Button.new()
+	host.config_tutorial_cancel_button = skip_confirm_cancel
 	skip_confirm_cancel.text = "キャンセル"
 	skip_confirm_cancel.custom_minimum_size = Vector2(150, 50)
 	UiStyles.style_button(host, skip_confirm_cancel, "neutral")
@@ -268,7 +269,7 @@ static func _build_history_and_tutorial(host, box: VBoxContainer) -> void:
 	host.config_tutorial_replay_button.custom_minimum_size = Vector2(280, 52)
 	host.config_tutorial_replay_button.tooltip_text = "現在のループ番号とプロフィールを維持し、ランをチュートリアルとして最初から開始する。"
 	UiStyles.style_button(host, host.config_tutorial_replay_button, "memory")
-	host.config_tutorial_replay_button.pressed.connect(host._replay_tutorial_from_config)
+	host.config_tutorial_replay_button.pressed.connect(host._show_tutorial_change_confirm.bind(true))
 	box.add_child(host.config_tutorial_replay_button)
 
 	host.config_tutorial_skip_button = Button.new()
@@ -276,5 +277,5 @@ static func _build_history_and_tutorial(host, box: VBoxContainer) -> void:
 	host.config_tutorial_skip_button.custom_minimum_size = Vector2(360, 52)
 	host.config_tutorial_skip_button.tooltip_text = "チュートリアルを完走せずに、本番モードを最初から開始する。"
 	UiStyles.style_button(host, host.config_tutorial_skip_button, "neutral")
-	host.config_tutorial_skip_button.pressed.connect(host._show_skip_tutorial_new_game_confirm)
+	host.config_tutorial_skip_button.pressed.connect(host._show_tutorial_change_confirm.bind(false))
 	box.add_child(host.config_tutorial_skip_button)

@@ -4,8 +4,10 @@ const RunState = preload("res://scripts/core/run_state.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
 const BUDGET_PATH = "res://scripts/dev/performance_budgets.json"
 const SLOT_ID = 97
+const FIXTURE_SEED = 424242
 const PHASES = ["day", "event", "night_map", "battle"]
-const REFRESH_SAMPLES = 15
+# Sixty samples keep the top 5% separate from the p95 used by the gate.
+const REFRESH_SAMPLES = 60
 
 var _failures: Array = []
 
@@ -21,6 +23,7 @@ func _run() -> void:
 		"version": 1,
 		"godot_version": str(Engine.get_version_info().get("string", "unknown")),
 		"platform": OS.get_name(),
+		"fixture_seed": FIXTURE_SEED,
 		"display_driver": DisplayServer.get_name(),
 		"phases": {}
 	}
@@ -49,6 +52,7 @@ func _measure_phase(phase: String) -> Dictionary:
 	scene.state = RunState.new()
 	scene.director = RunDirector.new()
 	scene.director.setup(scene.state, SLOT_ID, false)
+	scene.director.rng.seed = FIXTURE_SEED
 	scene.director.begin_new_run(true)
 	scene.title_overlay.visible = false
 	scene.game_root.visible = true
@@ -56,12 +60,19 @@ func _measure_phase(phase: String) -> Dictionary:
 	scene._refresh_ui()
 	for _frame in range(5):
 		await process_frame
+	if scene.state.phase != phase:
+		_failures.append("expected phase %s, got %s" % [phase, scene.state.phase])
+	# Moving the panel must not detach and re-enter its entire subtree.
+	var on_panel_exit = func(): _failures.append("%s detached the action panel during refresh" % phase)
+	scene.action_panel_node.tree_exiting.connect(on_panel_exit, CONNECT_ONE_SHOT)
 	var refresh_ms: Array[float] = []
 	for _sample in range(REFRESH_SAMPLES):
 		var started = Time.get_ticks_usec()
 		scene._refresh_ui()
 		refresh_ms.append(float(Time.get_ticks_usec() - started) / 1000.0)
 		await process_frame
+	if scene.action_panel_node.tree_exiting.is_connected(on_panel_exit):
+		scene.action_panel_node.tree_exiting.disconnect(on_panel_exit)
 	refresh_ms.sort()
 	var runtime = scene.runtime_diagnostics.snapshot()
 	var metrics = {
@@ -133,7 +144,7 @@ func _load_json(path: String) -> Dictionary:
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 func _percentile(sorted: Array[float], percentile: float) -> float:
-	var index = clampi(int(ceil((sorted.size() - 1) * percentile)), 0, sorted.size() - 1)
+	var index = clampi(ceili(sorted.size() * percentile) - 1, 0, sorted.size() - 1)
 	return float(sorted[index])
 
 func _dict(value) -> Dictionary:

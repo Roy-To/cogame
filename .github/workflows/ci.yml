@@ -83,6 +83,42 @@ jobs:
             outputs/performance_report.json
           if-no-files-found: ignore
 
+  visual-qa:
+    name: Godot screen and interaction QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: ./.github/actions/setup-godot
+      - name: Prepare software rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb xauth libgl1-mesa-dri ripgrep
+          "$GODOT_BIN" --headless --path . --import
+      - name: Capture screens and verify interaction
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          COGAME_PIXEL_QA_DIR: ${{ github.workspace }}/outputs/screen-qa
+        run: |
+          cat > "$RUNNER_TEMP/godot-qa" <<'WRAPPER'
+          #!/usr/bin/env bash
+          exec "$GODOT_EDITOR" --audio-driver Dummy --rendering-method gl_compatibility "$@"
+          WRAPPER
+          chmod +x "$RUNNER_TEMP/godot-qa"
+          export GODOT_EDITOR="$GODOT_BIN"
+          export GODOT_BIN="$RUNNER_TEMP/godot-qa"
+          xvfb-run -a -s "-screen 0 1920x1200x24" scripts/dev/pixel_landscape_qa.sh
+      - name: Upload screenshots and Godot logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screen-qa
+          path: outputs/screen-qa/
+          retention-days: 7
+          if-no-files-found: warn
+
   release-audit:
     name: Release package audit
     runs-on: ubuntu-latest

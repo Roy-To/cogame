@@ -19,7 +19,16 @@ func _run(scene) -> void:
 	if title_size != 26:
 		_fail("130 percent text scale did not update explicit font override: %d" % title_size)
 		return
+	var theme_updates = []
+	var count_update = func(): theme_updates.append(true)
+	scene.theme.changed.connect(count_update)
+	scene.title_quick_config_button.theme_changed.connect(count_update)
 	scene._apply_accessibility_settings()
+	scene.theme.changed.disconnect(count_update)
+	scene.title_quick_config_button.theme_changed.disconnect(count_update)
+	if not theme_updates.is_empty():
+		_fail("reapplying unchanged accessibility settings invalidated the UI theme")
+		return
 	if scene.title_quick_config_button.get_theme_font_size("font_size") != title_size:
 		_fail("text scale compounded after reapplication")
 		return
@@ -53,7 +62,6 @@ func _run(scene) -> void:
 	if scene.bgm_player != null:
 		scene.bgm_player.queue_free()
 		scene.bgm_player = null
-	scene.theme = null
 	scene.queue_free()
 	for _frame in range(3):
 		await process_frame

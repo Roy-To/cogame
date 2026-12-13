@@ -8,7 +8,7 @@ This project is a data-driven 7-day roguelike with:
 - Backflow system: 逆流値 trigger meter with day-based roulette
 - Boss memory choice: seal/touch/write
 - Hidden Distortion parameter
-- Day6 ending split, with Day7 unlocked only for true / fiction
+- Day6 ending split, with Day7 unlocked only for true / fiction. After a Day6 defeat, apply the MP and Retire penalties first. A main run that survives the instant endings follows the same route check, including NORMAL clear. The tutorial ends at the hospital.
 - Win/loss-based ending resolution and loop structure
 - Save slots: normalized `profile / run / meta` JSON with legacy migration
 
@@ -18,7 +18,7 @@ This project is a data-driven 7-day roguelike with:
 - Mode is scoped to the run, saved immediately, restored unchanged by Continue, and recorded in title metadata and completed-run history.
 - Tutorial rules take precedence over the selected mode.
 - Normal Loop 2 uses the base `day_schedule.json` night route. It keeps all seven days, fixed events, bosses, treasures, and memory choices, but does not add Hard's extra `?` column to every night.
-- Outside the tutorial, Normal enemy instances start with `ceil(authored HP × 0.85)` HP. This applies consistently to common, elite, boss, and Final encounters; active saved battles are not rescaled on load.
+- Outside the tutorial, Normal enemy instances start with `ceil(encounter HP × 0.85)` HP. The first boss encounter (Day 2) uses an extra `0.95` HP multiplier for the whole formation before rounding encounter HP. Active saved battles keep their existing HP. See [Normal tempo measurements](NORMAL_TEMPO_2026-12-13.md).
 - Normal keeps standard enemy damage and fully restores HP at the start of each day.
 - Outside the tutorial, Hard multiplies enemy outgoing damage by `1.10` and retains `25%` of missing HP at the start of the next day. Defeat recovery remains full.
 - Hard Loop 2 keeps the previous extended night route; authored enemy HP, rewards, MP, and shop prices are unchanged.

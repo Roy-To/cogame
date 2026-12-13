@@ -321,6 +321,9 @@ func _enemy_count_hp_multiplier(count: int, kind: String) -> float:
 			return 1.0
 
 func _encounter_progress_hp_multiplier(kind: String) -> float:
+	# The first boss comes before the player earns any boss relics.
+	if kind == "boss" and host.state.day == 2 and host.state.run_mode == host.RUN_MODE_NORMAL and not host.is_tutorial_run():
+		return 0.95
 	if not ["common", "elite"].has(kind):
 		return 1.0
 	if host.state.day >= 6:

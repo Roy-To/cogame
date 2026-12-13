@@ -57,11 +57,14 @@ func refresh(host) -> void:
 	var default_slot = host._default_save_slot()
 	var default_summary = summaries[default_slot - 1] if summaries.size() >= default_slot else {}
 	var quick_actions = host.title_slot_presenter.quick_actions(default_summary)
+	host.title_status_label.text = quick_actions.notice
+	host.title_status_label.visible = not quick_actions.notice.is_empty()
 	if host.title_quick_continue_button != null:
 		host.title_quick_continue_button.visible = bool(quick_actions.get("continue_visible", true))
 		host.title_quick_continue_button.disabled = bool(quick_actions.get("continue_disabled", true))
 		host.title_quick_continue_button.tooltip_text = str(quick_actions.get("continue_tooltip", ""))
 	if host.title_quick_new_button != null:
+		host.title_quick_new_button.disabled = quick_actions.new_disabled
 		host.title_quick_new_button.tooltip_text = str(quick_actions.get("new_tooltip", ""))
 	if host.title_quick_config_button != null:
 		host.title_quick_config_button.tooltip_text = "音量・表示・演出設定を開く。"

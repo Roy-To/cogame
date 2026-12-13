@@ -37,17 +37,21 @@ static func clamp_game_root_to_viewport(host) -> void:
 static func _place_action_panel_for_layout(host, kind: String) -> void:
 	if host.main_shell == null or host.action_panel_node == null or host.content_row == null:
 		return
+	# ResponsiveLayout orders each mobile surface itself, including its action panel.
+	if ResponsiveLayout.use_landscape_pixel_surface(host) or ResponsiveLayout.is_portrait_mock_view(host):
+		return
 	if host.action_panel_node.get_parent() != host.main_shell:
 		host.action_panel_node.reparent(host.main_shell, false)
 	var phase = host.state.phase if host.state != null else ""
 	var bottom_actions = kind == "battle" or kind == "story" or kind == "reward" or phase == "night_map" or phase == "rest"
 	var target_index = 1
 	if bottom_actions:
-		host.main_shell.remove_child(host.action_panel_node)
-		host.main_shell.add_child(host.action_panel_node)
 		target_index = host.main_shell.get_child_count() - 1
 		if host.footer_label != null and host.footer_label.get_parent() == host.main_shell:
+			# The footer shifts left when moving a panel that precedes it.
 			target_index = host.footer_label.get_index()
+			if host.action_panel_node.get_index() < target_index:
+				target_index -= 1
 	if host.action_panel_node.get_index() != target_index:
 		host.main_shell.move_child(host.action_panel_node, target_index)
 
@@ -68,12 +72,8 @@ static func _show_core_panels(host, kind: String) -> void:
 				panel.visible = false
 		if host.action_panel_node != null:
 			host.action_panel_node.visible = ResponsiveLayout.use_landscape_pixel_action_surface(host)
-		if host.mobile_day_panel != null:
-			host.mobile_day_panel.visible = false
 		if host.mobile_adv_panel != null:
 			host.mobile_adv_panel.visible = ResponsiveLayout.use_landscape_pixel_story(host)
-		if host.mobile_night_panel != null:
-			host.mobile_night_panel.visible = false
 		if host.mobile_battle_panel != null:
 			host.mobile_battle_panel.visible = ResponsiveLayout.use_landscape_pixel_battle(host)
 		if host.mobile_day_panel != null:
