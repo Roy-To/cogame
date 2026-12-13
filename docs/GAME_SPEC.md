@@ -62,6 +62,13 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 - Inspecting a reward compares counts by base card, type and current cost. Upgraded copies count toward the base card. The comparison explains a relevant power interaction, a unique power restriction or the number of cards that fit the remaining base energy budget by printed cost.
 - Highlighting a selectable night node follows outgoing edges only. The summary counts each reachable future node once, excluding the candidate itself. The map highlights the next edges in gold and later paths in teal. Scroll dragging cancels the preview. No future encounters are rolled.
 
+## Rest, relics and selection controls
+
+- Rest shows actual healing after relic bonuses and the HP cap, the number of removable cards and the next reward size. Only opening the reward consumes temporary bonuses. Cancelling removal or passing a reward still spends the rest.
+- A relic can be inspected and reselected before acquisition. The preview applies its grant on a private copy without progressing the route. Shop purchases and rewards use distinct actions. Confirmation rechecks the current offer.
+- Deck filters combine type and cost and preserve the choice indices used for removal and upgrading. Keyboard and controller focus follows the selected card as the list scrolls. In the removal dialog the close action receives initial focus.
+- A story reveal or page control cannot confirm the choice that replaces it. Reselecting returns to the same page. Page changes invalidate pending confirmation.
+
 ## Decaying Battle Buffs
 
 - `攻勢 X` (`offense`) adds X damage to every hit of an Attack. A `3 damage x2` Attack becomes `5 damage x2` at 攻勢2.

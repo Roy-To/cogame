@@ -318,6 +318,10 @@ var relic_detail_name_label
 var relic_detail_rarity_label
 var relic_detail_description_label
 var relic_detail_id = ""
+var relic_detail_forecast_label: Label
+var relic_detail_close_button: Button
+var relic_reward_button: Button
+var relic_preview = preload("res://scripts/ui/relic_preview.gd").new()
 var footer_label
 var title_button
 var title_quick_new_button
@@ -439,7 +443,7 @@ var landscape_adv_hud = {}
 var mobile_event_choice_preview = {}
 var desktop_event_choice_preview = {}
 var event_choice_confirm_index = -1
-var event_choice_confirm_event_id = ""
+var event_choice_confirm_target = {}
 var event_preview_text_scroll_active = false
 var event_preview_scroll_effect
 var event_preview_text_scroll_start_pointer = Vector2.ZERO
@@ -779,8 +783,11 @@ func _show_relic_detail_popup(relic_id: String) -> void:
 	relic_detail_description_label.text = str(relic.get("desc", "説明なし"))
 	relic_detail_overlay.move_to_front()
 	relic_detail_overlay.visible = true
+	if input_mode_manager.uses_focus_navigation():
+		relic_detail_close_button.grab_focus()
 
 func _hide_relic_detail_popup() -> void:
+	relic_preview.close(self)
 	if relic_purchase_button != null:
 		relic_purchase_button.hide()
 	shop_preview.close(self)
@@ -3041,31 +3048,39 @@ func _story_navigation_actions() -> Array:
 		actions.append(_action("次のページへ\n%d / %d" % [story_paginator.page_index + 2, story_paginator.pages.size()], "story_next", "", false, "memory", "本文の続きを表示します。", "▶"))
 	return actions
 
+func _refresh_story_actions() -> void:
+	# A pointer may still be down when the text finishes automatically.
+	# Cancel the press before the same button is reused for a choice.
+	for buttons in [action_buttons, mobile_adv_choice_buttons]:
+		for button in buttons:
+			if button.button_pressed:
+				button.disabled = true
+	_refresh_ui()
+
 func _change_story_page(direction: int) -> void:
 	var changed = story_renderer.previous(_motion_effects_enabled()) if direction < 0 else story_renderer.next(_motion_effects_enabled())
 	if not changed:
 		return
 	_reset_event_choice_confirmation()
 	_play_se("se_ui_cancel" if direction < 0 else "se_ui_confirm", -4.0, 0.01)
-	_refresh_ui()
+	_refresh_story_actions()
 	_animate_story_page()
 
 func _complete_story_reveal() -> void:
 	if not story_renderer.reveal_all():
 		return
 	_apply_story_reveal_to_labels()
-	_refresh_ui()
+	_refresh_story_actions()
 	_apply_screen_layout()
 
 func _advance_story_reveal(delta: float) -> void:
 	if not story_renderer.is_revealing():
 		return
-	var was_revealing = true
 	if not story_renderer.advance(delta, StoryRendererClass.DEFAULT_CHARACTERS_PER_SECOND * maxf(0.25, _animation_speed())):
 		return
 	_apply_story_reveal_to_labels()
-	if was_revealing and not story_renderer.is_revealing():
-		_refresh_ui()
+	if not story_renderer.is_revealing():
+		_refresh_story_actions()
 		_apply_screen_layout()
 
 func _apply_story_reveal_to_labels() -> void:
@@ -3470,24 +3485,30 @@ func _mobile_day_message() -> String:
 		lines.append("1周目は本棚や記録ノートが日付で解放されます。")
 	return "\n".join(lines)
 
-func _sync_event_choice_confirmation_state() -> void:
-	if state == null:
-		_reset_event_choice_confirmation()
-		return
-	var confirmation_id = ""
+# A story button can switch from "reveal" to a gameplay action at the same index.
+# Bind confirmation to the actual command and story, including the event's effects.
+func _story_choice_target(index: int) -> Dictionary:
+	if state == null or index < 0 or index >= current_actions.size():
+		return {}
+	var expected = {"event": "event_choice", "memory_choice": "memory", "final_choice": "final"}.get(state.phase)
+	var action = current_actions[index]
+	if expected == null or action.get("cmd") != expected or action.get("disabled", false):
+		return {}
+	var target = {"story": _story_identity(), "arg": action.get("arg")}
 	if state.phase == "event":
-		confirmation_id = str(state.current_event.get("id", ""))
-	elif ["memory_choice", "final_choice"].has(state.phase):
-		confirmation_id = "__%s__" % state.phase
-	else:
-		_reset_event_choice_confirmation()
-		return
-	if event_choice_confirm_event_id != "" and event_choice_confirm_event_id != confirmation_id:
+		var choices = _ensure_array(state.current_event.get("choices", []))
+		if index >= choices.size() or target.arg != str(index):
+			return {}
+		target["choice"] = choices[index].duplicate(true)
+	return target
+
+func _sync_event_choice_confirmation_state() -> void:
+	if event_choice_confirm_index >= 0 and event_choice_confirm_target != _story_choice_target(event_choice_confirm_index):
 		_reset_event_choice_confirmation()
 
 func _reset_event_choice_confirmation() -> void:
 	event_choice_confirm_index = -1
-	event_choice_confirm_event_id = ""
+	event_choice_confirm_target = {}
 	event_preview_text_scroll_active = false
 	event_preview_scroll_effect = null
 
@@ -3569,13 +3590,8 @@ func _refresh_event_choice_previews() -> void:
 		_style_button(preview["card"], _battle_card_tone(card))
 
 func _select_event_choice_for_preview(index: int) -> bool:
-	if state == null or state.phase != "event":
+	if state == null or state.phase != "event" or not _select_adventure_action_for_confirmation(index):
 		return false
-	var choices = _ensure_array(state.current_event.get("choices", []))
-	if index < 0 or index >= choices.size():
-		return false
-	event_choice_confirm_index = index
-	event_choice_confirm_event_id = str(state.current_event.get("id", ""))
 	for preview_variant in [mobile_event_choice_preview, desktop_event_choice_preview]:
 		var preview = _ensure_dict(preview_variant)
 		if preview.is_empty():
@@ -3586,12 +3602,11 @@ func _select_event_choice_for_preview(index: int) -> bool:
 	return true
 
 func _select_adventure_action_for_confirmation(index: int) -> bool:
-	if state == null or not ["memory_choice", "final_choice"].has(state.phase):
-		return false
-	if index < 0 or index >= current_actions.size():
+	var target = _story_choice_target(index)
+	if target.is_empty():
 		return false
 	event_choice_confirm_index = index
-	event_choice_confirm_event_id = "__%s__" % state.phase
+	event_choice_confirm_target = target
 	return true
 
 func _event_choice_requires_confirmation(index: int) -> bool:
@@ -4420,6 +4435,9 @@ func _on_action_pressed(index: int) -> void:
 	if command == "story_previous" or command == "story_next":
 		_change_story_page(-1 if command == "story_previous" else 1)
 		return
+	if command == "pick_relic":
+		relic_preview.open(self, int(item.arg))
+		return
 	if command == "shop" and str(item.get("arg", "")).begins_with("buy_"):
 		shop_preview.open(self, item.arg)
 		return
@@ -4468,18 +4486,13 @@ func _on_mobile_day_action_pressed(index: int) -> void:
 	_on_action_pressed(index)
 
 func _on_mobile_adventure_choice_pressed(index: int) -> void:
-	if index >= 0 and index < current_actions.size():
-		var item = _ensure_dict(current_actions[index])
-		if str(item.get("cmd", "")) in ["story_previous", "story_next"]:
-			_on_action_pressed(index)
-			return
+	if index < 0 or index >= current_actions.size():
+		return
+	var item = _ensure_dict(current_actions[index])
+	if str(item.get("cmd", "")) in ["story_reveal", "story_previous", "story_next", "cancel_day_action"]:
+		_on_action_pressed(index)
+		return
 	if state != null and state.phase == "event":
-		if index < 0 or index >= current_actions.size():
-			return
-		var item = _ensure_dict(current_actions[index])
-		if str(item.get("cmd", "")) == "cancel_day_action":
-			_on_action_pressed(index)
-			return
 		if str(item.get("cmd", "")) != "event_choice":
 			return
 		var choice_index = int(item.get("arg", "-1"))
@@ -4496,26 +4509,24 @@ func _on_mobile_adventure_choice_pressed(index: int) -> void:
 	_on_action_pressed(index)
 
 func _on_mobile_event_choice_back_pressed() -> void:
+	var index = event_choice_confirm_index
 	_reset_event_choice_confirmation()
 	_refresh_ui()
+	if input_mode_manager.uses_focus_navigation() and index >= 0 and index < mobile_adv_choice_buttons.size():
+		var button = mobile_adv_choice_buttons[index]
+		if button.is_visible_in_tree() and not button.disabled:
+			button.grab_focus()
 
 func _on_mobile_event_choice_execute_pressed() -> void:
-	if director == null or state == null:
+	if director == null or state == null or event_choice_confirm_index < 0:
 		return
 	var index = event_choice_confirm_index
-	if ["memory_choice", "final_choice"].has(state.phase):
-		if index < 0 or index >= current_actions.size():
-			return
-		_reset_event_choice_confirmation()
-		_on_action_pressed(index)
-		return
-	if state.phase != "event":
-		return
-	var choices = _ensure_array(state.current_event.get("choices", []))
-	if index < 0 or index >= choices.size():
-		return
+	var valid = event_choice_confirm_target == _story_choice_target(index)
 	_reset_event_choice_confirmation()
-	_on_action_pressed(index)
+	if valid:
+		_on_action_pressed(index)
+	else:
+		_refresh_ui()
 
 func _on_mobile_night_node_pressed(button_index: int) -> void:
 	if mobile_night_scroll_drag_moved:

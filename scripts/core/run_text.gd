@@ -195,7 +195,7 @@ func narrative_text() -> String:
 		"night_map":
 			return "夜パート。分岐したルートから次のノードを選ぶ。"
 		"rest":
-			return "小休止。HP 回復、カード削除、カード3択を選べる。"
+			return "小休止。HP回復、カード削除、カード補充から1つを選ぶ。"
 		"final_choice":
 			return "FINAL ノード。『見る』を選べば条件次第で夜明け側の最終ボスへ進む。"
 		"battle":
@@ -203,9 +203,14 @@ func narrative_text() -> String:
 		"card_reward":
 			return "カード報酬。cards.json から提示している。"
 		"relic_reward":
+			var source = "レリック報酬"
 			if host.state.pending_return_phase == "__boss_memory__":
-				return "ボスレリック報酬。Day2 / Day4 / Day6 の各プールから抽選された 3択から 1 つ選ぶ。"
-			return "レリック報酬。エリート勝利後に 1 つ選んで持ち帰る。"
+				source = "ボス報酬"
+			elif host.state.pending_return_phase == host.RETURN_AFTER_ELITE_RELIC_CARD:
+				source = "エリート報酬"
+			elif host.state.pending_return_phase == "night_map" and host.state.pending_advance_node:
+				source = "宝箱"
+			return "%s。候補を選び、効果を確認してからレリックを1つ取得する。" % source
 		"card_delete":
 			return "不要なカードを1枚削除する。"
 		"card_upgrade":

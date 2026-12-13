@@ -16,6 +16,8 @@ func ensure_actions() -> void:
 	_add_key("game_confirm", KEY_ENTER)
 	_add_key("game_confirm", KEY_SPACE)
 	_add_joy_button("game_confirm", JOY_BUTTON_A)
+	# Modal buttons use Godot's native press/release and toggle behavior.
+	_add_joy_button("ui_accept", JOY_BUTTON_A)
 	_add_key("game_cancel", KEY_ESCAPE)
 	_add_joy_button("game_cancel", JOY_BUTTON_B)
 	_add_key("game_context_previous", KEY_Q)

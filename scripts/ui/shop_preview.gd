@@ -29,19 +29,19 @@ func open(host, argument: String) -> void:
 	if pending.is_empty():
 		return
 	shelf_button = host.get_viewport().gui_get_focus_owner() as Button
-	var button
+	var button = host.deck_preview_reward_button if pending.is_card else host.relic_purchase_button
 	if pending.is_card:
 		host.deck_controller.show_card_comparison(pending.offer)
-		button = host.deck_preview_reward_button
-	else:
+	button.text = "%d MPで購入　残り %d MP" % [pending.price, pending.remaining]
+	button.show()
+	if not pending.is_card:
+		# Include the buy action when the reopened panel measures its contents.
 		host._show_relic_detail_popup(pending.offer.id)
 		if not host.relic_detail_overlay.visible:
+			button.hide()
 			close(host)
 			return
 		host._play_se("se_ui_panel_open", -3.0, 0.02)
-		button = host.relic_purchase_button
-	button.text = "%d MPで購入　残り %d MP" % [pending.price, pending.remaining]
-	button.show()
 	if host.input_mode_manager.uses_focus_navigation():
 		button.grab_focus()
 
