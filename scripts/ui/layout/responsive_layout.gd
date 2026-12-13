@@ -22,7 +22,8 @@ static func apply_responsive_layout(host) -> void:
 		# Let wrapped event labels and reward cards determine the row height.
 		# A bonus row scrolls with the whole reward screen.
 		host.action_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if desktop_story or choices_first else ScrollContainer.SCROLL_MODE_AUTO
-		_set_action_layout(host, desktop_battle, desktop_story, choices_first)
+		var portrait_reward = portrait_mock and host.state != null and host.state.phase == "card_reward"
+		_set_action_layout(host, desktop_battle, desktop_story, choices_first, portrait_reward)
 	if landscape_pixel_surface:
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 			host.game_margin.add_theme_constant_override(side, 8)
@@ -114,18 +115,24 @@ static func apply_responsive_layout(host) -> void:
 		size_desktop_choices(host)
 	_order_columns_for_layout(host, portrait_mock)
 
-static func _set_action_layout(host, battle: bool, story: bool, choices_first: bool) -> void:
+static func _set_action_layout(host, battle: bool, story: bool, choices_first: bool, portrait_reward: bool) -> void:
 	var pinned = battle or story
-	var compact = pinned or choices_first
-	if host.battle_hand_control_row.vertical == battle and host.action_header_label.visible == (not pinned) and host.scene_panel_heading.visible == (not compact):
+	var compact = pinned or choices_first or portrait_reward
+	# The phase badge already names the reward. Keep both rows of cards in view.
+	var heading = not pinned and not portrait_reward
+	var sizing = Control.SIZE_SHRINK_END if pinned else Control.SIZE_EXPAND_FILL
+	if (host.battle_hand_control_row.vertical == battle
+			and host.action_header_label.visible == heading
+			and host.scene_panel_heading.visible == (not compact)
+			and host.action_scroll.size_flags_vertical == sizing):
 		return
 	host.battle_hand_dock.vertical = not battle
 	host.battle_hand_control_row.vertical = battle
-	host.action_header_label.visible = not pinned
-	host.action_panel_node.size_flags_vertical = Control.SIZE_SHRINK_END if pinned else Control.SIZE_EXPAND_FILL
+	host.action_header_label.visible = heading
+	host.action_panel_node.size_flags_vertical = sizing
 	# Keep one full row visible when a changing target hint releases space.
 	# Expanding during that layout pass would clamp the scroll offset too soon.
-	host.action_scroll.size_flags_vertical = Control.SIZE_SHRINK_END if pinned else Control.SIZE_EXPAND_FILL
+	host.action_scroll.size_flags_vertical = sizing
 	host.header_controls.vertical = not battle
 	host.header_controls.size_flags_stretch_ratio = 1.04 if battle else 1.0
 	host.phase_badge.panel.visible = not battle

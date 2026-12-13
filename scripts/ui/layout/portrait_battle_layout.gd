@@ -4,7 +4,7 @@ const GAP = 12.0
 const ENEMY_SIZE = Vector2(220, 230)
 const CARD_SIZE = Vector2(280, 374)
 
-static func configure_header(host, portrait: bool, active: bool, card_rewards: bool) -> void:
+static func configure_header(host, portrait: bool, active: bool) -> void:
 	var pixels = maxf(0.01, float(host.get_window().size.x) / host.get_viewport_rect().size.x)
 	var points = clampf(9.5 / pixels, 15.0, 31.0)
 	if host.state != null:
@@ -18,19 +18,26 @@ static func configure_header(host, portrait: bool, active: bool, card_rewards: b
 			_font(host, metric.label, size * 0.9 if portrait else 12)
 			_font(host, metric.value, size if portrait else 14)
 		_layout_backflow_alert(host, portrait, pixels)
+		# Cap the controls at their 320px phone size on minimized windows.
+		_layout_controls(host, portrait, active, maxf(pixels, 0.25), points)
+
+static func _layout_controls(host, portrait: bool, active: bool, pixels: float, battle_size: float) -> void:
 	var controls = host.header_controls
-	# Keep the reward grid and its skip button on screen with two resource rows.
-	var compact = active or card_rewards
-	if not compact and not controls.has_meta("portrait_compact"):
-		return
-	controls.set_meta("portrait_compact", true if compact else null)
-	controls.vertical = not compact and not host.battle_hand_control_row.vertical
+	controls.vertical = not active and not host.battle_hand_control_row.vertical
 	host.phase_badge.panel.visible = controls.vertical
+	host.header_relic_section.visible = not portrait or active or (host.state != null and not host.state.relics.is_empty())
 	host.header_resource_values.block.panel.visible = not active and host.state != null and host.state.phase == "battle"
-	_font(host, host.loop_badge.label, points if active else 12)
-	for button in [host.title_button, host.header_config_button]:
-		_font(host, button, points if active else 12)
-		button.custom_minimum_size = Vector2(0, ceilf(44.0 / pixels)) if active else Vector2.ZERO
+	var badge_size = battle_size if active else 11.0 / pixels
+	_font(host, host.loop_badge.label, badge_size if portrait else 12)
+	_font(host, host.phase_badge.label, 11.0 / pixels if portrait else 12)
+	# The hidden deck button leaves space for the battle counters on this row.
+	var points = battle_size if active else 13.0 / pixels
+	var minimum = Vector2.ONE * ceilf(44.0 / pixels) if portrait else Vector2.ZERO
+	for button in [host.deck_button, host.title_button, host.header_config_button]:
+		_font(host, button, points if portrait else 12)
+		button.custom_minimum_size = minimum
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait and not active else Control.SIZE_FILL
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
 
 static func _layout_backflow_alert(host, portrait: bool, pixels: float) -> void:
 	# Relayout visible alerts on rotation without replaying their effects.

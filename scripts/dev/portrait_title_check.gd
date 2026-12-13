@@ -62,10 +62,46 @@ func _run() -> void:
 	if failures.is_empty():
 		await _gesture(scene.title_quick_continue_button, "tap")
 		_expect(scene.session_active and scene.state.hp == 32, "Continue lost the saved run")
+	if failures.is_empty():
+		await _game_controls()
 	scene.session_active = false
 	scene.queue_free()
 	await create_timer(0.25, true, false, true).timeout
 	_finish()
+
+func _game_controls() -> void:
+	for size in [Vector2i(320, 568), Vector2i(540, 900), Vector2i(900, 1017), Vector2i(390, 844)]:
+		await _resize(size)
+		for scale in [1.0, 1.3]:
+			scene.settings.text_scale = scale
+			scene._apply_accessibility_settings()
+			await _settle()
+			_check_portrait_header(scene)
+			_capture("header")
+	var phase = scene.state.phase
+	var page = scene.story_paginator.page_index
+	for button in [scene.deck_button, scene.header_config_button, scene.title_button]:
+		for gesture in ["cancel", "swipe", "rotate"]:
+			await _gesture(button, gesture)
+			if not scene.session_active or scene.config_overlay.visible or scene.deck_overlay.visible:
+				_expect(false, "%s opened after %s" % [button.text, gesture])
+				return
+		await _gesture(button, "tap")
+		if button == scene.title_button:
+			_expect(not scene.session_active and scene.title_overlay.visible, "Title did not save and exit")
+			await _gesture(scene.title_quick_continue_button, "tap")
+		else:
+			var panel = scene.deck_overlay if button == scene.deck_button else scene.config_overlay
+			_expect(panel.is_visible_in_tree(), "Tap did not open " + button.text)
+			await _key(KEY_ESCAPE)
+			_expect(not panel.visible and scene.story_paginator.page_index == page, "Menu changed the story page")
+		_expect(scene.session_active and scene.state.phase == phase and scene.state.hp == 32, "Header action changed the run")
+		if not failures.is_empty():
+			return
+		_check_portrait_header(scene)
+	await _resize(Vector2i(1280, 720))
+	for button in [scene.deck_button, scene.header_config_button, scene.title_button]:
+		_expect(button.custom_minimum_size == Vector2.ZERO and button.get_theme_font_size("font_size") == roundi(12 * scene.settings.text_scale), "Desktop header size changed")
 
 func _inspect(scale: float) -> void:
 	var row = scene.title_button_row
