@@ -11,6 +11,7 @@ const RATIO = DeckPreviewLayout.CARD.x / DeckPreviewLayout.CARD.y
 var columns = 1
 var host
 var original_fonts = {}
+var option_icons = []
 var faces = []
 
 func _init() -> void:
@@ -41,14 +42,44 @@ func fit_choices(game) -> void:
 	_font(skip, 15 / pixels)
 	_layout()
 
+func fit_options(game) -> void:
+	host = game
+	var pixels = maxf(0.01, float(host.get_window().size.x) / host.get_viewport_rect().size.x)
+	_font(host.action_hint_label, 13 / pixels)
+	for i in host.current_actions.size():
+		var row = host.action_icon_label_visuals[i]
+		var button = host.action_buttons[i]
+		_font(row.title, 16 / pixels)
+		_font(row.detail, 14 / pixels)
+		_font(row.badge, 11 / pixels)
+		option_icons.append(row.image)
+		row.image.custom_minimum_size = Vector2.ONE * roundf(32 / pixels)
+		# The button is not a container. Its wrapped child can change height
+		# again when the page scrollbar appears or the text scale changes.
+		var update = _fit_row.bind(button, row.root)
+		if not row.root.minimum_size_changed.is_connected(update):
+			row.root.minimum_size_changed.connect(update)
+		_fit_row(button, row.root)
+
+func _fit_row(button: Button, margin: MarginContainer) -> void:
+	if host == null or option_icons.is_empty() or not margin.visible:
+		return
+	var units = host.get_viewport_rect().size.x / maxf(1, host.get_window().size.x)
+	button.custom_minimum_size.y = ceilf(maxf(66 * units, margin.get_combined_minimum_size().y + 12 * units))
+
 func restore() -> void:
 	hide()
 	if host == null:
 		return
-	host.action_card_reward_layout.footer_row.get_child(0).focus_neighbor_top = NodePath()
+	var footer = host.action_card_reward_layout.footer_row
+	if footer.get_child_count() > 0:
+		footer.get_child(0).focus_neighbor_top = NodePath()
 	host.action_grid.size_flags_vertical = SIZE_FILL
 	for visual in faces:
 		visual.aspect.hide()
+	for icon in option_icons:
+		icon.custom_minimum_size = Vector2(64, 64)
+	option_icons.clear()
 	for node in original_fonts:
 		_font(node, original_fonts[node])
 	original_fonts.clear()

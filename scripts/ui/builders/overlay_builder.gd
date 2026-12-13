@@ -107,11 +107,6 @@ static func build_relic_detail_popup(host) -> void:
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	host.relic_detail_overlay.add_child(panel)
-	var fit_panel = func():
-		panel.pivot_offset = panel.size * 0.5
-		panel.scale = Vector2.ONE * (2.0 if host.relic_detail_overlay.size.y >= 1800 else 1.0)
-	panel.resized.connect(fit_panel)
-	host.relic_detail_overlay.resized.connect(fit_panel)
 
 	var margin = MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 30)
@@ -194,6 +189,52 @@ static func build_relic_detail_popup(host) -> void:
 	close_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close_button.add_theme_font_size_override("font_size", 16)
 	box.add_child(close_button)
+
+	panel.minimum_size_changed.connect(panel.reset_size)
+	panel.resized.connect(func(): panel.position = (host.relic_detail_overlay.size - panel.size) * 0.5)
+	var fit_panel = _fit_relic_panel.bind(host, panel, margin, box)
+	host.relic_detail_overlay.resized.connect(fit_panel)
+	host.relic_detail_overlay.visibility_changed.connect(fit_panel)
+	fit_panel.call()
+
+static func _fit_relic_panel(host, panel: PanelContainer, margin: MarginContainer, box: VBoxContainer) -> void:
+	if not host.relic_detail_overlay.is_visible_in_tree():
+		return
+	var portrait = host._is_portrait_mock_view()
+	var width = maxf(1, host.get_window().size.x)
+	# Size the labels themselves. Scaling the complete panel also enlarges
+	# the low-resolution glyphs produced for the 1280-wide canvas.
+	var units = host.get_viewport_rect().size.x / width
+	var compact = portrait and width < 500
+	var short = portrait and host.get_window().size.y < 500
+	var inset_px = 5 if short else 12
+	var gap_px = 4 if short else 8
+	var body_size = (13 if short else 15) * units
+	panel.custom_minimum_size = Vector2(minf(480, width - 24) * units, 0) if portrait else Vector2(480, 460)
+	for side in ["left", "right", "top", "bottom"]:
+		var inset = 30 if side in ["left", "right"] else 24
+		margin.add_theme_constant_override("margin_" + side, roundi(inset_px * units) if portrait else inset)
+	box.add_theme_constant_override("separation", roundi(gap_px * units) if portrait else 12)
+	host.relic_detail_icon.visible = not short
+	host.relic_detail_icon.custom_minimum_size = Vector2.ONE * (roundf((96 if compact else 160) * units) if portrait else 208)
+	host.relic_detail_description_label.custom_minimum_size = Vector2.ZERO if portrait else Vector2(400, 58)
+	_relic_font(host, host.relic_detail_name_label, (17 if short else 20) * units if portrait else 25)
+	_relic_font(host, host.relic_detail_rarity_label, 12 * units if portrait else 14)
+	_relic_font(host, host.relic_detail_description_label, body_size if portrait else 17)
+	_relic_font(host, host.relic_detail_forecast_label, body_size if portrait else 18)
+	for button in [host.relic_reward_button, host.relic_purchase_button, host.relic_detail_close_button]:
+		var close = button == host.relic_detail_close_button
+		var original = Vector2(180, 46) if close else Vector2(280, 52)
+		button.custom_minimum_size = Vector2(0, ceilf(48 * units)) if portrait else original
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_SHRINK_CENTER
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF
+		_relic_font(host, button, body_size if portrait else 16)
+	panel.reset_size()
+	panel.position = (host.relic_detail_overlay.size - panel.size) * 0.5
+
+static func _relic_font(host, control: Control, size: float) -> void:
+	control.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS.font_size, roundi(size))
+	host._apply_accessibility_to_node(control, float(host.settings.get("text_scale", 1.0)))
 
 static func build_backflow_alert(host) -> void:
 	host.backflow_alert_panel = PanelContainer.new()

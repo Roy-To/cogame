@@ -12,17 +12,18 @@ static func apply_responsive_layout(host) -> void:
 	var desktop_battle = desktop and screen_layout_kind(host) == "battle"
 	var desktop_story = desktop and screen_layout_kind(host) == "story"
 	var choices_first = desktop and actions_before_detail(host)
+	var portrait_options = portrait_mock and host._action_surface_kind() == "option_list"
 	if host.main_shell != null:
 		host.main_shell.add_theme_constant_override("separation", 0 if landscape_pixel_surface else 16)
 	if host.game_scroll != null:
 		host.game_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if landscape_pixel_surface else ScrollContainer.SCROLL_MODE_AUTO
-		host.game_scroll.follow_focus = desktop
+		host.game_scroll.follow_focus = desktop or portrait_options
 	if host.action_scroll != null:
 		host.action_scroll.follow_focus = desktop
 		# Let wrapped event labels and reward cards determine the row height.
 		# A bonus row scrolls with the whole reward screen.
-		host.action_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if desktop_story or choices_first else ScrollContainer.SCROLL_MODE_AUTO
-		var portrait_reward = portrait_mock and host.state != null and host.state.phase == "card_reward"
+		host.action_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if desktop_story or choices_first or portrait_options else ScrollContainer.SCROLL_MODE_AUTO
+		var portrait_reward = portrait_options or (portrait_mock and host.state != null and host.state.phase == "card_reward")
 		_set_action_layout(host, desktop_battle, desktop_story, choices_first, portrait_reward)
 	if landscape_pixel_surface:
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:

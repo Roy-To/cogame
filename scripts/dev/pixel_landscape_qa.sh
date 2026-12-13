@@ -265,6 +265,8 @@ for pixel in 0 1; do
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=rest COGAME_REST_PREVIEW_DIR="${OUTPUT_DIR}/previews"
   script_check "relic_preview_${pixel}" res://scripts/dev/relic_preview_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=relic_reward COGAME_RELIC_PREVIEW_DIR="${OUTPUT_DIR}/previews"
+  script_check "portrait_options_${pixel}" res://scripts/dev/portrait_options_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=rest COGAME_OPTIONS_DIR="${OUTPUT_DIR}/previews"
   script_check "story_controls_${pixel}" res://scripts/dev/story_controls_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day
   script_check "portrait_story_${pixel}" res://scripts/dev/portrait_story_check.gd \

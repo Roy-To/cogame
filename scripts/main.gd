@@ -707,7 +707,7 @@ func _notification(what: int) -> void:
 			_cancel_mobile_battle_drag()
 		night_preview.clear()
 		mobile_night_last_focus_index = -2
-		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self))
+		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self) or _action_surface_kind() == "option_list")
 		var previous_focus = get_viewport().gui_get_focus_owner() if session_active else null
 		if choice_surface and not _is_portrait_mock_view() and not _use_landscape_pixel_story():
 			_reset_event_choice_confirmation()
@@ -3284,6 +3284,8 @@ func _render_actions() -> void:
 			_hide_action_icon_label_visual(icon_label_visual)
 	if state.phase == "card_reward" and _is_portrait_mock_view():
 		action_card_reward_layout.portrait_grid.fit_choices(self)
+	elif _action_surface_kind() == "option_list" and _is_portrait_mock_view():
+		action_card_reward_layout.portrait_grid.fit_options(self)
 	_render_mobile_day_actions()
 	_render_mobile_adventure()
 	_render_mobile_night_map()
@@ -3943,7 +3945,7 @@ func _apply_action_surface_layout() -> void:
 	elif state != null and state.phase == "shop":
 		_configure_shop_layout()
 	elif surface == "adv_choices":
-		if action_card_reward_layout.portrait_grid.visible:
+		if action_card_reward_layout.portrait_grid.host != null:
 			_restore_action_buttons_to_grid()
 		_configure_choice_rows(action_buttons, action_choice_rows, current_actions.size())
 	else:
