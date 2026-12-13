@@ -11,9 +11,6 @@ static func _active_overlay(host) -> Control:
 	return host.menu_navigation.active_panel()
 
 static func route(host, event: InputEvent) -> void:
-	if host.reward_touch.handle(event):
-		host.get_viewport().set_input_as_handled()
-		return
 	if host.mobile_battle_drag_button_index >= 0:
 		if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse:
 			var finger = event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else -1
@@ -32,6 +29,9 @@ static func route(host, event: InputEvent) -> void:
 		if host.deck_overlay.visible:
 			host.deck_controller.update_card_focus()
 	var overlay = _active_overlay(host)
+	if host.card_touch.handle(event, overlay == host.deck_overlay):
+		host.get_viewport().set_input_as_handled()
+		return
 	if overlay != null:
 		_reset_main_touch_scroll(host)
 		_route_overlay(host, overlay, event)

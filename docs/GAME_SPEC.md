@@ -81,6 +81,7 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 
 ## Rest, relics and selection controls
 
+- In portrait, the deck, draw, discard and exhaust piles use separate cost sections and non-overlapping cards. Dragging the list scrolls it, and dragging the scrollbar uses its native direction. Landscape retains the cost stacks. Rotation preserves filters and the inspected card but cancels an unfinished confirmation press.
 - Rest shows actual healing after relic bonuses and the HP cap, the number of removable cards and the next reward size. Only opening the reward consumes temporary bonuses. Cancelling removal or passing a reward still spends the rest.
 - A relic can be inspected and reselected before acquisition. The preview applies its grant on a private copy without progressing the route. Shop purchases and rewards use distinct actions. Confirmation rechecks the current offer.
 - Deck filters combine type and cost and preserve the choice indices used for removal and upgrading. Keyboard and controller focus follows the selected card as the list scrolls. In the removal dialog the close action receives initial focus.

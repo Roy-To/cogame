@@ -44,22 +44,34 @@ func setup(host, cards: Array, type_order: Callable) -> void:
 	reset_button.toggle_mode = false
 	reset_button.disabled = true
 	reset_button.pressed.connect(_reset)
-	if not host.deck_overlay.resized.is_connected(_fit_buttons):
-		host.deck_overlay.resized.connect(_fit_buttons)
-	_fit_buttons()
-	host._apply_accessibility_to_node(self, float(host.settings.get("text_scale", 1.0)))
 
-func _fit_buttons() -> void:
+func fit_buttons(host, portrait: bool, pixels: float) -> void:
 	if types.is_empty():
 		return
-	var tall = get_viewport_rect().size.y >= 1800
+	# One row per filter dimension on phones. Keep the count below the
+	# caption so that the five types and X-cost cards can all be reached.
+	var flags = SIZE_EXPAND_FILL if portrait else SIZE_FILL
+	var type_row = get_child(0)
+	type_row.custom_minimum_size.x = maxf(0, get_viewport_rect().size.x - 76) if portrait else 0
+	type_row.size_flags_horizontal = flags
+	get_child(1).size_flags_horizontal = flags
 	for button in types.values() + costs.values() + [reset_button]:
-		button.custom_minimum_size = Vector2(170, 96) if tall else Vector2(0, 44)
+		button.size_flags_horizontal = flags if button != reset_button else SIZE_FILL
+		button.custom_minimum_size = Vector2(ceilf(44 / pixels), ceilf(44 / pixels)) if portrait else Vector2(0, 44)
+		var caption = button.get_meta("caption")
+		if button == reset_button:
+			button.text = "解除" if portrait else caption
+		else:
+			button.text = caption.replace("  ", "\n") if portrait else caption
+		button.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS.font_size, roundi(12 / pixels) if portrait else 20)
+	host._apply_accessibility_to_node(self, float(host.settings.get("text_scale", 1.0)))
 
 func _button(host, row: Container, caption: String, tone: String) -> Button:
 	var button = Button.new()
+	host.card_touch.watch(button)
 	host._style_button(button, tone)
 	button.text = caption
+	button.set_meta("caption", caption)
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.toggle_mode = true
 	button.add_theme_font_size_override("font_size", 20)

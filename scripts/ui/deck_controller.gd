@@ -2,8 +2,10 @@ extends RefCounted
 
 const RewardFit = preload("res://scripts/ui/reward_fit.gd")
 const DeckPreviewLayout = preload("res://scripts/ui/layout/deck_preview_layout.gd")
+const DeckListLayout = preload("res://scripts/ui/layout/deck_list_layout.gd")
 
 var reward_fit
+var list_layout = DeckListLayout.new()
 var deck_delete_mode = false
 var deck_upgrade_mode = false
 var deck_delete_selected_choice = -1
@@ -157,6 +159,7 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 		child.queue_free()
 	host.deck_card_buttons.clear()
 	host.deck_card_visuals.clear()
+	list_layout.reset()
 	var cards = []
 	if deck_delete_mode or deck_upgrade_mode:
 		var pending_choices = host.state.pending_delete_choices if deck_delete_mode else host.state.pending_upgrade_choices
@@ -187,29 +190,13 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 		groups[cost].append(card)
 	var costs = groups.keys()
 	costs.sort_custom(func(a, b): return _deck_cost_sort_value(int(a)) < _deck_cost_sort_value(int(b)))
-	var card_size = Vector2(180, 240)
-	var column_step = 205.0
-	var overlap_step = card_size.y * 0.5
-	var heading_height = 44.0
-	var max_height = 300.0
-	for column_index in range(costs.size()):
-		var cost = int(costs[column_index])
+	for cost in costs:
 		var column_cards = host._ensure_array(groups[cost])
-		var x = float(column_index) * column_step
-		var heading = Label.new()
-		heading.position = Vector2(x, 0)
-		heading.size = Vector2(card_size.x, 36)
-		heading.text = "%s COST  (%d枚)" % ["X" if cost < 0 else str(cost), column_cards.size()]
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		heading.add_theme_font_size_override("font_size", 18)
-		heading.add_theme_color_override("font_color", host.GOLD)
-		host.deck_canvas.add_child(heading)
+		list_layout.add_cost(host, cost, column_cards.size())
 		for card_index in range(column_cards.size()):
 			var card = host._ensure_dict(column_cards[card_index])
 			var button = Button.new()
-			button.position = Vector2(x, heading_height + float(card_index) * overlap_step)
-			button.size = card_size
-			button.custom_minimum_size = card_size
+			host.card_touch.watch(button)
 			button.z_index = card_index + 1
 			button.set_meta("stack_order", button.z_index)
 			button.focus_entered.connect(update_card_focus)
@@ -221,21 +208,11 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 			host._style_button(button, host._battle_card_tone(card))
 			button.pressed.connect(_show_deck_card_preview.bind(card.duplicate(true), int(card.get("_deck_choice_index", -1))))
 			host.deck_canvas.add_child(button)
-			# Overlapping cards are not geometric neighbors to Godot.
-			if card_index > 0:
-				var above = host.deck_card_buttons.back()
-				above.focus_neighbor_bottom = above.get_path_to(button)
-				button.focus_neighbor_top = button.get_path_to(above)
-			var visual = host._attach_card_visual(button, false)
-			host._render_card_visual(visual, card, false)
 			host.deck_card_buttons.append(button)
-			host.deck_card_visuals.append(visual)
-		max_height = maxf(max_height, heading_height + card_size.y + overlap_step * maxf(0.0, float(column_cards.size() - 1)))
-	host.deck_canvas.custom_minimum_size = Vector2(maxf(620.0, float(costs.size()) * column_step - 25.0), max_height + 12.0)
+			host.deck_card_visuals.append({})
 	if cards.is_empty():
 		var empty_label = Label.new()
-		empty_label.position = Vector2(0, 54)
-		empty_label.size = Vector2(620, 60)
+		list_layout.empty_label = empty_label
 		empty_label.text = "強化できるカードはありません。自動で前の画面へ戻ります。" if deck_upgrade_mode else "カードはありません"
 		if total > 0:
 			empty_label.text = "条件に合うカードがありません。"
@@ -251,7 +228,7 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 	host.deck_summary_label.text = "%s  全%d枚" % [source_title, total]
 	if filters.selected_type != null or filters.selected_cost != null:
 		host.deck_summary_label.text += "   %d枚表示" % cards.size()
-	host.deck_hint_label.text = "種類とコストを組み合わせて絞り込めます。カードを押すと拡大します。"
+	host.deck_hint_label.text = "種類とコストで絞り込み、カードを選ぶと拡大します。"
 	if deck_delete_mode:
 		host.deck_hint_label.text = "カードを選んで拡大し、内容を確認してから削除してください。"
 		host.deck_close_button.text = "削除をやめる"
@@ -269,8 +246,16 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 	else:
 		host.deck_close_button.text = "閉じる"
 		host.deck_close_button.disabled = false
+	list_layout.apply(host, filters)
+
+func place_cards() -> void:
+	if host.deck_overlay.is_visible_in_tree():
+		list_layout.apply(host, filters)
 
 func update_card_focus() -> void:
+	# Touching a partly visible card must not scroll it into view before
+	# we know whether the player meant to scroll the list or open a card.
+	host.deck_canvas.get_parent().follow_focus = host.input_mode_manager.uses_focus_navigation()
 	var button = host.get_viewport().gui_get_focus_owner()
 	if button == null or not button.has_meta("stack_order"):
 		return
