@@ -17,14 +17,15 @@ static func apply_screen_layout(host) -> void:
 	var portrait = ResponsiveLayout.is_portrait_mock_view(host)
 	var tall_battle = kind == "battle" and portrait
 	var card_rewards = host.state != null and host.state.phase == "card_reward" and portrait
-	host.app_title_label.visible = kind != "battle" and not card_rewards
+	var compact_options = portrait and host._action_surface_kind() == "option_list"
+	host.app_title_label.visible = kind != "battle" and not card_rewards and not compact_options
 	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle or card_rewards else Control.SIZE_FILL
 	var kind_changed = kind != host.last_screen_layout_kind
 	host.last_screen_layout_kind = kind
 	_place_action_panel_for_layout(host)
 	_show_core_panels(host, kind)
-	if card_rewards:
-		# Keep the autosave path out of the portrait card grid.
+	if card_rewards or compact_options:
+		# Keep the autosave path out of the portrait choices.
 		host.footer_label.hide()
 	ResponsiveLayout.apply_responsive_layout(host)
 	PortraitBattleLayout.configure_header(host, portrait, tall_battle)

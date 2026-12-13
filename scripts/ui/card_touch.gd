@@ -27,6 +27,8 @@ func bind(game) -> void:
 		watch(button)
 	for button in [host.deck_close_button, host.deck_preview_close_button, host.deck_preview_reward_button, host.deck_preview_delete_button]:
 		watch(button)
+	for button in [host.relic_reward_button, host.relic_purchase_button, host.relic_detail_close_button]:
+		watch(button)
 
 func watch(button: Button, shared_action: bool = false) -> void:
 	button.gui_input.connect(_begin.bind(button, shared_action))
@@ -51,7 +53,7 @@ func _track_scroll(scroll: ScrollContainer) -> void:
 func _begin(event: InputEvent, button: Button, shared_action: bool) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION or button.disabled:
 		return
-	if shared_action and (host.state == null or (host.state.phase != "card_reward" and not host._story_phase_supported())):
+	if shared_action and (host.state == null or (host.state.phase not in ["card_reward", "relic_reward", "rest"] and not host._story_phase_supported())):
 		return
 	if event is InputEventScreenTouch and event.pressed and not event.canceled:
 		target = button

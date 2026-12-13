@@ -22,9 +22,15 @@ static func route(host, event: InputEvent) -> void:
 				host.get_viewport().set_input_as_handled()
 				return
 	var changed = host.input_mode_manager.observe(event)
+	# Hiding a two-line keyboard hint on touch-down can slide a different
+	# option under the emulated mouse press. Reflow after the click instead.
+	var options = host._action_surface_kind() == "option_list"
+	if options and event is InputEventMouseButton and not event.pressed:
+		host.call_deferred("_refresh_input_prompt")
 	if changed:
 		host.call_deferred("_ensure_phase_focus")
-		host._refresh_input_prompt()
+		if not options or host.input_mode_manager.uses_focus_navigation() or (event is InputEventMouseMotion and host.card_touch.finger < 0):
+			host._refresh_input_prompt()
 		host.card_forecast.input_changed()
 		if host.deck_overlay.visible:
 			host.deck_controller.update_card_focus()
@@ -267,9 +273,10 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 		host._change_story_page(-1)
 		host.get_viewport().set_input_as_handled()
 		return true
-	if host.state.phase == "night_map" and (event.is_action_pressed("game_confirm") or event.is_action_pressed("ui_accept")):
+	if event.is_action_pressed("game_confirm") or event.is_action_pressed("ui_accept"):
 		# Native button activation (e.g. keypad Enter) also needs this guard.
-		if host.night_preview.reveal_if_hidden(host.get_viewport().gui_get_focus_owner()):
+		var button = host.get_viewport().gui_get_focus_owner()
+		if (host.state.phase == "night_map" and host.night_preview.reveal_if_hidden(button)) or _reveal_option(host, button):
 			host.get_viewport().set_input_as_handled()
 			return true
 	var accept_card = event.is_action_pressed("ui_accept") and host.get_viewport().gui_get_focus_owner() in host.mobile_battle_card_buttons
@@ -290,6 +297,27 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 			host.get_viewport().set_input_as_handled()
 			return true
 	return false
+
+static func _reveal_option(host, button: Control) -> bool:
+	if host._action_surface_kind() != "option_list" or not host._is_portrait_mock_view():
+		return false
+	if button not in host.action_buttons or not button.is_visible_in_tree() or button.disabled:
+		return false
+	var view = host.game_scroll.get_global_rect().intersection(host.get_viewport_rect())
+	var rect = button.get_global_rect()
+	if view.intersection(rect).size.y + 1 >= minf(view.size.y, rect.size.y):
+		return false
+	host.reset_scroll_frames = 0
+	host.game_scroll.ensure_control_visible(button)
+	_align_after_hint(host, button)
+	return true
+
+static func _align_after_hint(host, button: Control) -> void:
+	# The keyboard instructions may wrap above the list on first use.
+	var phase = host.state.phase
+	await host.get_tree().process_frame
+	if is_instance_valid(button) and button.has_focus() and host.state != null and host.state.phase == phase:
+		host.game_scroll.ensure_control_visible(button)
 
 static func _focus_story_confirmation(host, focused: Control) -> bool:
 	var preview = host.mobile_event_choice_preview
@@ -388,7 +416,7 @@ static func _handle_main_touch_scroll(host, event: InputEvent) -> bool:
 			host.main_touch_scroll_dragging = true
 			# The page can scroll in canvas units before the gesture crosses
 			# the button's threshold in display pixels. Cancel its click now.
-			if host.card_touch.finger == event.index and host._story_phase_supported():
+			if host.card_touch.finger == event.index and (host._story_phase_supported() or host._action_surface_kind() == "option_list"):
 				host.card_touch.cancel()
 		host.game_scroll.scroll_vertical = host.main_touch_scroll_start_value - int(drag_delta.y)
 		host.get_viewport().set_input_as_handled()
