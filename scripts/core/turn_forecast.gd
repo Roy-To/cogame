@@ -56,8 +56,14 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		var block_before = int(state.battle.get("player_block", 0))
 		var rng_before = rng.state
 		play_battle_card(hand_index)
+		# The battle array keeps its indices even when survivors move to the front.
+		# Snapshot scalar values before the simulated enemy turn resets Block.
+		var enemies = []
+		for enemy in state.battle.enemies:
+			enemies.append({"hp": int(enemy.hp), "block": int(enemy.get("block", 0))})
 		var immediate_uncertain = _rolls > 0 or rng.state != rng_before
 		var result = {
+			"enemies": enemies,
 			"damage": hp_before - _enemy_hp_total(),
 			"block": int(state.battle.get("player_block", 0)) - block_before,
 			"energy": state.battle.energy,

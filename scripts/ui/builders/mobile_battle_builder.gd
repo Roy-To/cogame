@@ -1,5 +1,6 @@
 extends RefCounted
 
+const EnemyForecastBadge = preload("res://scripts/ui/battle/enemy_forecast_badge.gd")
 const TurnForecastBar = preload("res://scripts/ui/battle/turn_forecast_bar.gd")
 const LandscapeHudBuilder = preload("res://scripts/ui/builders/landscape_hud_builder.gd")
 const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
@@ -70,6 +71,8 @@ static func attach_mobile_enemy_visual(host, button: Button) -> Dictionary:
 	hp_fill.set_corner_radius_all(5)
 	hp_bar.add_theme_stylebox_override("fill", hp_fill)
 	button.add_child(hp_bar)
+	var forecast = EnemyForecastBadge.new(hp_bar)
+	button.add_child(forecast)
 
 	var hp_label = Label.new()
 	hp_label.position = Vector2(8, 166)
@@ -133,6 +136,7 @@ static func attach_mobile_enemy_visual(host, button: Button) -> Dictionary:
 		"status_buttons": status_buttons,
 		"name": name_label,
 		"hp_bar": hp_bar,
+		"forecast": forecast,
 		"hp": hp_label,
 		"block_panel": block_panel,
 		"block_icon": block_icon,

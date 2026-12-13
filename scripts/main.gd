@@ -442,6 +442,7 @@ var event_preview_text_scroll_active = false
 var event_preview_scroll_effect
 var event_preview_text_scroll_start_pointer = Vector2.ZERO
 var event_preview_text_scroll_start_value = 0.0
+var night_preview = preload("res://scripts/ui/night_route_preview.gd").new(self)
 var mobile_night_panel
 var mobile_night_scroll
 var mobile_night_canvas
@@ -518,6 +519,7 @@ func _ready() -> void:
 	add_child(runtime_diagnostics)
 	_build_ui()
 	card_forecast.bind_buttons()
+	night_preview.bind_buttons()
 	_apply_accessibility_settings()
 	if OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
 		_start_slot_with_tutorial(int(OS.get_environment("COGAME_AUTO_LOAD_SLOT")), true, false)
@@ -655,9 +657,12 @@ func _notification(what: int) -> void:
 		if session_active and director != null:
 			director.save_run()
 	elif what == NOTIFICATION_RESIZED:
+		night_preview.clear()
 		_apply_screen_layout()
 		if state != null and state.phase == "day":
 			_render_mobile_day_actions()
+		elif state != null and state.phase == "night_map" and director != null:
+			_render_mobile_night_map()
 		elif state != null and state.phase == "battle" and director != null:
 			_render_mobile_battle()
 		_apply_title_responsive_layout()
@@ -729,7 +734,7 @@ func _ensure_phase_focus() -> void:
 func _refresh_input_prompt() -> void:
 	if action_hint_label == null or state == null:
 		return
-	var base_hint = _action_hint()
+	var base_hint = night_preview.summary() if state.phase == "night_map" and night_preview.candidate >= 0 else _action_hint()
 	var prompt = input_mode_manager.prompt()
 	action_hint_label.text = base_hint if prompt == "" else "%s\n%s" % [base_hint, prompt]
 
@@ -1040,6 +1045,7 @@ func _show_title_overlay() -> void:
 			push_warning("タイトルへ移動できませんでした。オートセーブに失敗しています。")
 			return
 	_hide_deck_overlay()
+	night_preview.reset()
 	session_active = false
 	state = null
 	director = null
@@ -1871,6 +1877,7 @@ func _refresh_ui() -> void:
 	touch_value.text = str(state.touch_count)
 	energy_value.text = str(state.energy)
 
+	night_preview.reset()
 	_refresh_route_preview()
 	_refresh_collection_panel()
 	_refresh_scene_panel()
@@ -2250,7 +2257,9 @@ func _refresh_route_preview() -> void:
 			var route_node = state.night_nodes[index]
 			var visual = _route_node_visual(index, route_node)
 			var enabled = state.phase == "night_map" and available_indices.has(index)
-			_make_route_node_button(column, index, route_node, visual, enabled, depth + 1)
+			var button = _make_route_node_button(column, index, route_node, visual, enabled, depth + 1)
+			if state.phase == "night_map":
+				night_preview.register_node(button, index, enabled)
 	if max_depth < 0:
 		var chip = UiWidgets.make_chip(self, route_flow, "Day Hub", Color("20334b"), TEAL)
 		chip["label"].modulate = TEXT_MAIN
@@ -3704,6 +3713,8 @@ func _render_mobile_night_map() -> void:
 		positions[i] = _mobile_night_node_position(depth, max_depth, lane_index, lane_list.size())
 	_render_mobile_night_buttons(nodes, positions)
 	_render_mobile_night_lines(nodes, positions)
+	if night_preview.candidate >= 0:
+		night_preview.redraw()
 	var available = _available_route_indices()
 	var focus_index = int(available[0]) if not available.is_empty() else -1
 	if landscape_pixel and focus_index != mobile_night_last_focus_index:
@@ -3785,6 +3796,9 @@ func _render_mobile_night_lines(nodes: Array, positions: Dictionary) -> void:
 		line.default_color = NIGHT_ROUTE_AVAILABLE_COLOR if route_state == 2 else (NIGHT_ROUTE_PASSED_COLOR if route_state == 1 else NIGHT_ROUTE_FUTURE_COLOR)
 		if _use_landscape_pixel_night_map():
 			line.width = 4.0 if route_state == 2 else (3.0 if route_state == 1 else 2.0)
+		edge["color"] = line.default_color
+		edge["width"] = line.width
+		line.set_meta("night_edge", edge)
 		line.visible = true
 		line_index += 1
 
@@ -3832,6 +3846,7 @@ func _render_mobile_night_buttons(nodes: Array, positions: Dictionary) -> void:
 		button_visual["icon"].texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var passed = bool(node.get("visited", false)) or bool(node.get("cleared", false))
 		var node_color = NIGHT_NODE_CURRENT_COLOR if i == current_location else (NIGHT_NODE_AVAILABLE_COLOR if enabled else (NIGHT_NODE_PASSED_COLOR if passed else NIGHT_NODE_FUTURE_COLOR))
+		button.set_meta("night_color", node_color)
 		button_visual["icon"].modulate = node_color
 		button_visual["label"].modulate = node_color
 		button.disabled = not enabled
@@ -3875,6 +3890,7 @@ func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 		var drag_delta = pointer_position.x - mobile_night_scroll_drag_start_pointer.x
 		if absf(drag_delta) >= MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD:
 			mobile_night_scroll_drag_moved = true
+			night_preview.clear()
 			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_drag_start_value, mobile_night_scroll_drag_start_pointer.x, pointer_position.x)
 			mobile_night_scroll.mouse_default_cursor_shape = Control.CURSOR_DRAG
 			mobile_night_scroll.accept_event()
@@ -3890,6 +3906,7 @@ func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 		var drag_delta = event.position.x - mobile_night_scroll_touch_start_pointer.x
 		if absf(drag_delta) >= MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD:
 			mobile_night_scroll_drag_moved = true
+			night_preview.clear()
 			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_touch_start_value, mobile_night_scroll_touch_start_pointer.x, event.position.x)
 			mobile_night_scroll.accept_event()
 

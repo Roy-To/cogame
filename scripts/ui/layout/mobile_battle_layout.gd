@@ -215,7 +215,7 @@ static func _apply_landscape_enemy_visual(host, button: Button) -> void:
 	visual["hp"].position = Vector2(28, 162)
 	visual["hp"].size = Vector2(174, 22)
 	visual["hp"].add_theme_font_size_override("font_size", 17)
-	visual["block_panel"].position = Vector2(158, 202)
+	visual["block_panel"].position = Vector2(163, 134)
 	visual["intent_icon"].position = Vector2(66, 206)
 	visual["intent_icon"].size = Vector2(26, 26)
 	visual["intent"].position = Vector2(94, 204)

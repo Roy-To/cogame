@@ -52,6 +52,11 @@ func _cases() -> bool:
 	_battle("atk_double_tap")
 	_expect(_preview(-1).is_empty() and _preview(1).is_empty(), "Invalid hand position")
 	_expect(_preview().damage == 6 and _preview(0, 1).damage == 2, "Multi-hit damage must use the requested target's block")
+	var original_hp = state.battle.enemies[1].hp
+	var hits = _preview(0, 1).enemies
+	_expect(hits == [{"hp": original_hp, "block": 0}, {"hp": original_hp - 2, "block": 0}], "Predict remaining HP and consumed Block per enemy")
+	state.battle.enemies[1].block = 10
+	_expect(_preview(0, 1).enemies[1] == {"hp": original_hp, "block": 4}, "Show full absorption without HP loss")
 	_expect(_preview(0, 99).has("reason"), "Invalid target must not fall back to the selected enemy")
 	state.battle.enemies[1].row = "back"
 	_expect(_preview(0, 1).has("reason"), "Attack cannot reach protected back row")
@@ -70,6 +75,14 @@ func _cases() -> bool:
 	result = _preview()
 	_expect(result.damage == 3 and result.victory and result.ending.is_empty(), "Victory must stop before a turn or reward")
 
+	_expect(result.enemies[0].hp == 0 and result.enemies[1].hp == 0, "All enemies defeated")
+	_battle("atk_scratch_all")
+	state.battle.enemies[0].hp = 2
+	state.battle.enemies[1].row = "back"
+	state.battle.enemies[1].slot_index = 3
+	game._sync_enemy_mirror_from_current()
+	result = _preview()
+	_expect(result.enemies[0].hp == 0 and result.enemies[1].hp == state.battle.enemies[1].hp - 3, "Back row promotion must preserve original enemy identity")
 	_battle("def_defend")
 	state.st = 93
 	_expect(Forecast.predict(game).rolls == 1, "Expected backflow without card")
@@ -102,6 +115,9 @@ func _catalog() -> bool:
 		game.play_battle_card(0)
 		var damage = total_hp - state.battle.enemies[0].hp - state.battle.enemies[1].hp
 		_expect(result.damage == damage and result.block == state.battle.player_block - 2 and result.energy == state.battle.energy, "Card effect mismatch for %s" % card.id)
+		for i in range(state.battle.enemies.size()):
+			var actual = state.battle.enemies[i]
+			_expect(result.enemies[i] == {"hp": actual.hp, "block": actual.block}, "Target %d mismatch for %s" % [i, card.id])
 		_expect(result.hp == state.hp and result.st == state.st, "Immediate HP/ST mismatch for %s" % card.id)
 		_expect(result.ending == Forecast.predict(game), "End forecast changed after playing %s" % card.id)
 		# Draw only neutral cards so the next hand cannot change HP or ST.

@@ -55,6 +55,12 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 - Inspect a hand card by enlarging it, dragging it over an enemy, hovering on desktop, or moving keyboard or controller focus. The header compares ending now with playing the card and then ending. Leaving the card restores the current turn forecast.
 - Immediate values show total enemy HP lost after Block and overkill, the change in player Block, remaining EN and backflow pressure. A win or loss stops the forecast before rewards or defeat progression. Random outcomes are estimates.
 - Targeting, hand and RNG changes occur on a private copy. An unavailable card shows the reason. Confirm and end-turn shortcuts are ignored while holding a card.
+- Changes in enemy HP and Block are attributed to the original enemy positions, including when a back-row unit advances. The UI marks defeated targets and omits individual predictions for randomized targets.
+
+## Card rewards and night paths
+
+- Inspecting a reward compares counts by base card, type and current cost. Upgraded copies count toward the base card. The comparison explains a relevant power interaction, a unique power restriction or the number of cards that fit the remaining base energy budget by printed cost.
+- Highlighting a selectable night node follows outgoing edges only. The summary counts each reachable future node once, excluding the candidate itself. The map highlights the next edges in gold and later paths in teal. Scroll dragging cancels the preview. No future encounters are rolled.
 
 ## Decaying Battle Buffs
 
