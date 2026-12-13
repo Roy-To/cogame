@@ -161,9 +161,9 @@ static func _layout_landscape_pixel_battle_elements(host, panel_width: float, pa
 		host.mobile_battle_player_drop_zone.size = Vector2(panel_width, panel_height - card_y + 8.0)
 	if host.mobile_battle_energy_label != null:
 		host.mobile_battle_energy_label.position = Vector2(22.0, card_y + 28.0)
-		host.mobile_battle_energy_label.size = Vector2(104.0, 102.0)
+		host.mobile_battle_energy_label.size = Vector2(104.0, 76.0)
 	if host.mobile_battle_draw_pile_button != null:
-		host.mobile_battle_draw_pile_button.position = Vector2(22.0, card_y + 136.0)
+		host.mobile_battle_draw_pile_button.position = Vector2(22.0, card_y + 112.0)
 		host.mobile_battle_draw_pile_button.size = Vector2(104.0, 66.0)
 	if host.mobile_battle_end_turn_button != null:
 		host.mobile_battle_end_turn_button.position = Vector2(panel_width - 154.0, card_y + 28.0)
@@ -178,7 +178,7 @@ static func _layout_landscape_pixel_battle_elements(host, panel_width: float, pa
 	var center_width = 194.0
 	var player_block_visible = host.mobile_battle_player_block_panel != null and host.mobile_battle_player_block_panel.visible
 	if host.mobile_battle_player_block_panel != null:
-		host.mobile_battle_player_block_panel.position = Vector2(52.0, card_y + 184.0)
+		host.mobile_battle_player_block_panel.position = Vector2(148.0, card_y + 53.0)
 		host.mobile_battle_player_block_panel.size = Vector2(74.0 if player_block_visible else 0.0, 26.0)
 	if host.mobile_battle_status_flow != null:
 		host.mobile_battle_status_flow.position = Vector2(center_left, card_y + 184.0)

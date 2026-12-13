@@ -43,6 +43,12 @@ func _run() -> void:
 		scene._refresh_ui()
 		_expect(int(bar.blocked.text) > 0 and not bar.backflow.text.contains("回"), "Playing Guard must refresh the bar")
 		_expect(button.tooltip_text == bar.tooltip_text, "End turn must use the updated forecast")
+		if is_pixel:
+			var block = scene.mobile_battle_player_block_panel
+			_expect(block.is_visible_in_tree() and block.size.x > 0, "Current Block must be visible after Guard")
+			for neighbor in [scene.mobile_battle_draw_pile_button, scene.mobile_battle_energy_label, scene.mobile_battle_status_flow]:
+				_expect(not block.get_global_rect().intersects(neighbor.get_global_rect()), "Block overlaps %s" % neighbor.name)
+			_expect(not scene.mobile_battle_status_flow.get_global_rect().intersects(scene.mobile_battle_draw_pile_button.get_global_rect()), "Status row covers draw pile")
 		var fixture = {
 			"attack": 15, "blocked": 3, "hp_before": 12, "hp_after": 0, "lethal": true,
 			"enemy_block": 5, "st_before": 98, "st_after": 4, "st_gain": 6, "rolls": 1,
