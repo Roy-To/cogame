@@ -235,6 +235,8 @@ regression_capture portrait_day day 540 900
 regression_capture portrait_battle battle 540 900
 
 for pixel in 0 1; do
+  script_check "card_forecast_${pixel}" res://scripts/dev/card_forecast_ui_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel"
   script_check "turn_forecast_${pixel}" res://scripts/dev/turn_forecast_ui_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel"
 done

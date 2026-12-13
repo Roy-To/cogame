@@ -13,6 +13,7 @@ const UiWidgets = preload("res://scripts/ui/builders/ui_widgets.gd")
 const UiStyles = preload("res://scripts/ui/builders/ui_styles.gd")
 const RunState = preload("res://scripts/core/run_state.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
+const CardForecastController = preload("res://scripts/ui/battle/card_forecast_controller.gd")
 const TurnForecastClass = preload("res://scripts/core/turn_forecast.gd")
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const SettingsManagerClass = preload("res://scripts/core/settings_manager.gd")
@@ -205,6 +206,7 @@ var desktop_battle_renderer = DesktopBattleRendererClass.new()
 var deck_controller = DeckControllerClass.new(self)
 var battle_feedback = BattleFeedbackClass.new(self)
 var mobile_battle_renderer = MobileBattleRendererClass.new()
+var card_forecast = CardForecastController.new(self)
 var turn_forecast: Dictionary = {}
 var turn_forecast_bar
 var pixel_turn_forecast_bar
@@ -515,6 +517,7 @@ func _ready() -> void:
 	runtime_diagnostics = RuntimeDiagnosticsClass.new()
 	add_child(runtime_diagnostics)
 	_build_ui()
+	card_forecast.bind_buttons()
 	_apply_accessibility_settings()
 	if OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
 		_start_slot_with_tutorial(int(OS.get_environment("COGAME_AUTO_LOAD_SLOT")), true, false)
@@ -3895,6 +3898,7 @@ func _night_scroll_drag_target(start_scroll: int, start_pointer_x: float, curren
 
 func _render_mobile_battle() -> void:
 	mobile_battle_renderer.render(self)
+	card_forecast.refresh()
 
 func _layout_mobile_battle_elements() -> void:
 	MobileBattleLayout.layout_mobile_battle_elements(self)
@@ -4346,6 +4350,8 @@ func _action_hint() -> String:
 func _execute_phase_command(command: Dictionary) -> bool:
 	if director == null or state == null:
 		return false
+	if command.get("cmd") in ["battle_end_turn", "battle_card"]:
+		mobile_battle_selected_card_index = -1
 	var before_phase = str(state.phase)
 	var rng_state = director.rng.state
 	var handled = phase_command_bus.execute(director, state, command)
@@ -4528,6 +4534,7 @@ func _on_mobile_battle_card_focus_scrim_gui_input(event: InputEvent) -> void:
 		return
 	mobile_battle_selected_card_index = -1
 	_layout_mobile_battle_elements()
+	card_forecast.refresh()
 	accept_event()
 
 func _update_mobile_battle_card_text_scroll(pointer_position: Vector2) -> void:
@@ -4545,7 +4552,8 @@ func _update_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 	if game_scroll != null:
 		game_scroll.scroll_vertical = mobile_battle_drag_scroll_vertical
 	var button = mobile_battle_card_buttons[mobile_battle_drag_button_index]
-	if not mobile_battle_drag_active:
+	var started = not mobile_battle_drag_active
+	if started:
 		if pointer_position.distance_to(mobile_battle_drag_start_pointer) < 10.0:
 			return
 		mobile_battle_drag_active = true
@@ -4553,6 +4561,7 @@ func _update_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 		button.z_index = 100
 		_set_mobile_battle_drop_highlights(true, _mobile_battle_drag_targets_actor())
 	button.global_position = pointer_position - button.size * 0.5
+	card_forecast.drag_at(pointer_position, started)
 
 func _finish_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 	if mobile_battle_drag_button_index < 0 or mobile_battle_drag_button_index >= mobile_battle_card_buttons.size():
@@ -4618,6 +4627,7 @@ func _toggle_mobile_battle_card_focus(button_index: int) -> void:
 		if effect != null:
 			effect.get_v_scroll_bar().value = 0.0
 	_layout_mobile_battle_elements()
+	card_forecast.refresh()
 
 func _mobile_battle_drag_targets_actor() -> bool:
 	if state == null or typeof(state.battle) != TYPE_DICTIONARY:

@@ -1,9 +1,13 @@
 extends PanelContainer
 
+const CardForecastRow = preload("res://scripts/ui/battle/card_forecast_row.gd")
 const SAFE = Color("a4ebd4")
 const WARNING = Color("ffcf76")
 const DANGER = Color("ff8c84")
 
+var card_row = CardForecastRow.new()
+var turn_row = HBoxContainer.new()
+var turn_tooltip := ""
 var captions: Array[Label] = []
 var heading: Label
 var attack: Label
@@ -26,16 +30,16 @@ func _init() -> void:
 	panel.content_margin_top = 2
 	panel.content_margin_bottom = 2
 	add_theme_stylebox_override("panel", panel)
-	var row = HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 16)
-	add_child(row)
-	heading = _label(row, 16, Color.WHITE)
-	attack = _metric(row, "敵の攻撃", DANGER)
-	blocked = _metric(row, "防ぐ量", Color("89d5fa"))
-	hp = _metric(row, "残りHP", Color.WHITE)
-	enemy_block = _metric(row, "敵の防御", Color("cfc2ff"))
-	backflow = _metric(row, "逆流値", Color.WHITE)
+	add_child(card_row)
+	turn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	turn_row.add_theme_constant_override("separation", 16)
+	add_child(turn_row)
+	heading = _label(turn_row, 16, Color.WHITE)
+	attack = _metric(turn_row, "敵の攻撃", DANGER)
+	blocked = _metric(turn_row, "防ぐ量", Color("89d5fa"))
+	hp = _metric(turn_row, "残りHP", Color.WHITE)
+	enemy_block = _metric(turn_row, "敵の防御", Color("cfc2ff"))
+	backflow = _metric(turn_row, "逆流値", Color.WHITE)
 
 func _label(parent: Container, font_size: int, color: Color) -> Label:
 	var label = Label.new()
@@ -46,11 +50,11 @@ func _label(parent: Container, font_size: int, color: Color) -> Label:
 	parent.add_child(label)
 	return label
 
-func _metric(row: HBoxContainer, caption: String, color: Color) -> Label:
+func _metric(parent: HBoxContainer, caption: String, color: Color) -> Label:
 	var column = VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 0)
-	row.add_child(column)
+	parent.add_child(column)
 	var title = _label(column, 16, Color("bbd1df"))
 	title.text = caption
 	captions.append(title)
@@ -61,6 +65,7 @@ func set_portrait(portrait: bool, text_scale: float) -> void:
 	var size_px = 26 if portrait else 16
 	if heading.get_meta(&"accessibility_base_font_size", 0) == size_px:
 		return
+	card_row.set_portrait(portrait, text_scale)
 	for title in captions + [heading]:
 		_set_base_size(title, size_px, text_scale)
 	for value in [attack, blocked, hp, enemy_block, backflow]:
@@ -71,9 +76,21 @@ func _set_base_size(label: Label, size_px: int, text_scale: float) -> void:
 	label.set_meta(&"accessibility_base_font_size", size_px)
 	label.add_theme_font_size_override("font_size", roundi(size_px * text_scale))
 
+func clear_card() -> void:
+	card_row.hide()
+	turn_row.show()
+	tooltip_text = turn_tooltip
+
+func show_card(card: Dictionary, target: String, result: Dictionary, forecast: Dictionary) -> void:
+	turn_row.hide()
+	card_row.show_result(card, target, result, forecast)
+	tooltip_text = card_row.summary(card)
+
 func refresh(forecast: Dictionary) -> void:
+	clear_card()
 	visible = not forecast.is_empty()
 	if not visible:
+		turn_tooltip = ""
 		tooltip_text = ""
 		return
 	heading.text = "終了時\n目安" if forecast.uncertain else "終了時\n予測"
@@ -96,3 +113,4 @@ func refresh(forecast: Dictionary) -> void:
 		tooltip_text += "\nHPが尽きる時点までの予測です。"
 	if forecast.uncertain:
 		tooltip_text += "\n逆流などのランダムな効果で結果が変わるため、数値は目安です。"
+	turn_tooltip = tooltip_text

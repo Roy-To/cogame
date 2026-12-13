@@ -162,8 +162,9 @@ echo "== Battle renderer boundaries =="
 echo "== Battle engine boundaries =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/battle_engine_boundary_check.gd
 
-echo "== Turn forecast =="
+echo "== Turn and card forecasts =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/turn_forecast_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/card_forecast_check.gd
 
 echo "== Screen view boundaries =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/screen_view_boundary_check.gd
