@@ -1,99 +1,21 @@
 extends RefCounted
 
 const ResponsiveLayout = preload("res://scripts/ui/layout/responsive_layout.gd")
+const PortraitBattleLayout = preload("res://scripts/ui/layout/portrait_battle_layout.gd")
 
 static func layout_mobile_battle_elements(host) -> void:
-	if host.mobile_battle_panel == null:
+	if host.mobile_battle_panel == null or host.director == null or host.state == null or host.state.phase != "battle":
 		return
 	var panel_width = host.mobile_battle_panel.size.x
 	if panel_width <= 0.0:
 		return
 	if ResponsiveLayout.use_landscape_pixel_battle(host):
+		host.mobile_battle_renderer.clear_expanded_card()
+		PortraitBattleLayout.restore_controls(host)
 		_layout_landscape_pixel_battle_elements(host, panel_width, host.mobile_battle_panel.size.y)
 		return
-	var enemy_width = 220.0
-	var enemy_gap = 12.0
-	var front_buttons = []
-	var back_buttons = []
-	for slot_index in range(host.mobile_battle_enemy_buttons.size()):
-		var enemy_button = host.mobile_battle_enemy_buttons[slot_index]
-		enemy_button.scale = Vector2.ONE
-		enemy_button.z_index = 0
-		if not enemy_button.visible:
-			continue
-		if slot_index < 3:
-			front_buttons.append(enemy_button)
-		else:
-			back_buttons.append(enemy_button)
-	_layout_mobile_enemy_row(back_buttons, panel_width, enemy_width, enemy_gap, 20.0, false)
-	_layout_mobile_enemy_row(front_buttons, panel_width, enemy_width, enemy_gap, 260.0, true)
-
-	var visible_cards = _visible_cards(host)
-	var card_width = 150.0
-	var card_side_inset = 18.0
-	var card_step = 0.0
-	if visible_cards.size() > 1:
-		card_step = minf(112.0, (panel_width - card_side_inset * 2.0 - card_width) / float(visible_cards.size() - 1))
-	var cards_width = card_width + card_step * maxf(0.0, float(visible_cards.size() - 1))
-	var card_start_x = (panel_width - cards_width) * 0.5
-	var card_center_index = float(visible_cards.size() - 1) * 0.5
-	for card_index in range(visible_cards.size()):
-		var card_button = visible_cards[card_index]
-		if host.mobile_battle_drag_active and card_button == host.mobile_battle_card_buttons[host.mobile_battle_drag_button_index]:
-			continue
-		var button_index = host.mobile_battle_card_buttons.find(card_button)
-		var selected = button_index == host.mobile_battle_selected_card_index
-		_apply_mobile_battle_card_focus_style(host, button_index, selected)
-		if selected:
-			card_button.position = Vector2((panel_width - card_button.size.x) * 0.5, 408.0)
-			card_button.rotation = 0.0
-			continue
-		var center_offset = float(card_index) - card_center_index
-		card_button.position = Vector2(card_start_x + float(card_index) * card_step, 570.0 + absf(center_offset) * 8.0)
-		card_button.rotation_degrees = center_offset * 5.5
-	if host.mobile_battle_drag_hint != null:
-		host.mobile_battle_drag_hint.position.x = 0.0
-		host.mobile_battle_drag_hint.position.y = 532.0
-		host.mobile_battle_drag_hint.size.x = panel_width
-		host.mobile_battle_drag_hint.text = "カード全体を敵／自分欄へドラッグ　｜　外側タップで戻る" if host.mobile_battle_selected_card_index >= 0 else "タップで拡大　｜　拡大したカードを敵／自分欄へドラッグ"
-	if host.mobile_battle_card_focus_scrim != null:
-		host.mobile_battle_card_focus_scrim.position = Vector2.ZERO
-		host.mobile_battle_card_focus_scrim.size = host.mobile_battle_panel.size
-		host.mobile_battle_card_focus_scrim.visible = host.mobile_battle_selected_card_index >= 0
-	if host.mobile_battle_player_drop_zone != null:
-		host.mobile_battle_player_drop_zone.position = Vector2(0, 812)
-		host.mobile_battle_player_drop_zone.size = Vector2(panel_width, 128)
-	if host.mobile_battle_energy_label != null:
-		host.mobile_battle_energy_label.position = Vector2(12.0, 842.0)
-	if host.mobile_battle_draw_pile_button != null:
-		host.mobile_battle_draw_pile_button.position = Vector2(102.0, 842.0)
-	if host.mobile_battle_end_turn_button != null:
-		host.mobile_battle_end_turn_button.position = Vector2(panel_width - host.mobile_battle_end_turn_button.size.x - 12.0, 812.0)
-	if host.mobile_battle_discard_pile_button != null:
-		host.mobile_battle_discard_pile_button.position = Vector2(panel_width - 154.0, 872.0)
-	if host.mobile_battle_exhaust_pile_button != null:
-		host.mobile_battle_exhaust_pile_button.position = Vector2(panel_width - 80.0, 872.0)
-	var center_left = 184.0
-	var center_right = panel_width - 166.0
-	var center_width = maxf(150.0, center_right - center_left)
-	var player_block_visible = host.mobile_battle_player_block_panel != null and host.mobile_battle_player_block_panel.visible
-	var block_pill_width = 74.0 if player_block_visible else 0.0
-	var hp_width = center_width - block_pill_width - (6.0 if player_block_visible else 0.0)
-	if host.mobile_battle_player_hp_bar != null:
-		host.mobile_battle_player_hp_bar.position = Vector2(center_left, 812.0)
-		host.mobile_battle_player_hp_bar.size = Vector2(hp_width, 26.0)
-	if host.mobile_battle_player_hp_label != null:
-		host.mobile_battle_player_hp_label.position = Vector2(center_left, 812.0)
-		host.mobile_battle_player_hp_label.size = Vector2(hp_width, 26.0)
-	if host.mobile_battle_player_block_panel != null:
-		host.mobile_battle_player_block_panel.position = Vector2(center_left + hp_width + 6.0, 812.0)
-		host.mobile_battle_player_block_panel.size = Vector2(block_pill_width, 26.0)
-	if host.mobile_battle_status_flow != null:
-		host.mobile_battle_status_flow.position = Vector2(center_left, 844.0)
-		host.mobile_battle_status_flow.size = Vector2(center_width, 46.0)
-	if host.mobile_battle_status_detail_panel != null:
-		host.mobile_battle_status_detail_panel.position = Vector2((panel_width - 460.0) * 0.5, 680.0)
-		host.mobile_battle_status_detail_panel.size = Vector2(460.0, 88.0)
+	if host.mobile_battle_panel.visible and ResponsiveLayout.is_portrait_mock_view(host):
+		PortraitBattleLayout.layout(host, _visible_cards(host))
 
 static func _layout_landscape_pixel_battle_elements(host, panel_width: float, panel_height: float) -> void:
 	var back_buttons = []
@@ -210,6 +132,11 @@ static func _apply_landscape_enemy_visual(host, button: Button) -> void:
 	visual["image"].position = Vector2(-17, -18)
 	visual["image"].size = Vector2(264, 208)
 	visual["name"].visible = false
+	visual.hp.scale = Vector2.ONE
+	visual.intent.scale = Vector2.ONE
+	visual.intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	visual.hp.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS.font_size, 17)
+	visual.intent.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS.font_size, 16)
 	visual["hp_bar"].position = Vector2(28, 184)
 	visual["hp_bar"].size = Vector2(174, 15)
 	visual["hp"].position = Vector2(28, 162)
@@ -229,7 +156,8 @@ static func _apply_mobile_battle_card_focus_style(host, button_index: int, selec
 	if button_index < 0 or button_index >= host.mobile_battle_card_buttons.size():
 		return
 	var button = host.mobile_battle_card_buttons[button_index]
-	var normal_size = Vector2(165, 220) if ResponsiveLayout.use_landscape_pixel_battle(host) else Vector2(150, 200)
+	button.mouse_filter = Control.MOUSE_FILTER_STOP if selected or host.mobile_battle_selected_card_index < 0 else Control.MOUSE_FILTER_IGNORE
+	var normal_size = Vector2(165, 220)
 	button.custom_minimum_size = Vector2(280, 373) if selected else normal_size
 	button.size = Vector2(280, 373) if selected else normal_size
 	button.pivot_offset = button.size * 0.5
@@ -238,6 +166,7 @@ static func _apply_mobile_battle_card_focus_style(host, button_index: int, selec
 	var visual = host._ensure_dict(host.mobile_battle_card_visuals[button_index]) if button_index < host.mobile_battle_card_visuals.size() else {}
 	if visual.is_empty():
 		return
+	visual.root.show()
 	var pixel_selection = visual.get("pixel_selection")
 	if pixel_selection != null:
 		pixel_selection.visible = selected and host._pixel_art_prototype_enabled()
@@ -247,20 +176,6 @@ static func _apply_mobile_battle_card_focus_style(host, button_index: int, selec
 	visual["type"].add_theme_font_size_override("font_size", 20 if selected else 16 if pixel_mode else 11)
 	visual["effect"].add_theme_font_size_override("normal_font_size", 20 if selected else 16 if pixel_mode else 12)
 	visual["effect"].scroll_active = selected
-
-static func _layout_mobile_enemy_row(buttons: Array, panel_width: float, button_width: float, gap: float, y: float, arc: bool) -> void:
-	if buttons.is_empty():
-		return
-	button_width = minf(button_width, (panel_width - gap * float(buttons.size() - 1)) / float(buttons.size()))
-	var row_width = button_width * float(buttons.size()) + gap * float(buttons.size() - 1)
-	var start_x = (panel_width - row_width) * 0.5
-	var center_index = float(buttons.size() - 1) * 0.5
-	for index in range(buttons.size()):
-		var button = buttons[index]
-		button.custom_minimum_size.x = button_width
-		button.size.x = button_width
-		var center_offset = absf(float(index) - center_index)
-		button.position = Vector2(start_x + float(index) * (button_width + gap), y + (16.0 - center_offset * 16.0 if arc else 0.0))
 
 static func _visible_cards(host) -> Array:
 	var visible_cards = []

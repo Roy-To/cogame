@@ -1335,7 +1335,8 @@ func _intent_text_for_action(action_id: String, action_data: Dictionary) -> Stri
 			"status_add":
 				parts.append("%s %d" % [run_text.status_label_for_ui(str(effect.get("status", "status"))), int(effect.get("stacks", 1))])
 			"card_add":
-				parts.append("カード追加 %s" % str(effect.get("card_id", "card")))
+				var added = data.get_card(str(effect.get("card_id", "")))
+				parts.append("「%s」を追加" % added.name if not added.is_empty() else "カード追加")
 	for part in battle_specials.special_intent_parts(action_id):
 		parts.append(part)
 	return "%s: %s" % [intent, ", ".join(parts)]

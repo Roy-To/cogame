@@ -494,6 +494,8 @@ var mobile_battle_status_detail_label
 var mobile_battle_selected_status_id = ""
 var mobile_battle_selected_card_index = -1
 var mobile_battle_drag_button_index = -1
+var mobile_battle_drag_touch_index = -1
+var web_touch_cancel_callback
 var mobile_battle_drag_origin_position = Vector2.ZERO
 var mobile_battle_drag_origin_rotation = 0.0
 var mobile_battle_drag_start_pointer = Vector2.ZERO
@@ -544,7 +546,25 @@ func _ready() -> void:
 		_show_title_overlay()
 		_show_config_panel()
 	if OS.has_feature("web"):
+		# Godot 4.6 Web forwards touchcancel as an ordinary touchend. Capture
+		# the original event before the canvas dispatches the release.
+		web_touch_cancel_callback = JavaScriptBridge.create_callback(_on_web_touch_cancel)
+		JavaScriptBridge.get_interface("window").addEventListener("touchcancel", web_touch_cancel_callback, true)
 		JavaScriptBridge.eval("globalThis.__cogameRuntimeReady = { version: 1 };")
+
+func _exit_tree() -> void:
+	if web_touch_cancel_callback != null:
+		JavaScriptBridge.get_interface("window").removeEventListener("touchcancel", web_touch_cancel_callback, true)
+		web_touch_cancel_callback = null
+
+func _on_web_touch_cancel(args: Array) -> void:
+	if mobile_battle_drag_touch_index < 0:
+		return
+	var touches = args[0].changedTouches
+	for i in range(int(touches.length)):
+		if int(touches.item(i).identifier) == mobile_battle_drag_touch_index:
+			_cancel_mobile_battle_drag()
+			return
 
 func _apply_bundled_ui_font() -> void:
 	var font_path = PIXEL_UI_FONT_PATH if _pixel_art_prototype_enabled() else UI_FONT_PATH
@@ -670,7 +690,11 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
 		if session_active and director != null:
 			director.save_run()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and mobile_battle_drag_button_index >= 0:
+		_cancel_mobile_battle_drag()
 	elif what == NOTIFICATION_RESIZED:
+		if mobile_battle_drag_button_index >= 0:
+			_cancel_mobile_battle_drag()
 		night_preview.clear()
 		mobile_night_last_focus_index = -2
 		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self))
@@ -4107,7 +4131,10 @@ func _render_card_visual(visual: Dictionary, card: Dictionary, disabled: bool, s
 	visual["name"].text = str(card.get("name", "Card"))
 	visual["type"].text = "%s / %s" % [_card_type_label(card_type), _card_target_badge(card).trim_prefix("対象:")]
 	var face = card_copy_presenter.card_face(card, self)
-	visual["effect"].text = face.effect
+	var copy = face.effect
+	if visual.has("preview_cost"):
+		copy = copy.replace(" ", "\n") if card.has("after_combat_effects") else copy.replace("。", "。\n")
+	visual["effect"].text = copy.strip_edges()
 	_set_card_aftermath_label(visual, face.aftermath)
 	var shop_price = visual.get("shop_price")
 	if shop_price != null:
@@ -4499,6 +4526,20 @@ func _on_mobile_battle_enemy_pressed(button_index: int) -> void:
 	_execute_phase_command({"cmd": "select_enemy_target", "arg": enemy_index})
 	_refresh_ui()
 
+func _on_mobile_battle_card_gui_input(event: InputEvent, button_index: int) -> void:
+	# A finger produces both a touch and an emulated mouse press. Only the
+	# original pointer can claim the card, including when it is cancelled.
+	if event.device == InputEvent.DEVICE_ID_EMULATION or mobile_battle_drag_button_index >= 0:
+		return
+	var touch = event is InputEventScreenTouch and event.pressed and not event.canceled
+	var click = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	if not touch and not click:
+		return
+	_on_mobile_battle_card_drag_started(button_index)
+	if mobile_battle_drag_button_index == button_index:
+		mobile_battle_drag_touch_index = event.index if touch else -1
+		mobile_battle_drag_start_pointer = mobile_battle_card_buttons[button_index].get_global_transform() * event.position
+
 func _on_mobile_battle_card_drag_started(button_index: int) -> void:
 	if director == null or state == null or state.phase != "battle":
 		return
@@ -4548,8 +4589,10 @@ func _update_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 		mobile_battle_drag_active = true
 		button.rotation = 0.0
 		button.z_index = 100
+		if _is_portrait_mock_view():
+			button.scale = Vector2.ONE * minf(1.0, 190.0 / button.size.x)
 		_set_mobile_battle_drop_highlights(true, _mobile_battle_drag_targets_actor())
-	button.global_position = pointer_position - button.size * 0.5
+	button.global_position = pointer_position - button.get_global_rect().size * 0.5
 	card_forecast.drag_at(pointer_position, started)
 
 func _finish_mobile_battle_card_drag(pointer_position: Vector2) -> void:
@@ -4563,6 +4606,7 @@ func _finish_mobile_battle_card_drag(pointer_position: Vector2) -> void:
 	var targets_actor = _mobile_battle_drag_targets_actor()
 	button.position = mobile_battle_drag_origin_position
 	button.rotation = mobile_battle_drag_origin_rotation
+	button.scale = Vector2.ONE
 	button.z_index = 0
 	button.set_pressed_no_signal(false)
 	_set_mobile_battle_drop_highlights(false, targets_actor)
@@ -4641,8 +4685,22 @@ func _set_mobile_battle_drop_highlights(active: bool, targets_actor: bool) -> vo
 	for button in mobile_battle_enemy_buttons:
 		button.modulate = Color("fff1b8") if active and not targets_actor and button.visible and not button.disabled else Color.WHITE
 
+func _cancel_mobile_battle_drag() -> void:
+	if mobile_battle_drag_button_index < 0:
+		return
+	var button = mobile_battle_card_buttons[mobile_battle_drag_button_index]
+	button.set_pressed_no_signal(false)
+	button.scale = Vector2.ONE
+	button.z_index = 0
+	_set_mobile_battle_drop_highlights(false, _mobile_battle_drag_targets_actor())
+	mobile_battle_selected_card_index = -1
+	_reset_mobile_battle_card_drag()
+	_layout_mobile_battle_elements()
+	card_forecast.refresh()
+
 func _reset_mobile_battle_card_drag() -> void:
 	mobile_battle_drag_button_index = -1
+	mobile_battle_drag_touch_index = -1
 	mobile_battle_drag_active = false
 	mobile_battle_text_scroll_active = false
 

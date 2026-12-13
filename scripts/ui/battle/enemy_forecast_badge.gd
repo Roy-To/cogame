@@ -45,10 +45,14 @@ func show_change(enemy: Dictionary, after: Dictionary, summary: String) -> void:
 		loss.anchor_left = after.hp / maximum
 		loss.show()
 
-func place(portrait: bool, bounds: Vector2) -> void:
+func place(portrait: bool, bounds: Vector2, text_scale: float) -> void:
 	var parent = get_parent()
-	# Small formations scale the whole enemy button, including its children.
-	var desired = 1.45 if portrait else 1.0 / parent.scale.x
+	# Rasterize at the displayed size instead of magnifying the enemy's text.
+	var base = roundi(19 * maxf(1.0, 1.45 * parent.scale.x)) if portrait else 19
+	set_meta(&"accessibility_base_font_size", base)
+	add_theme_font_size_override("font_size", roundi(base * text_scale))
+	reset_size()
+	var desired = 1.0 / parent.scale.x
 	var fit_width = (parent.size.x - 12.0) / size.x
 	var fit_height = maxf(1.0, bounds.y - bounds.x) / (parent.scale.y * size.y)
 	scale = Vector2.ONE * minf(desired, minf(fit_width, fit_height))

@@ -11,6 +11,16 @@ static func _active_overlay(host) -> Control:
 	return host.menu_navigation.active_panel()
 
 static func route(host, event: InputEvent) -> void:
+	if host.mobile_battle_drag_button_index >= 0:
+		if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse:
+			var finger = event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else -1
+			if finger != host.mobile_battle_drag_touch_index:
+				host.get_viewport().set_input_as_handled()
+				return
+			if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.canceled:
+				host._cancel_mobile_battle_drag()
+				host.get_viewport().set_input_as_handled()
+				return
 	var changed = host.input_mode_manager.observe(event)
 	if changed:
 		host.call_deferred("_ensure_phase_focus")
@@ -25,6 +35,8 @@ static func route(host, event: InputEvent) -> void:
 		return
 	if changed:
 		host.story_preview.input_changed(event)
+	if _dismiss_card_inspection(host, event):
+		return
 	if _handle_semantic_input(host, event) or _handle_main_touch_scroll(host, event):
 		return
 	if host.event_preview_text_scroll_active:
@@ -42,6 +54,23 @@ static func route(host, event: InputEvent) -> void:
 			host._update_mobile_battle_card_drag(event.position)
 	elif _is_release(event):
 		host._finish_mobile_battle_card_drag(event.position)
+
+static func _dismiss_card_inspection(host, event: InputEvent) -> bool:
+	var index = host.mobile_battle_selected_card_index
+	if index < 0 or host.mobile_battle_drag_button_index >= 0 or not host.mobile_battle_card_focus_scrim.is_visible_in_tree():
+		return false
+	var touch = event is InputEventScreenTouch and event.pressed
+	var click = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	if not touch and not click:
+		return false
+	if not host.mobile_battle_panel.get_global_rect().has_point(event.position) or host.mobile_battle_card_buttons[index].get_global_rect().has_point(event.position):
+		return false
+	# The turn and pile buttons are above the scrim. Consume the outside press
+	# before Godot can give them focus. A synthesized click closes it once.
+	if not touch or not Input.is_emulating_mouse_from_touch():
+		host._on_mobile_battle_card_focus_scrim_gui_input(event)
+	host.get_viewport().set_input_as_handled()
+	return true
 
 static func _is_motion(event: InputEvent) -> bool:
 	return event is InputEventMouseMotion or event is InputEventScreenDrag
@@ -174,9 +203,14 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 	if not host.session_active or host.state == null or host.director == null:
 		return false
 	# The held button still refers to this hand until the pointer is released.
-	if host.mobile_battle_drag_button_index >= 0 and (event.is_action_pressed("game_confirm") or event.is_action_pressed("game_end_turn")):
-		host.get_viewport().set_input_as_handled()
-		return true
+	if host.mobile_battle_drag_button_index >= 0:
+		if event.is_action_pressed("game_cancel"):
+			host._cancel_mobile_battle_drag()
+			host.get_viewport().set_input_as_handled()
+			return true
+		if event.is_action_pressed("game_confirm") or event.is_action_pressed("ui_accept") or event.is_action_pressed("game_end_turn"):
+			host.get_viewport().set_input_as_handled()
+			return true
 	if event.is_action_pressed("game_confirm") and host.story_renderer.is_revealing():
 		host._complete_story_reveal()
 		host.get_viewport().set_input_as_handled()
@@ -224,7 +258,8 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 		if host.night_preview.reveal_if_hidden(host.get_viewport().gui_get_focus_owner()):
 			host.get_viewport().set_input_as_handled()
 			return true
-	if event.is_action_pressed("game_confirm"):
+	var accept_card = event.is_action_pressed("ui_accept") and host.get_viewport().gui_get_focus_owner() in host.mobile_battle_card_buttons
+	if event.is_action_pressed("game_confirm") or accept_card:
 		var focused = host.get_viewport().gui_get_focus_owner()
 		if _focus_story_confirmation(host, focused):
 			host.get_viewport().set_input_as_handled()

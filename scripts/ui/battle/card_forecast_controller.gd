@@ -29,7 +29,7 @@ func _inspect_disabled(event: InputEvent, index: int) -> void:
 	var button = host.mobile_battle_card_buttons[index]
 	if not button.disabled or not _active():
 		return
-	# Disabled buttons do not emit button_down. Inspect without enabling play.
+	# Unavailable cards can still be inspected without enabling play.
 	var press = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	if press or (event is InputEventScreenTouch and event.pressed and not Input.is_emulating_mouse_from_touch()):
 		host._toggle_mobile_battle_card_focus(index)
@@ -140,7 +140,7 @@ func _layout_markers() -> void:
 	for slot in range(host.mobile_battle_enemy_visuals.size()):
 		var badge = host.mobile_battle_enemy_visuals[slot].forecast
 		if badge.visible:
-			badge.place(host._is_portrait_mock_view(), front if slot < 3 else back)
+			badge.place(host._is_portrait_mock_view(), front if slot < 3 else back, float(host.settings.get("text_scale", 1.0)))
 
 func _show_enemy_changes(card: Dictionary, result: Dictionary) -> void:
 	for visual in host.mobile_battle_enemy_visuals:

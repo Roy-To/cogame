@@ -323,7 +323,7 @@ static func make_header_resource_chip(host, parent: Node, metric_name: String, i
 	value.tooltip_text = tooltip
 	value.mouse_default_cursor_shape = Control.CURSOR_HELP
 	row.add_child(value)
-	return {"panel": panel, "value": value}
+	return {"panel": panel, "label": name_label, "value": value}
 
 static func make_distortion_badge(parent: Node) -> Dictionary:
 	var panel = PanelContainer.new()
