@@ -251,6 +251,10 @@ for pixel in 0 1; do
   done
   script_check "tutorial_guide_layout_${pixel}" res://scripts/dev/tutorial_guide_layout_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_GUIDE_DIR="${OUTPUT_DIR}/previews"
+  script_check "portrait_progress_${pixel}" res://scripts/dev/portrait_progress_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day
+  script_check "portrait_landmarks_${pixel}" res://scripts/dev/portrait_landmarks_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_OPTIONS_DIR="${OUTPUT_DIR}/previews"
   script_check "event_forecast_${pixel}" res://scripts/dev/event_forecast_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_EVENT_FORECAST_DIR="${OUTPUT_DIR}/previews"
   script_check "deck_navigation_${pixel}" res://scripts/dev/deck_navigation_check.gd \

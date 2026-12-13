@@ -62,8 +62,9 @@ package_dir="$(mktemp -d)"
 trap 'rm -rf "$package_dir"' EXIT
 mkdir -p "${package_dir}/web-current"
 cp -R "${WEB_DIR}"/. "${package_dir}/web-current/"
-if ! python3 "${SCRIPT_DIR}/pck_manifest_audit.py" "${package_dir}/web-current/index.pck" --verify-texts "$ROOT_DIR" >"${package_dir}/manifest.tsv"; then
-  fail "index.pck failed the package or release text audit"
+if ! python3 "${SCRIPT_DIR}/pck_manifest_audit.py" "${package_dir}/web-current/index.pck" \
+    --verify-web-images "$ROOT_DIR" --verify-texts "$ROOT_DIR" >"${package_dir}/manifest.tsv"; then
+  fail "index.pck failed the release text or Web image audit"
 fi
 
 if [[ -n "${COGAME_WEB_REQUIRED_ASSETS:-}" ]]; then
@@ -71,14 +72,14 @@ if [[ -n "${COGAME_WEB_REQUIRED_ASSETS:-}" ]]; then
 else
   required_assets=(
     "data/cards.json"
-    "assets_web/images/cards/atk_strike.webp.import"
-    "assets_web/generated/pixel_runtime/images/ui/day/home_interactive_pixel_v2.webp.import"
-    "assets_web/generated/pixel_runtime/images/ui/day/hospital_ward_interactive_pixel_v2.webp.import"
-    "assets_web/generated/pixel_runtime/images/ui/night/dream_route_map_pixel_v2.webp.import"
-    "assets_web/generated/title/memory_night_logo.webp.import"
-    "assets_web/generated/title/title_bg_night.webp.import"
-    "assets_web/generated/title/title_bg_hospital.webp.import"
-    "assets_web/generated/title/title_bg_courtyard.webp.import"
+    "assets_web/images/cards/atk_strike.webp"
+    "assets_web/generated/pixel_runtime/images/ui/day/home_interactive_pixel_v2.webp"
+    "assets_web/generated/pixel_runtime/images/ui/day/hospital_ward_interactive_pixel_v2.webp"
+    "assets_web/generated/pixel_runtime/images/ui/night/dream_route_map_pixel_v2.webp"
+    "assets_web/generated/title/memory_night_logo.webp"
+    "assets_web/generated/title/title_bg_night.webp"
+    "assets_web/generated/title/title_bg_hospital.webp"
+    "assets_web/generated/title/title_bg_courtyard.webp"
   )
 fi
 # A supplied manifest can add checks but cannot replace the staged pack.
@@ -91,8 +92,11 @@ for manifest_path in "${package_dir}/manifest.tsv" "${COGAME_WEB_MANIFEST_PATH:-
   if rg -q '^scripts/dev/' "${manifest_path}"; then
     fail "index.pck contains development-only scripts"
   fi
-  if rg -q '^assets/(images|generated)/.*\.(png|webp)\.import\t' "${manifest_path}"; then
+  if rg -q '^assets/(images|generated)/.*\.(png|webp)(\.import)?\t' "${manifest_path}"; then
     fail "index.pck contains source images instead of Web assets"
+  fi
+  if rg -q '^\.godot/imported/.*\.webp-.*\.ctex\t' "${manifest_path}"; then
+    fail "index.pck contains reimported WebP textures"
   fi
 done
 

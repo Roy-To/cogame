@@ -117,7 +117,7 @@ async function buildSupplementalImage(relativePath) {
   return { sourceBytes: sourceStat.size, outputBytes: outputStat.size };
 }
 
-async function validateGeneratedTree(expectedCount) {
+async function prepareGeneratedTree(expectedCount) {
   const outputFiles = (await walkWebp(stagingRoot)).sort();
   if (outputFiles.length !== expectedCount) {
     throw new Error(`Web asset validation failed: expected ${expectedCount} files, found ${outputFiles.length}`);
@@ -127,6 +127,8 @@ async function validateGeneratedTree(expectedCount) {
     if (metadata.format !== "webp" || !metadata.width || !metadata.height) {
       throw new Error(`Web asset validation failed: invalid WebP ${outputPath}`);
     }
+    // Keep the optimized bytes in the Web pack instead of importing them as lossless textures.
+    await fs.writeFile(`${outputPath}.import`, '[remap]\n\nimporter="keep"\n');
   }
 }
 
@@ -141,36 +143,6 @@ async function walkWebp(directory) {
     }
   }
   return result;
-}
-
-async function preserveMatchingImportMetadata() {
-  async function visit(directory) {
-    let entries = [];
-    try {
-      entries = await fs.readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      if (error.code === "ENOENT") return;
-      throw error;
-    }
-    for (const entry of entries) {
-      const sourcePath = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        await visit(sourcePath);
-      } else if (entry.isFile() && entry.name.endsWith(".webp.import")) {
-        const relativePath = path.relative(assetsWebRoot, sourcePath);
-        const stagedWebp = path.join(stagingRoot, relativePath.slice(0, -".import".length));
-        try {
-          await fs.access(stagedWebp);
-        } catch {
-          continue;
-        }
-        const stagedImport = path.join(stagingRoot, relativePath);
-        await fs.mkdir(path.dirname(stagedImport), { recursive: true });
-        await fs.copyFile(sourcePath, stagedImport);
-      }
-    }
-  }
-  await visit(assetsWebRoot);
 }
 
 async function replaceGeneratedTree() {
@@ -222,8 +194,7 @@ try {
     }
   }
 
-  await validateGeneratedTree(converted);
-  await preserveMatchingImportMetadata();
+  await prepareGeneratedTree(converted);
   await replaceGeneratedTree();
 } catch (error) {
   await fs.rm(stagingRoot, { recursive: true, force: true });

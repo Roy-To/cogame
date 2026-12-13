@@ -17,16 +17,15 @@ static func apply_screen_layout(host) -> void:
 	var portrait = ResponsiveLayout.is_portrait_mock_view(host)
 	var tall_battle = kind == "battle" and portrait
 	var card_rewards = host.state != null and host.state.phase == "card_reward" and portrait
-	var compact_options = portrait and host._uses_option_list()
-	host.app_title_label.visible = kind != "battle" and not card_rewards and not compact_options
+	host.app_title_label.visible = kind != "battle" and not portrait
+	# The reward panel already asks for a choice. Preserve space for its
+	# second row on short phone screens, including at 130% text size.
+	host.header_blurb.visible = kind != "battle" and not card_rewards
 	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle or card_rewards else Control.SIZE_FILL
 	var kind_changed = kind != host.last_screen_layout_kind
 	host.last_screen_layout_kind = kind
 	_place_action_panel_for_layout(host)
 	_show_core_panels(host, kind)
-	if card_rewards or compact_options:
-		# Keep the autosave path out of the portrait choices.
-		host.footer_label.hide()
 	ResponsiveLayout.apply_responsive_layout(host)
 	PortraitBattleLayout.configure_header(host, portrait, tall_battle)
 	_apply_screen_panel_sizes(host, kind)
@@ -80,7 +79,7 @@ static func _show_core_panels(host, kind: String) -> void:
 	if host.header_panel_node != null:
 		host.header_panel_node.visible = not landscape_pixel_surface
 	if host.footer_label != null:
-		host.footer_label.visible = not landscape_pixel_surface
+		host.footer_label.visible = not landscape_pixel_surface and not ResponsiveLayout.is_portrait_mock_view(host)
 	if landscape_pixel_surface:
 		if host.content_row != null:
 			host.content_row.visible = false
@@ -191,8 +190,9 @@ static func _show_mobile_core_panels(host, kind: String) -> void:
 		"day":
 			if ["shop", "card_delete", "card_upgrade"].has(phase):
 				return
-			if host.action_panel_node != null:
-				host.action_panel_node.visible = false
+			# Show the same five actions below the picture with their full
+			# descriptions, so a phone player does not have to hover.
+			host.action_panel_node.visible = phase == "day" and host._is_portrait_mock_view()
 			if host.mobile_day_panel != null:
 				host.mobile_day_panel.visible = true
 
@@ -262,7 +262,7 @@ static func _apply_screen_panel_sizes(host, kind: String) -> void:
 
 static func _apply_mobile_panel_sizes(host, kind: String, surface: String) -> void:
 	if host.mobile_day_panel != null:
-		host.mobile_day_panel.custom_minimum_size = Vector2(0, 1000)
+		host.mobile_day_panel.custom_minimum_size = Vector2(0, 790)
 	if host.mobile_adv_panel != null:
 		var preview_card = host.story_preview.card_at(host.event_choice_confirm_index)
 		var preview_height = 850 if not preview_card.is_empty() else 500 if host.event_choice_confirm_index >= 0 and host.state != null and ["event", "memory_choice", "final_choice"].has(host.state.phase) else 390

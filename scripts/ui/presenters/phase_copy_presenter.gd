@@ -55,6 +55,8 @@ func action_hint(host) -> String:
 				return "選択肢にカーソルを合わせると、結果を確認できます。"
 			return "下のボタンで物語を進めます。"
 		"day":
+			if host._is_portrait_mock_view():
+				return "残り行動 %d回　｜　地図か一覧から選択" % host.state.day_actions_left
 			if host._is_tutorial_loop():
 				return "残り昼行動 %d。1周目は導線を絞っている。本棚は Day2、記録ノートは Day3 で解放。" % host.state.day_actions_left
 			if host._is_loop2_plus():

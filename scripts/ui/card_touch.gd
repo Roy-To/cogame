@@ -21,6 +21,12 @@ func bind(game) -> void:
 		watch(button, true)
 	for button in host.mobile_adv_choice_buttons:
 		watch(button)
+	for button in host.mobile_day_buttons:
+		watch(button)
+	for button in host.mobile_night_buttons:
+		watch(button)
+	for button in [host.tutorial_guide_button, host.mobile_battle_end_turn_button]:
+		watch(button)
 	for button in [host.deck_button, host.title_button, host.header_config_button]:
 		watch(button)
 	for button in [host.mobile_event_choice_preview.back_button, host.mobile_event_choice_preview.execute_button]:
@@ -131,6 +137,8 @@ func _cancel_press() -> void:
 	if is_instance_valid(target) and not target.disabled:
 		target.disabled = true
 		target.disabled = false
+		if target == host.night_preview.source:
+			host.night_preview.clear()
 	target = null
 
 func _clear() -> void:

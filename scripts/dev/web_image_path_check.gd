@@ -26,11 +26,17 @@ func _init() -> void:
 	for source_path in optimized_paths:
 		var runtime_path = scene._runtime_image_path_for_platform(source_path, true)
 		_expect(runtime_path.begins_with("res://assets_web/generated/"), "generated image did not use Web asset: %s" % source_path)
-		_expect(ResourceLoader.exists(runtime_path) or FileAccess.file_exists(runtime_path), "resolved Web image is missing: %s" % runtime_path)
+		_expect(FileAccess.file_exists(runtime_path), "resolved Web image is missing: %s" % runtime_path)
 
 	var fallback_path = scene.PIXEL_PROTOTYPE_BACKGROUND
 	_expect(scene._runtime_image_path_for_platform(fallback_path, true) == fallback_path, "missing optimized image did not fall back to its original path")
 	_expect(scene._runtime_image_path_for_platform(scene.TITLE_LOGO_PATH, false) == scene.TITLE_LOGO_PATH, "desktop generated-image path changed")
+	var web_scene = CollectionScene.new()
+	web_scene.web = true
+	var count = _check_images(web_scene, "res://assets_web")
+	_expect(count > 0, "No Web images to decode")
+	print("Checked %d WebP textures" % count)
+	web_scene.free()
 	_check_collection_icons()
 
 	if not failures.is_empty():
@@ -42,6 +48,25 @@ func _init() -> void:
 	print("Web image path checks: ok")
 	scene.free()
 	quit()
+
+func _check_images(scene, directory: String) -> int:
+	var count = 0
+	for filename in DirAccess.get_files_at(directory):
+		if not filename.ends_with(".webp"):
+			continue
+		var path = directory.path_join(filename)
+		var metadata = ConfigFile.new()
+		if metadata.load(path + ".import") != OK or metadata.get_value("remap", "importer", "") != "keep":
+			_expect(false, "WebP must be kept as a file: %s" % path)
+			continue
+		var texture = scene._load_image_texture(path)
+		_expect(texture != null and texture.get_width() > 0 and texture.get_height() > 0, "Cannot decode: " + path)
+		_expect(scene._load_image_texture(path) == texture, "Not cached: " + path)
+		scene.background_texture_cache.clear()
+		count += 1
+	for folder in DirAccess.get_directories_at(directory):
+		count += _check_images(scene, directory.path_join(folder))
+	return count
 
 func _check_collection_icons() -> void:
 	var scene = CollectionScene.new()
@@ -59,12 +84,15 @@ func _check_collection_icons() -> void:
 	for mode in ["web", "desktop", "pixel"]:
 		scene.web = mode == "web"
 		scene.pixel = mode == "pixel"
+		scene.background_texture_cache.clear()
 		scene._refresh_collection_panel()
-		var markup = scene.relics_text.text
-		_expect(markup.count("[img=32x32]") == scene.state.relics.size(), "Missing %s relic icon" % mode)
+		# Each inline image occupies one space in the parsed text.
+		var summary = scene.director.data.relic_summary(scene.state.relics)
+		var expected = "Relics\n%s\n%s" % [" ".repeat(2 * scene.state.relics.size() - 1), summary]
+		_expect(scene.relics_text.get_parsed_text() == expected, "Missing or repeated icons or summary: %s" % mode)
 		for relic in scene.director.data.relics:
 			var path = scene._runtime_image_path(scene._relic_image_path(relic))
-			_expect(markup.contains("[img=32x32]%s[/img]" % path), "%s collection did not use %s" % [mode, path])
+			_expect(scene.background_texture_cache.get(path) is Texture2D, "%s collection did not use %s" % [mode, path])
 			if scene.web:
 				_expect(path.begins_with("res://assets_web/") and path.ends_with(".webp"), "Missing Web relic texture: %s" % path)
 			elif scene.pixel:
@@ -72,8 +100,12 @@ func _check_collection_icons() -> void:
 			else:
 				_expect(path == scene._relic_image_path(relic), "Desktop relic path changed: %s" % path)
 	scene.state.relics = ["missing_relic"]
+	scene.background_texture_cache.clear()
 	scene._refresh_collection_panel()
-	_expect(not scene.relics_text.text.contains("[img="), "Unknown relic produced an invalid texture reference")
+	_expect(scene.background_texture_cache.is_empty() and scene.relics_text.get_parsed_text().begins_with("Relics\n\n"), "Unknown relic produced an invalid texture reference")
+	scene.state.relics = []
+	scene._refresh_collection_panel()
+	_expect(scene.relics_text.get_parsed_text() == "Relics\nなし", "Empty collection was not cleared")
 	print("Checked %d collection icons on Web, desktop and pixel" % scene.director.data.relics.size())
 	scene.free()
 

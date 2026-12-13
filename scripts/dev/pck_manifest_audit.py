@@ -56,6 +56,26 @@ def release_texts(root: Path) -> dict[str, bytes]:
     return texts
 
 
+def web_images(root: Path) -> dict[str, bytes]:
+    paths = set((root / "assets_web").rglob("*.webp"))
+    original = root / "assets/images"
+    for source in original.rglob("*.png"):
+        relative = source.relative_to(original)
+        if relative.parts[0] != "character":
+            paths.add(root / "assets_web/images" / relative.with_suffix(".webp"))
+    if not paths:
+        raise ValueError("no Web images found")
+    images = {}
+    for path in sorted(paths):
+        data = path.read_bytes()
+        if (data[:4] != b"RIFF" or data[8:12] != b"WEBP"
+                or data[12:16] not in (b"VP8 ", b"VP8L", b"VP8X")
+                or int.from_bytes(data[4:8], "little") + 8 != len(data)):
+            raise ValueError(f"invalid WebP file: {path}")
+        images[path.relative_to(root).as_posix()] = data
+    return images
+
+
 def entries(path: Path, expected: dict[str, bytes] | None = None):
     pending = set(expected or {})
     with path.open("rb") as handle:
@@ -94,30 +114,38 @@ def entries(path: Path, expected: dict[str, bytes] | None = None):
             read_exact(handle, 16)  # MD5 digest
             flags = read_u32(handle)
             if expected and packed_path in expected:
+                kind = "image" if packed_path.endswith(".webp") else "text"
                 if flags:
-                    raise ValueError(f"release text must be a regular packed file: {packed_path}")
+                    raise ValueError(f"release {kind} must be a regular packed file: {packed_path}")
                 if packed_path not in pending:
-                    raise ValueError(f"duplicate packed text: {packed_path}")
+                    raise ValueError(f"duplicate packed {kind}: {packed_path}")
                 pending.remove(packed_path)
                 source = expected[packed_path]
                 next_entry = handle.tell()
                 handle.seek(file_base + offset)
                 if size != len(source) or read_exact(handle, size) != source:
-                    raise ValueError(f"packed text differs from source: {packed_path}")
+                    raise ValueError(f"packed {kind} differs from source: {packed_path}")
                 handle.seek(next_entry)
             yield packed_path, size, flags, offset
         if pending:
-            raise ValueError("missing packed text: " + ", ".join(sorted(pending)))
+            name = min(pending)
+            kind = "image" if name.endswith(".webp") else "text"
+            raise ValueError(f"missing packed {kind}: {name}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pck", type=Path)
     parser.add_argument("--verify-texts", type=Path, metavar="PROJECT", help="compare endings and credits to source")
+    parser.add_argument("--verify-web-images", type=Path, metavar="PROJECT", help="compare optimized WebP files to source")
     args = parser.parse_args()
     try:
-        expected = release_texts(args.verify_texts) if args.verify_texts else None
+        expected = release_texts(args.verify_texts) if args.verify_texts else {}
+        if args.verify_web_images:
+            expected.update(web_images(args.verify_web_images))
         for packed_path, size, flags, _offset in entries(args.pck, expected):
+            if args.verify_web_images and packed_path.startswith("assets_web/") and packed_path not in expected:
+                raise ValueError(f"unexpected Web asset: {packed_path}")
             print(f"{packed_path}\t{size}\t{flags}")
     except (OSError, UnicodeDecodeError, ValueError) as error:
         parser.error(str(error))
