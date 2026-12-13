@@ -14,15 +14,17 @@ static func apply_screen_layout(host) -> void:
 		host.game_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		host.call_deferred("_clamp_game_root_to_viewport")
 	var kind = ResponsiveLayout.screen_layout_kind(host)
-	var tall_battle = kind == "battle" and ResponsiveLayout.is_portrait_mock_view(host)
-	var card_rewards = host.state != null and host.state.phase == "card_reward" and ResponsiveLayout.is_portrait_mock_view(host)
+	var portrait = ResponsiveLayout.is_portrait_mock_view(host)
+	var tall_battle = kind == "battle" and portrait
+	var card_rewards = host.state != null and host.state.phase == "card_reward" and portrait
+	host.app_title_label.visible = kind != "battle" and not card_rewards
 	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle or card_rewards else Control.SIZE_FILL
 	var kind_changed = kind != host.last_screen_layout_kind
 	host.last_screen_layout_kind = kind
 	_place_action_panel_for_layout(host)
 	_show_core_panels(host, kind)
 	ResponsiveLayout.apply_responsive_layout(host)
-	PortraitBattleLayout.configure_header(host, tall_battle)
+	PortraitBattleLayout.configure_header(host, portrait, tall_battle, card_rewards)
 	_apply_screen_panel_sizes(host, kind)
 	if kind_changed and host.game_scroll != null:
 		host.game_scroll.scroll_vertical = 0

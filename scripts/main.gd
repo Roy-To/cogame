@@ -225,9 +225,12 @@ var director = null:
 	set(value):
 		if director != null:
 			director.save_completed.disconnect(_on_save_completed)
+			director.backflow_service.roll_resolved.disconnect(battle_feedback.record_backflow)
+			battle_feedback.reset_backflow()
 		director = value
 		if director != null:
 			director.save_completed.connect(_on_save_completed)
+			director.backflow_service.roll_resolved.connect(battle_feedback.record_backflow)
 var session_active = false
 var selected_slot = SaveManagerClass.DEFAULT_SLOT
 var pending_tutorial_slot = SaveManagerClass.DEFAULT_SLOT
@@ -1659,6 +1662,13 @@ func _resource_tooltip_text(metric_id: String) -> String:
 func _backflow_reservation_text() -> String:
 	return " 予約×%d" % state.pending_backflow_count if state != null and state.pending_backflow_count > 0 else ""
 
+func _backflow_header_text(portrait: bool) -> String:
+	var cumulative = _backflow_cumulative_text()
+	if portrait and state.phase != "battle":
+		var reservation = "　次戦の予約×%d" % state.pending_backflow_count if state.pending_backflow_count > 0 else ""
+		return "%d/100%s\n%s" % [state.st, reservation, cumulative]
+	return "%d/100  %s" % [state.st, cumulative] + _backflow_reservation_text()
+
 func _max_energy_for_ui() -> int:
 	if state == null:
 		return 3
@@ -1920,8 +1930,6 @@ func _refresh_ui() -> void:
 	var compact_header = battle_header and not _is_portrait_mock_view() and not _use_landscape_pixel_battle()
 	var loop_format = "Loop%d Day%d %s" if compact_header else "Loop %d / Day %d / %s"
 	loop_badge["label"].text = loop_format % [_display_loop_number(), state.day, _run_mode_label(state.run_mode)]
-	if app_title_label != null:
-		app_title_label.visible = not battle_header
 	if app_subtitle_label != null:
 		app_subtitle_label.visible = not battle_header and not _is_compact_view()
 	if header_blurb != null:
@@ -1935,7 +1943,6 @@ func _refresh_ui() -> void:
 	_set_header_resource_value("hp", "%d/%d" % [state.hp, state.max_hp])
 	_set_header_resource_value("mp", str(state.mp))
 	_set_header_resource_value("energy", "%d/%d" % [_current_energy_for_ui(), _max_energy_for_ui()])
-	_set_header_resource_value("backflow", "%d/100  %s" % [state.st, _backflow_cumulative_text()] + _backflow_reservation_text())
 	var energy_metric = _ensure_dict(header_resource_values.get("energy", {}))
 	var energy_panel = energy_metric.get("panel")
 	if energy_panel != null:

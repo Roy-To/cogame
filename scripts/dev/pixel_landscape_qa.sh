@@ -278,6 +278,8 @@ for pixel in 0 1; do
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=night_map COGAME_ROUTE_QA_DIR="${OUTPUT_DIR}/previews"
   script_check "card_forecast_${pixel}" res://scripts/dev/card_forecast_ui_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_ENEMY_QA_DIR="${OUTPUT_DIR}/previews"
+  script_check "backflow_feedback_${pixel}" res://scripts/dev/backflow_feedback_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_ENEMY_QA_DIR="${OUTPUT_DIR}/previews"
   script_check "card_response_${pixel}" res://scripts/dev/card_response_ui_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_ENEMY_QA_DIR="${OUTPUT_DIR}/previews"
   script_check "portrait_hand_${pixel}" res://scripts/dev/portrait_hand_check.gd \

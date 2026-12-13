@@ -4,27 +4,43 @@ const GAP = 12.0
 const ENEMY_SIZE = Vector2(220, 230)
 const CARD_SIZE = Vector2(280, 374)
 
-static func configure_header(host, active: bool) -> void:
-	var controls = host.header_controls
-	if not active and not controls.has_meta("portrait_battle"):
-		return
-	if active:
-		controls.set_meta("portrait_battle", true)
-	else:
-		controls.remove_meta("portrait_battle")
-	controls.vertical = not active and not host.battle_hand_control_row.vertical
-	host.phase_badge.panel.visible = controls.vertical
-	host.header_resource_values.block.panel.visible = not active and host.state != null and host.state.phase == "battle"
+static func configure_header(host, portrait: bool, active: bool, card_rewards: bool) -> void:
 	var pixels = maxf(0.01, float(host.get_window().size.x) / host.get_viewport_rect().size.x)
 	var points = clampf(9.5 / pixels, 15.0, 31.0)
+	if host.state != null:
+		host.header_resource_values.backflow.value.text = host._backflow_header_text(portrait)
+	var flow = host.header_resource_flow
+	if portrait or flow.has_meta("portrait_metrics"):
+		flow.set_meta("portrait_metrics", true if portrait else null)
+		var size = points if active else clampf(12.0 / pixels, 14.0, 48.0)
+		for key in ["hp", "mp", "energy", "backflow"]:
+			var metric = host.header_resource_values[key]
+			_font(host, metric.label, size * 0.9 if portrait else 12)
+			_font(host, metric.value, size if portrait else 14)
+		_layout_backflow_alert(host, portrait, pixels)
+	var controls = host.header_controls
+	# Keep the reward grid and its skip button on screen with two resource rows.
+	var compact = active or card_rewards
+	if not compact and not controls.has_meta("portrait_compact"):
+		return
+	controls.set_meta("portrait_compact", true if compact else null)
+	controls.vertical = not compact and not host.battle_hand_control_row.vertical
+	host.phase_badge.panel.visible = controls.vertical
+	host.header_resource_values.block.panel.visible = not active and host.state != null and host.state.phase == "battle"
 	_font(host, host.loop_badge.label, points if active else 12)
-	for key in ["hp", "mp", "backflow"]:
-		var metric = host.header_resource_values[key]
-		_font(host, metric.label, points * 0.9 if active else 12)
-		_font(host, metric.value, points if active else 14)
 	for button in [host.title_button, host.header_config_button]:
 		_font(host, button, points if active else 12)
 		button.custom_minimum_size = Vector2(0, ceilf(44.0 / pixels)) if active else Vector2.ZERO
+
+static func _layout_backflow_alert(host, portrait: bool, pixels: float) -> void:
+	# Relayout visible alerts on rotation without replaying their effects.
+	var panel = host.backflow_alert_panel
+	panel.anchor_left = 0.04 if portrait else 0.08
+	panel.anchor_right = 1.0 - panel.anchor_left
+	panel.anchor_top = 0.01 if portrait else 0.18
+	panel.anchor_bottom = panel.anchor_top
+	panel.offset_bottom = ceilf(56.0 / pixels) if portrait else 118.0
+	_font(host, host.backflow_alert_label, clampf(14.0 / pixels, 20.0, 56.0) if portrait else 24)
 
 static func layout(host, cards: Array) -> void:
 	var area = host.mobile_battle_panel.size

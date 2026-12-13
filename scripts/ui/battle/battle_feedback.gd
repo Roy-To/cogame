@@ -7,7 +7,17 @@ const ENEMY_ATTACK_RECOVERY_SECONDS = 0.34
 const ENEMY_ATTACK_WINDUP_DISTANCE = 10.0
 const ENEMY_ATTACK_LUNGE_DISTANCE = 52.0
 
-var observed_backflow_serial = -1
+const BACKFLOW_EFFECTS = {
+	"mp_leak": "MP -%d",
+	"weak": "弱体 +%d",
+	"vulnerable": "脆弱 +%d",
+	"sedate": "次ターンEN -%d",
+	"combat_curse": "捨て札に一時的な呪い +%d枚",
+}
+
+var backflow_count := 0
+var backflow_amounts := {}
+var backflow_fade: Tween
 var backflow_alert_generation = 0
 var observed_block_absorb_serial = -1
 var observed_hp_damage_serial = -1
@@ -19,22 +29,48 @@ var host
 func _init(scene) -> void:
 	host = scene
 
-func refresh_backflow_effect() -> void:
-	if host.state == null:
-		return
-	if observed_backflow_serial < 0:
-		observed_backflow_serial = host.state.backflow_trigger_serial
-		return
-	if observed_backflow_serial == host.state.backflow_trigger_serial:
-		return
-	observed_backflow_serial = host.state.backflow_trigger_serial
-	if host.state.phase != "battle":
-		return
-	host._play_se("se_backflow_trigger", -1.0)
+# Multiple draws can resolve between renders. Only live draws reach this buffer.
+func record_backflow(kind: String, amount: int) -> void:
+	backflow_count += 1
+	backflow_amounts[kind] = int(backflow_amounts.get(kind, 0)) + amount
+
+func reset_backflow() -> void:
+	backflow_count = 0
+	backflow_amounts.clear()
 	backflow_alert_generation += 1
+	if backflow_fade != null and backflow_fade.is_valid():
+		backflow_fade.kill()
+	_hide_backflow_alert(backflow_alert_generation)
+
+func _backflow_text() -> String:
+	# At turn end the next hand may already have consumed the penalty.
+	var applied = backflow_amounts.has("sedate") and host.director.battle_effects.status_value("player", "sedate") == 0
+	if backflow_count == 1:
+		if applied:
+			return "逆流発生\n思考が止まる。このターンのエナジー -1。"
+		return "逆流発生\n%s" % host.state.last_backflow_result
+	var parts = []
+	for kind in backflow_amounts:
+		if kind == "mp_leak" and backflow_amounts[kind] == 0:
+			parts.append("MP減少なし")
+		else:
+			var phrase = "このターンEN -%d" if kind == "sedate" and applied else BACKFLOW_EFFECTS[kind]
+			parts.append(phrase % backflow_amounts[kind])
+	return "逆流発生 ×%d\n%s" % [backflow_count, "　".join(parts)]
+
+func refresh_backflow_effect() -> void:
+	if host.state == null or host.state.phase != "battle":
+		if backflow_count > 0 or host.backflow_alert_panel.visible:
+			reset_backflow()
+		return
+	if backflow_count == 0:
+		return
+	var message = _backflow_text()
+	reset_backflow()
+	host._play_se("se_backflow_trigger", -1.0)
 	var generation = backflow_alert_generation
 	if host.backflow_alert_panel != null:
-		host.backflow_alert_label.text = "逆流発生\n%s" % host.state.last_backflow_result
+		host.backflow_alert_label.text = message
 		host.backflow_alert_panel.modulate = Color.WHITE
 		host.backflow_alert_panel.visible = true
 	var speed = host._animation_speed()
@@ -49,10 +85,10 @@ func refresh_backflow_effect() -> void:
 	if not host._motion_effects_enabled():
 		host.get_tree().create_timer(2.0).timeout.connect(_hide_backflow_alert.bind(generation))
 		return
-	var alert_tween = host.create_tween()
-	alert_tween.tween_interval(1.5 / speed)
-	alert_tween.tween_property(host.backflow_alert_panel, "modulate:a", 0.0, 0.35 / speed)
-	alert_tween.tween_callback(_hide_backflow_alert.bind(generation))
+	backflow_fade = host.create_tween()
+	backflow_fade.tween_interval(1.5 / speed)
+	backflow_fade.tween_property(host.backflow_alert_panel, "modulate:a", 0.0, 0.35 / speed)
+	backflow_fade.tween_callback(_hide_backflow_alert.bind(generation))
 
 func refresh_block_absorb_effect() -> void:
 	if host.state == null or host.state.phase != "battle":
@@ -118,8 +154,12 @@ func refresh_enemy_attack_effect() -> void:
 	_play_enemy_attack_sequence(effect_queue)
 
 func _play_enemy_attack_sequence(effect_queue: Array) -> void:
+	var battle = host.state.battle
 	await host.get_tree().process_frame
 	for effect_variant in effect_queue:
+		# The player can leave or resume the run before the queued frame.
+		if not is_instance_valid(host) or host.state == null or not is_same(host.state.battle, battle):
+			return
 		await _play_enemy_attack_event(host._ensure_dict(effect_variant))
 
 func _play_enemy_attack_event(effect_data: Dictionary) -> void:

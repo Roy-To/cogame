@@ -79,6 +79,8 @@ func action_hint(host) -> String:
 		"shop":
 			return "カードやレリックを選ぶと、効果と残りMPを確認してから購入できる。"
 		"card_reward":
+			if host._is_portrait_mock_view():
+				return "候補を拡大して、取得か見送りを選ぶ。"
 			return "候補を押すと拡大表示。内容を確認してから取得するか、見送る。"
 		"relic_reward":
 			return host.director.narrative_text()
