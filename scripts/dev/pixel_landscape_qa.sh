@@ -240,6 +240,16 @@ script_check desktop_hand res://scripts/dev/desktop_hand_check.gd \
 script_check desktop_focus res://scripts/dev/desktop_focus_check.gd \
   COGAME_PIXEL_ART_PROTOTYPE=0 COGAME_DESKTOP_FOCUS_DIR="${OUTPUT_DIR}/previews"
 for pixel in 0 1; do
+  (
+    # The title flow intentionally creates and resumes the default slot.
+    # Give it a clean profile even when other captures have written saves.
+    source "${ROOT_DIR}/scripts/dev/isolated_home.sh"
+    trap 'rm -rf "${COGAME_TEST_HOME}"' EXIT
+    script_check "menu_navigation_${pixel}" res://scripts/dev/menu_navigation_check.gd \
+      COGAME_PIXEL_ART_PROTOTYPE="$pixel"
+  )
+  script_check "tutorial_guide_layout_${pixel}" res://scripts/dev/tutorial_guide_layout_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_GUIDE_DIR="${OUTPUT_DIR}/previews"
   script_check "event_forecast_${pixel}" res://scripts/dev/event_forecast_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_EVENT_FORECAST_DIR="${OUTPUT_DIR}/previews"
   script_check "deck_navigation_${pixel}" res://scripts/dev/deck_navigation_check.gd \

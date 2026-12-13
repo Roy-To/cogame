@@ -34,11 +34,18 @@ func _run() -> void:
 	scene._show_run_mode_prompt(SLOT)
 	_expect(scene.run_mode_prompt_label.text.contains("破損"), "Explain corrupt data replacement")
 	scene._cancel_run_mode_prompt()
+	_expect(scene.title_status_label.visible and scene.title_status_label.text.contains("破損"), "Restore warning after canceling replacement")
 	var valid = JSON.stringify({"run": {"phase": "day", "day": 3}})
 	var future = JSON.stringify({"version": Saves.SAVE_VERSION + 1, "run": {"day": 4}})
 	_write(backup, valid)
 	scene._refresh_title_overlay()
 	_expect(not scene.title_quick_continue_button.disabled and scene.title_status_label.text.contains("バックアップ"), "Offer recovery")
+	scene._show_config_panel()
+	var cancel = InputEventKey.new()
+	cancel.keycode = KEY_ESCAPE
+	cancel.pressed = true
+	scene._input(cancel)
+	_expect(not scene.config_overlay.visible and scene.title_status_label.visible and scene.title_status_label.text.contains("バックアップ"), "Restore backup notice after leaving Config")
 	for files in [[future, valid], [valid, future], [future, "{broken"]]:
 		_write(primary, files[0])
 		_write(backup, files[1])

@@ -20,6 +20,8 @@ static func build_config_panel(host) -> void:
 	host.config_overlay.add_child(host.config_panel)
 
 	var config_scroll = ScrollContainer.new()
+	config_scroll.follow_focus = true
+	host.menu_navigation.config_scroll = config_scroll
 	config_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	config_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	host.config_panel.add_child(config_scroll)

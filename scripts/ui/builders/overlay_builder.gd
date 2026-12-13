@@ -2,6 +2,7 @@ extends RefCounted
 
 const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
 const UiStyles = preload("res://scripts/ui/builders/ui_styles.gd")
+const TutorialLayout = preload("res://scripts/ui/layout/tutorial_layout.gd")
 
 static func build_tutorial_overlay(host) -> void:
 	host.tutorial_overlay = Control.new()
@@ -29,13 +30,25 @@ static func build_tutorial_overlay(host) -> void:
 	host.tutorial_focus_ring.add_theme_stylebox_override("panel", focus_style)
 	host.tutorial_overlay.add_child(host.tutorial_focus_ring)
 
+	# Let the wrapped instructions determine the panel height. Keep the whole
+	# guide on the side with more space, away from the highlighted controls.
+	var guide_area = VBoxContainer.new()
+	guide_area.anchor_left = 0.10
+	guide_area.anchor_top = 0.06
+	guide_area.anchor_right = 0.90
+	guide_area.anchor_bottom = 0.94
+	guide_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.tutorial_overlay.add_child(guide_area)
+	var ring = host.tutorial_focus_ring
+	var place_guide = TutorialLayout.place_guide.bind(host, guide_area)
+	host.tutorial_overlay.visibility_changed.connect(place_guide)
+	host.tutorial_overlay.resized.connect(place_guide)
+	ring.visibility_changed.connect(place_guide)
+	ring.item_rect_changed.connect(place_guide)
+
 	host.tutorial_guide_panel = PanelContainer.new()
-	host.tutorial_guide_panel.anchor_left = 0.10
-	host.tutorial_guide_panel.anchor_right = 0.90
-	host.tutorial_guide_panel.anchor_top = 0.62
-	host.tutorial_guide_panel.anchor_bottom = 0.94
 	UiStyles.apply_panel_style(host, host.tutorial_guide_panel, Color("101c2d"), host.GOLD, 22)
-	host.tutorial_overlay.add_child(host.tutorial_guide_panel)
+	guide_area.add_child(host.tutorial_guide_panel)
 
 	var guide_box = VBoxContainer.new()
 	guide_box.add_theme_constant_override("separation", 12)
@@ -56,8 +69,10 @@ static func build_tutorial_overlay(host) -> void:
 
 	host.tutorial_guide_button = Button.new()
 	host.tutorial_guide_button.text = "OK"
-	host.tutorial_guide_button.custom_minimum_size = Vector2(180, 48)
+	host.tutorial_guide_button.custom_minimum_size = Vector2(180, 64)
 	UiStyles.style_button(host, host.tutorial_guide_button, "memory")
+	host.tutorial_guide_button.add_theme_font_size_override("font_size", 16)
+	host.tutorial_guide_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	host.tutorial_guide_button.pressed.connect(host._on_tutorial_guide_confirmed)
 	guide_box.add_child(host.tutorial_guide_button)
 
