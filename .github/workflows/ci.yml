@@ -33,6 +33,8 @@ jobs:
         run: |
           npm run --silent validate:data
           npm audit --audit-level=moderate
+      - name: Import Godot assets and register script classes
+        run: '"$GODOT_BIN" --headless --path . --import'
       - name: Run focused phase and replay checks
         run: |
           "${GODOT_BIN}" --headless --path . -s res://scripts/dev/phase_boundaries_check.gd
