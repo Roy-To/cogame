@@ -81,6 +81,10 @@ static func _show_core_panels(host, kind: String) -> void:
 		if host.mobile_night_panel != null:
 			host.mobile_night_panel.visible = ResponsiveLayout.use_landscape_pixel_night_map(host)
 		return
+	# Portrait panels stay under main_shell when the window rotates back.
+	for panel in [host.mobile_day_panel, host.mobile_adv_panel, host.mobile_night_panel, host.mobile_battle_panel]:
+		if panel != null:
+			panel.visible = false
 	if ResponsiveLayout.is_portrait_mock_view(host):
 		_show_mobile_core_panels(host, kind)
 		return
@@ -139,14 +143,6 @@ static func _show_mobile_core_panels(host, kind: String) -> void:
 	for panel in [host.player_panel_node, host.route_panel_node, host.memory_panel_node, host.scene_panel_node, host.action_panel_node, host.battle_panel_node, host.log_panel_node]:
 		if panel != null:
 			panel.visible = false
-	if host.mobile_day_panel != null:
-		host.mobile_day_panel.visible = false
-	if host.mobile_adv_panel != null:
-		host.mobile_adv_panel.visible = false
-	if host.mobile_night_panel != null:
-		host.mobile_night_panel.visible = false
-	if host.mobile_battle_panel != null:
-		host.mobile_battle_panel.visible = false
 	var phase = host.state.phase if host.state != null else ""
 	if host.action_panel_node != null:
 		host.action_panel_node.visible = true
