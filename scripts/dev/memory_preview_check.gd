@@ -58,6 +58,19 @@ func _run() -> void:
 			_expect(label.contains("注意→危険") == (i == 1) and label.contains("予約 +1回") == (i == 1), "Wrong risk or reservation for %d" % i)
 			_expect(not label.contains("歪み") and not label.contains("distortion"), "Hidden value in memory label")
 		_capture("memory", bounds.x)
+		if not mobile:
+			scene.input_mode_manager.mode = "keyboard"
+			buttons[1].grab_focus()
+			await process_frame
+			await process_frame
+			var preview = scene.desktop_event_choice_preview
+			_expect(preview.panel.is_visible_in_tree() and preview.card_center.is_visible_in_tree(), "Memory card missing for focused choice")
+			_expect(preview.effect_label.text.contains(scene._memory_touch_card_name()) and preview.effect_label.text.contains("呪い 1枚"), "Missing card or curse in memory preview")
+			_expect(scene.get_viewport_rect().encloses(preview.panel.get_global_rect()) and not preview.panel.get_global_rect().intersects(scene.action_scroll.get_global_rect()), "Memory preview clipped or covering choices")
+			_capture("memory-focus", bounds.x)
+			root.gui_release_focus()
+			scene.input_mode_manager.mode = "pointer"
+			_expect(not preview.panel.visible and scene.event_choice_confirm_index == -1, "Desktop preview left a confirmation behind")
 		if mobile:
 			scene.input_mode_manager.mode = "keyboard"
 			buttons[1].pressed.emit()
@@ -65,6 +78,7 @@ func _run() -> void:
 			await process_frame
 			var preview = scene.mobile_event_choice_preview
 			_expect(preview.panel.is_visible_in_tree() and preview.effect_label.text.contains("注意→危険"), "Missing confirmation forecast")
+			_expect(preview.effect_label.text.contains("呪い 1枚"), "Missing curse in mobile memory preview")
 			_expect(scene.get_viewport_rect().encloses(preview.panel.get_global_rect()), "Memory confirmation extends off screen at %s" % bounds)
 			_expect(preview.card_center.is_visible_in_tree(), "Touch card missing")
 			if scene._use_landscape_pixel_story():
@@ -93,7 +107,11 @@ func _run() -> void:
 	_expect(state.mp == 35 and state.st == 0 and state.backflow_total_count == 15 and state.pending_backflow_count == 3, "Forecast disagrees with resolution")
 	scene.session_active = false
 	scene.queue_free()
-	await create_timer(0.25).timeout
+	# Confirm, memory and MP sounds start on the last frame. The audio thread
+	# releases them in real time after the scene exits, independent of game time.
+	await scene.tree_exited
+	await process_frame
+	await create_timer(0.25, true, false, true).timeout
 	for message in failures:
 		push_error(message)
 	if failures.is_empty():

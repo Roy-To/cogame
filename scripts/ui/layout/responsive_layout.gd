@@ -10,6 +10,8 @@ static func apply_responsive_layout(host) -> void:
 	var landscape_pixel_surface = use_landscape_pixel_surface(host)
 	var desktop = not portrait_mock and not landscape_pixel_surface
 	var desktop_battle = desktop and screen_layout_kind(host) == "battle"
+	var desktop_story = desktop and screen_layout_kind(host) == "story"
+	var choices_first = desktop and actions_before_detail(host)
 	if host.main_shell != null:
 		host.main_shell.add_theme_constant_override("separation", 0 if landscape_pixel_surface else 16)
 	if host.game_scroll != null:
@@ -17,7 +19,10 @@ static func apply_responsive_layout(host) -> void:
 		host.game_scroll.follow_focus = desktop
 	if host.action_scroll != null:
 		host.action_scroll.follow_focus = desktop
-		_set_hand_layout(host, desktop_battle)
+		# Let wrapped event labels and reward cards determine the row height.
+		# A bonus row scrolls with the whole reward screen.
+		host.action_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if desktop_story or choices_first else ScrollContainer.SCROLL_MODE_AUTO
+		_set_action_layout(host, desktop_battle, desktop_story, choices_first)
 	if landscape_pixel_surface:
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 			host.game_margin.add_theme_constant_override(side, 8)
@@ -105,35 +110,55 @@ static func apply_responsive_layout(host) -> void:
 		host.scene_title_label.add_theme_font_size_override("font_size", 23 if compact else 28)
 	if host.battle_title_label != null:
 		host.battle_title_label.add_theme_font_size_override("font_size", 20 if compact else 22)
+	if desktop_story or choices_first:
+		size_desktop_choices(host)
 	_order_columns_for_layout(host, portrait_mock)
 
-static func _set_hand_layout(host, pinned: bool) -> void:
-	if host.battle_hand_control_row.vertical == pinned:
+static func _set_action_layout(host, battle: bool, story: bool, choices_first: bool) -> void:
+	var pinned = battle or story
+	var compact = pinned or choices_first
+	if host.battle_hand_control_row.vertical == battle and host.action_header_label.visible == (not pinned) and host.scene_panel_heading.visible == (not compact):
 		return
-	host.battle_hand_dock.vertical = not pinned
-	host.battle_hand_control_row.vertical = pinned
+	host.battle_hand_dock.vertical = not battle
+	host.battle_hand_control_row.vertical = battle
 	host.action_header_label.visible = not pinned
 	host.action_panel_node.size_flags_vertical = Control.SIZE_SHRINK_END if pinned else Control.SIZE_EXPAND_FILL
 	# Keep one full row visible when a changing target hint releases space.
 	# Expanding during that layout pass would clamp the scroll offset too soon.
 	host.action_scroll.size_flags_vertical = Control.SIZE_SHRINK_END if pinned else Control.SIZE_EXPAND_FILL
-	host.header_controls.vertical = not pinned
-	host.header_controls.size_flags_stretch_ratio = 1.04 if pinned else 1.0
-	host.phase_badge.panel.visible = not pinned
-	host.scene_panel_heading.visible = not pinned
-	host.battle_panel_heading.visible = not pinned
-	host.battle_stage_title_label.visible = not pinned
-	host.game_scroll.get_parent().add_theme_constant_override("separation", 8 if pinned else 16)
-	host.header_top_row.get_parent().add_theme_constant_override("separation", 6 if pinned else 12)
+	host.header_controls.vertical = not battle
+	host.header_controls.size_flags_stretch_ratio = 1.04 if battle else 1.0
+	host.phase_badge.panel.visible = not battle
+	host.scene_panel_heading.visible = not compact
+	host.battle_panel_heading.visible = not battle
+	host.battle_stage_title_label.visible = not battle
+	host.game_scroll.get_parent().add_theme_constant_override("separation", 8 if compact else 16)
+	host.header_top_row.get_parent().add_theme_constant_override("separation", 6 if compact else 12)
 	for panel in [host.header_panel_node, host.scene_panel_node, host.action_panel_node]:
 		var style = panel.get_theme_stylebox("panel")
-		style.content_margin_top = 6 if pinned else 16
-		style.content_margin_bottom = 6 if pinned else 16
+		style.content_margin_top = 6 if compact else 16
+		style.content_margin_bottom = 6 if compact else 16
 
 static func size_desktop_hand(host) -> void:
 	# One complete row. A sixth card starts a second scrollable row.
 	host.action_grid.columns = 5
 	host.action_scroll.custom_minimum_size = Vector2(0, 210)
+
+static func size_desktop_choices(host) -> void:
+	host.action_scroll.custom_minimum_size = Vector2.ZERO
+	match host.state.phase:
+		"day":
+			host.action_grid.columns = 5
+		"event", "memory_choice", "final_choice", "ended":
+			host.action_grid.columns = clampi(host.current_actions.size(), 1, 2)
+		"card_reward", "relic_reward":
+			host.action_grid.columns = 1
+
+static func pin_actions(host) -> bool:
+	return screen_layout_kind(host) in ["battle", "story"]
+
+static func actions_before_detail(host) -> bool:
+	return host.state != null and host.state.phase in ["day", "card_reward", "relic_reward"]
 
 static func _order_columns_for_layout(host, portrait_mock: bool) -> void:
 	if host.main_shell == null or host.content_row == null:
@@ -150,8 +175,8 @@ static func _order_columns_for_layout(host, portrait_mock: bool) -> void:
 		_restore_desktop_panel_parents(host)
 		if host.content_row.get_parent() != host.main_shell:
 			host.content_row.reparent(host.main_shell, false)
-		if host.content_row.get_index() != 0:
-			host.main_shell.move_child(host.content_row, 0)
+		var content_index = 1 if actions_before_detail(host) else 0
+		_move_main_shell_child(host, host.content_row, content_index)
 		for column in [host.left_col, host.center_col, host.right_col]:
 			if column != null and column.get_parent() != host.content_row:
 				column.reparent(host.content_row, false)
@@ -200,8 +225,8 @@ static func _restore_desktop_panel_parents(host) -> void:
 	_reparent_panel(host.scene_panel_node, host.center_col)
 	_reparent_panel(host.battle_panel_node, host.right_col)
 	_reparent_panel(host.log_panel_node, host.right_col)
-	var hand_parent = host.game_scroll.get_parent() if screen_layout_kind(host) == "battle" else host.main_shell
-	_reparent_panel(host.action_panel_node, hand_parent)
+	var action_parent = host.game_scroll.get_parent() if pin_actions(host) else host.main_shell
+	_reparent_panel(host.action_panel_node, action_parent)
 
 static func _reparent_panel(panel: Node, parent: Node) -> void:
 	if panel == null or parent == null:
@@ -213,7 +238,9 @@ static func _move_main_shell_child(host, node: Node, desired_index: int) -> void
 	if node == null or node.get_parent() != host.main_shell:
 		return
 	var max_index = maxi(0, host.main_shell.get_child_count() - 1)
-	host.main_shell.move_child(node, clampi(desired_index, 0, max_index))
+	var target = clampi(desired_index, 0, max_index)
+	if node.get_index() != target:
+		host.main_shell.move_child(node, target)
 
 static func is_portrait_mock_view(host) -> bool:
 	return is_portrait(available_size(host))

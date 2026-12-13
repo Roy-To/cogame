@@ -11,7 +11,8 @@ static func _active_overlay(host) -> Control:
 	return host.menu_navigation.active_panel()
 
 static func route(host, event: InputEvent) -> void:
-	if host.input_mode_manager.observe(event):
+	var changed = host.input_mode_manager.observe(event)
+	if changed:
 		host.call_deferred("_ensure_phase_focus")
 		host._refresh_input_prompt()
 		host.card_forecast.input_changed()
@@ -22,6 +23,8 @@ static func route(host, event: InputEvent) -> void:
 		_reset_main_touch_scroll(host)
 		_route_overlay(host, overlay, event)
 		return
+	if changed:
+		host.story_preview.input_changed(event)
 	if _handle_semantic_input(host, event) or _handle_main_touch_scroll(host, event):
 		return
 	if host.event_preview_text_scroll_active:
@@ -100,6 +103,10 @@ static func _navigate_dialog(host, overlay: Control, event: InputEvent) -> bool:
 			next = focused.find_next_valid_focus() if forward else focused.find_prev_valid_focus()
 		if next != null and overlay.is_ancestor_of(next):
 			next.grab_focus()
+		elif side == SIDE_BOTTOM and host.deck_controller.filters.is_ancestor_of(focused) and not host.deck_card_buttons.is_empty():
+			# A control behind the deck can be geometrically closer to the
+			# filter than the only remaining card. Stay in the filtered list.
+			host.deck_card_buttons.front().grab_focus()
 		elif forward or back:
 			if back and not host.deck_card_buttons.is_empty():
 				host.deck_card_buttons.back().grab_focus()
@@ -214,6 +221,9 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 		return true
 	if event.is_action_pressed("game_confirm"):
 		var focused = host.get_viewport().gui_get_focus_owner()
+		if _focus_story_confirmation(host, focused):
+			host.get_viewport().set_input_as_handled()
+			return true
 		if focused is Button and focused.is_visible_in_tree() and not focused.disabled:
 			if focused in host.mobile_battle_card_buttons:
 				var action_index = int(focused.get_meta("action_index", -1))
@@ -227,6 +237,32 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 			return true
 	return false
 
+static func _focus_story_confirmation(host, focused: Control) -> bool:
+	var preview = host.mobile_event_choice_preview
+	if not preview.panel.is_visible_in_tree() or focused in [preview.back_button, preview.execute_button]:
+		return false
+	# A touch selection has no controller focus. Its first A/Enter selects
+	# the safe option without activating either button.
+	preview.back_button.grab_focus()
+	return true
+
+static func restore_choice_focus(host, previous: Control) -> void:
+	if previous == null or _active_overlay(host) != null:
+		return
+	# Desktop and portrait rows represent the same actions in the same order.
+	var groups = [host.action_buttons, host.mobile_adv_choice_buttons, host.mobile_day_buttons]
+	var index = -1
+	for group in groups:
+		index = group.find(previous)
+		if index >= 0:
+			break
+	if index < 0:
+		return
+	for group in groups:
+		if index < group.size() and group[index].is_visible_in_tree() and not group[index].disabled:
+			group[index].grab_focus()
+			return
+
 static func ensure_phase_focus(host) -> void:
 	if not host.input_mode_manager.uses_focus_navigation():
 		return
@@ -237,6 +273,8 @@ static func ensure_phase_focus(host) -> void:
 			_focus_dialog(host, overlay)
 		return
 	if not host.session_active:
+		return
+	if _focus_story_confirmation(host, focused):
 		return
 	if focused is Control and focused.is_visible_in_tree() and focused.focus_mode != Control.FOCUS_NONE:
 		if not (focused is BaseButton) or not focused.disabled:
