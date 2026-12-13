@@ -57,6 +57,8 @@ func action_hint(host) -> String:
 		"rest":
 			return "小休止。回復で安定、削除でデッキ圧縮、3択で増強。"
 		"battle":
+			if not host.card_forecast.enemy_hint.is_empty():
+				return host.card_forecast.enemy_hint
 			if host._debug_tools_available():
 				return "カードをドラッグ。敵対象は敵へ、自分対象は下のメッセージ欄へ。上部の『敵を一撃で倒す』で選択中の敵を倒せる。"
 			return "カードをドラッグ。攻撃・弱体は敵へ、ガード・回復・パワーは下のメッセージ欄へドロップする。"

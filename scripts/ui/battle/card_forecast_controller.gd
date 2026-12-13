@@ -1,10 +1,12 @@
 extends RefCounted
 
+const SLOT_LABELS = ["前左", "前中", "前右", "後左", "後右"]
 const Forecast = preload("res://scripts/core/turn_forecast.gd")
 
 var host
 var hovered := -1
 var drag_target := -1
+var enemy_hint := ""
 
 func _init(scene) -> void:
 	host = scene
@@ -84,15 +86,17 @@ func _selected_index() -> int:
 func refresh() -> void:
 	if not _active():
 		hovered = -1
+		enemy_hint = ""
 		return
 	var bar = host.pixel_turn_forecast_bar if host._use_landscape_pixel_battle() else host.turn_forecast_bar
 	var index = _selected_index()
 	var enemy = drag_target if host.mobile_battle_drag_active else -1
 	var result = Forecast.predict_card(host.director, index, enemy)
+	var card = {} if result.is_empty() else host.state.battle.hand[index]
+	_show_enemy_changes(card, result)
 	if result.is_empty():
 		bar.clear_card()
 		return
-	var card = host.state.battle.hand[index]
 	bar.show_card(card, _target_label(card, enemy), result, host.turn_forecast)
 
 func _target_label(card: Dictionary, index: int) -> String:
@@ -107,3 +111,40 @@ func _target_label(card: Dictionary, index: int) -> String:
 		if host.director._card_uses_selected_enemy_target(card):
 			return row + {"left": "左", "center": "中央", "right": "右"}.get(enemy.get("column", ""), "")
 	return host._card_target_badge(card).trim_prefix("対象:")
+
+func _show_enemy_changes(card: Dictionary, result: Dictionary) -> void:
+	for visual in host.mobile_battle_enemy_visuals:
+		visual.forecast.clear()
+	var lines = []
+	var outcomes = result.get("enemies", [])
+	var mobile = _mobile()
+	var random_target = card.get("target") == "random_enemy" and result.get("immediate_uncertain", false)
+	if random_target:
+		lines.append("攻撃対象はランダム。与ダメージは目安です。")
+	else:
+		for i in range(outcomes.size()):
+			var enemy = host.state.battle.enemies[i]
+			var after = outcomes[i]
+			var block = int(enemy.get("block", 0))
+			if enemy.hp == after.hp and block == after.block:
+				continue
+			var slot = int(enemy.get("slot_index", i))
+			var changes = []
+			if after.hp != enemy.hp:
+				changes.append("HP %d→%d" % [enemy.hp, after.hp])
+			if after.block != block:
+				changes.append("防御 %d→%d" % [block, after.block])
+			if after.hp == 0 and enemy.hp > 0:
+				changes[0] += " 撃破"
+			if result.immediate_uncertain:
+				changes[0] = "目安 " + changes[0]
+			if slot < 0 or slot >= SLOT_LABELS.size():
+				continue
+			if mobile:
+				host.mobile_battle_enemy_visuals[slot].forecast.show_change(enemy, after, "\n".join(changes), host._is_portrait_mock_view())
+			else:
+				lines.append("%s %s" % [SLOT_LABELS[slot], " ".join(changes)])
+	var hint = "" if mobile else "　／　".join(lines)
+	if hint != enemy_hint:
+		enemy_hint = hint
+		host._refresh_input_prompt()
