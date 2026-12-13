@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/dev/scripted_input_fixture.gd"
 
 var failures := []
 var scene

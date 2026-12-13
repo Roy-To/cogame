@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/dev/scripted_input_fixture.gd"
 
 const Director = preload("res://scripts/core/run_director.gd")
 const State = preload("res://scripts/core/run_state.gd")

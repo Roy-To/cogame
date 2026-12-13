@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://scripts/dev/scripted_input_fixture.gd"
 
 const HAND = ["def_defend", "mem_pressing_hand", "atk_strike", "skl_breath", "atk_scratch_all"]
 var scene
