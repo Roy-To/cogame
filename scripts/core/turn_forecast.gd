@@ -1,10 +1,18 @@
 extends RefCounted
 
 static func predict(source) -> Dictionary:
-	if source == null or source.state == null or source.state.phase != "battle" or source.state.battle.is_empty():
+	if not _in_battle(source):
 		return {}
 	var preview = Simulation.new(source)
 	return preview.resolve()
+
+static func predict_card(source, hand_index: int, enemy_index: int = -1) -> Dictionary:
+	if not _in_battle(source) or hand_index < 0 or hand_index >= source.state.battle.get("hand", []).size():
+		return {}
+	return Simulation.new(source).resolve_card(hand_index, enemy_index)
+
+static func _in_battle(source) -> bool:
+	return source != null and source.state != null and source.state.phase == "battle" and not source.state.battle.is_empty()
 
 # Run the same end-turn rules on a private state. Stop before a draw, a reward
 # or a defeat transition. Never open player storage or sample hidden rolls.
@@ -26,6 +34,7 @@ class ForecastEffects extends "res://scripts/core/battle_effects.gd":
 class Simulation extends "res://scripts/core/run_director.gd":
 	var _energy_gain := 0
 	var _rolls := 0
+	var _victory := false
 
 	func _init(source) -> void:
 		super(source.data, false)
@@ -33,6 +42,48 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		state.from_dict(source.state.to_dict())
 		battle_effects = ForecastEffects.new(self)
 		rng.seed = 0
+
+	func resolve_card(hand_index: int, enemy_index: int) -> Dictionary:
+		var card = state.battle.hand[hand_index]
+		if enemy_index != -1:
+			if not _living_enemy_indices().has(enemy_index):
+				return {"reason": enemy_target_blocked_reason(enemy_index, card)}
+			select_enemy_target(enemy_index)
+		var reason = battle_card_unavailable_reason(card)
+		if not reason.is_empty():
+			return {"reason": reason}
+		var hp_before = _enemy_hp_total()
+		var block_before = int(state.battle.get("player_block", 0))
+		var rng_before = rng.state
+		play_battle_card(hand_index)
+		var immediate_uncertain = _rolls > 0 or rng.state != rng_before
+		var result = {
+			"damage": hp_before - _enemy_hp_total(),
+			"block": int(state.battle.get("player_block", 0)) - block_before,
+			"energy": state.battle.energy,
+			"st": state.st,
+			"rolls": _rolls,
+			"hp": state.hp,
+			"victory": _victory,
+			"immediate_uncertain": immediate_uncertain,
+			"uncertain": immediate_uncertain,
+			"ending": {}
+		}
+		if state.phase == "battle":
+			# Count only upcoming enemy attacks, but keep rolls triggered by the card.
+			battle_effects = ForecastEffects.new(self)
+			var ending = resolve()
+			ending.uncertain = ending.uncertain or result.uncertain
+			result.uncertain = ending.uncertain
+			result.ending = ending
+		return result
+
+	# Combat logs include overkill. Read the actual HP changes across all targets.
+	func _enemy_hp_total() -> int:
+		var total = 0
+		for enemy in state.battle.enemies:
+			total += int(enemy.hp)
+		return total
 
 	func resolve() -> Dictionary:
 		var hp_before = state.hp
@@ -73,4 +124,5 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		state.phase = "ended"
 
 	func _on_battle_victory() -> void:
+		_victory = true
 		state.phase = "ended"

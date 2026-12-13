@@ -12,6 +12,7 @@ static func route(host, event: InputEvent) -> void:
 	if host.input_mode_manager.observe(event):
 		host.call_deferred("_ensure_phase_focus")
 		host._refresh_input_prompt()
+		host.card_forecast.input_changed()
 	var overlay = _active_overlay(host)
 	if overlay != null:
 		_reset_main_touch_scroll(host)
@@ -70,6 +71,10 @@ static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 static func _handle_semantic_input(host, event: InputEvent) -> bool:
 	if not host.session_active or host.state == null or host.director == null:
 		return false
+	# The held button still refers to this hand until the pointer is released.
+	if host.mobile_battle_drag_button_index >= 0 and (event.is_action_pressed("game_confirm") or event.is_action_pressed("game_end_turn")):
+		host.get_viewport().set_input_as_handled()
+		return true
 	if event.is_action_pressed("game_confirm") and host.story_renderer.is_revealing():
 		host._complete_story_reveal()
 		host.get_viewport().set_input_as_handled()

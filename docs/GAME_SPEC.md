@@ -50,6 +50,12 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 - The forecast includes modifiers, multi-hit attacks and end-of-hand effects. It stops at victory, defeat or the end of enemy actions, before the next player turn. Individual enemy intent labels show base actions.
 - `危険` indicates projected HP depletion. `目安` indicates uncertainty. The forecast counts backflow triggers without resolving their random effects. The tooltip explains how unused and carried EN affect pressure.
 
+### Card preview
+
+- Inspect a hand card by enlarging it, dragging it over an enemy, hovering on desktop, or moving keyboard or controller focus. The header compares ending now with playing the card and then ending. Leaving the card restores the current turn forecast.
+- Immediate values show total enemy HP lost after Block and overkill, the change in player Block, remaining EN and backflow pressure. A win or loss stops the forecast before rewards or defeat progression. Random outcomes are estimates.
+- Targeting, hand and RNG changes occur on a private copy. An unavailable card shows the reason. Confirm and end-turn shortcuts are ignored while holding a card.
+
 ## Decaying Battle Buffs
 
 - `攻勢 X` (`offense`) adds X damage to every hit of an Attack. A `3 damage x2` Attack becomes `5 damage x2` at 攻勢2.
