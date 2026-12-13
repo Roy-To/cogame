@@ -133,21 +133,18 @@ static func _apply_landscape_enemy_visual(host, button: Button) -> void:
 	visual["image"].size = Vector2(264, 208)
 	visual["name"].visible = false
 	visual.hp.scale = Vector2.ONE
-	visual.intent.scale = Vector2.ONE
-	visual.intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	visual.hp.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS.font_size, 17)
-	visual.intent.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS.font_size, 16)
 	visual["hp_bar"].position = Vector2(28, 184)
 	visual["hp_bar"].size = Vector2(174, 15)
 	visual["hp"].position = Vector2(28, 162)
 	visual["hp"].size = Vector2(174, 22)
 	visual["hp"].add_theme_font_size_override("font_size", 17)
 	visual["block_panel"].position = Vector2(163, 134)
-	visual["intent_icon"].position = Vector2(66, 206)
-	visual["intent_icon"].size = Vector2(26, 26)
-	visual["intent"].position = Vector2(94, 204)
-	visual["intent"].size = Vector2(92, 30)
-	visual["intent"].add_theme_font_size_override("font_size", 16)
+	var icon_width = 30.0 if visual.intent_icon.texture != null else 0.0
+	var area = Rect2(4 + icon_width, 201, 222 - icon_width, 39)
+	PortraitBattleLayout.fit_enemy_text(host, visual.intent, area, 1.0, 18)
+	visual.intent_icon.size = Vector2(26, 26)
+	visual.intent_icon.position = Vector2(area.get_center().x - visual.intent.get_minimum_size().x * 0.5 - icon_width, 207)
 	var status_column = visual["status_buttons"][0].get_parent() if not visual["status_buttons"].is_empty() else null
 	if status_column != null:
 		status_column.position = Vector2(2, 18)

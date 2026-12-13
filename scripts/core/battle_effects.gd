@@ -10,6 +10,18 @@ var host:
 func _init(run_director) -> void:
 	_host_ref = weakref(run_director)
 
+func apply_enemy_action(action_id: String, action_data: Dictionary) -> String:
+	var enemy_name = host._enemy_display_name(host._current_enemy_state())
+	if action_id.is_empty():
+		host.state.log_event("%s は様子を見ている。" % enemy_name)
+		return "待機"
+	var base = host._intent_text_for_action(action_id, action_data)
+	host.state.log_event("%s の行動（基本値）: %s" % [enemy_name, base])
+	apply_battle_effects(host._ensure_array(action_data.get("effects", [])), "enemy", "player")
+	if host.state.phase == "battle":
+		host._apply_enemy_action_specials(action_id)
+	return base
+
 func apply_battle_effects(effects: Array, actor_side: String, default_target_side: String, card: Dictionary = {}) -> void:
 	for effect_variant in effects:
 		apply_battle_effect(host._ensure_dict(effect_variant), actor_side, default_target_side, card)

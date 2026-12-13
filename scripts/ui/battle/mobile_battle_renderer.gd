@@ -1,5 +1,6 @@
 extends RefCounted
 
+const EnemyIntent = preload("res://scripts/ui/battle/enemy_intent.gd")
 const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
 const DeckPreviewLayout = preload("res://scripts/ui/layout/deck_preview_layout.gd")
 
@@ -133,8 +134,8 @@ func render_enemies(host) -> void:
 		var button = host.mobile_battle_enemy_buttons[slot_index]
 		var enemy = host._ensure_dict(enemy_state.get("data", {}))
 		var row_label = host._enemy_row_label(str(enemy_state.get("row", host._enemy_row_for_slot_index(slot_index))))
-		var blocked = host._enemy_target_blocked_for_ui(enemy_index)
-		var intent_text = str(enemy_state.get("next_intent", host.state.battle.get("next_intent", "待機")))
+		var restriction = host.director.enemy_target_blocked_reason(enemy_index)
+		var intent = EnemyIntent.describe(host.turn_forecast, enemy_index, enemy_state)
 		var hp = int(enemy_state.get("hp", 0))
 		var max_hp = maxi(1, int(enemy_state.get("max_hp", 0)))
 		var block = int(enemy_state.get("block", 0))
@@ -182,10 +183,10 @@ func render_enemies(host) -> void:
 		if block_label != null:
 			block_label.text = "B%d" % block
 		if intent_icon != null:
-			intent_icon.texture = host._load_image_texture(host._intent_icon_path(str(enemy_state.get("next_intent_type", "special"))))
+			intent_icon.texture = host._load_image_texture(host._intent_icon_path(intent.type)) if not intent.type.is_empty() else null
 		if intent_label != null:
-			intent_label.text = intent_text.replace(", ", "\n") if host._is_portrait_mock_view() and intent_text.count(", ") == 1 else intent_text
-		button.tooltip_text = "%s / %s%s" % [row_label, intent_text, " / TARGET不可" if blocked else ""]
+			intent_label.text = intent.text.replace(", ", "\n") if host._is_portrait_mock_view() and intent.text.count(", ") == 1 else intent.text
+		button.tooltip_text = "%s%s\n%s" % [row_label, " / " + restriction if not restriction.is_empty() else "", intent.tooltip]
 		button.text = ""
 		button.icon = null
 		button.disabled = false

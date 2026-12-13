@@ -188,32 +188,35 @@ func update_corridor_loop_after_turn() -> void:
 			host._battle()["corridor_section_index"] = (int(host._battle().get("corridor_section_index", 0)) + 1) % sections.size()
 		return
 
-func apply_card_locking_turn_start() -> void:
+# Read the schedule before drawing. The actual card is chosen only at turn start.
+func card_lock_limit() -> int:
 	for special_variant in host._active_enemy_specials():
 		var special = host._ensure_dict(special_variant)
 		if str(special.get("id", "")) != "card_locking":
 			continue
 		var turn = int(host._battle().get("turn", 1))
 		var every = maxi(1, int(special.get("lock_every", 1)))
-		if turn % every != 0:
-			return
-		var lock_count = int(special.get("lock_count", 1))
-		var hand = host._ensure_array(host._battle().get("hand", []))
-		var candidates = []
-		for i in range(hand.size()):
-			if not bool(host._ensure_dict(hand[i]).get("locked", false)):
-				candidates.append(i)
-		for _i in range(mini(lock_count, candidates.size())):
-			var pick = host.rng.randi_range(0, candidates.size() - 1)
-			var hand_index = int(candidates[pick])
-			candidates.remove_at(pick)
-			var card = host._ensure_dict(hand[hand_index]).duplicate(true)
-			card["locked"] = true
-			hand[hand_index] = card
-		host._battle()["hand"] = hand
-		if lock_count > 0:
-			host.state.log_event("鍵束の音で手札が封鎖された。")
+		return maxi(0, int(special.get("lock_count", 1))) if turn % every == 0 else 0
+	return 0
+
+func apply_card_locking_turn_start() -> void:
+	var lock_count = card_lock_limit()
+	if lock_count <= 0:
 		return
+	var hand = host._ensure_array(host._battle().get("hand", []))
+	var candidates = []
+	for i in range(hand.size()):
+		if not bool(host._ensure_dict(hand[i]).get("locked", false)):
+			candidates.append(i)
+	for _i in range(mini(lock_count, candidates.size())):
+		var pick = host.rng.randi_range(0, candidates.size() - 1)
+		var hand_index = int(candidates[pick])
+		candidates.remove_at(pick)
+		var card = host._ensure_dict(hand[hand_index]).duplicate(true)
+		card["locked"] = true
+		hand[hand_index] = card
+	host._battle()["hand"] = hand
+	host.state.log_event("鍵束の音で手札が封鎖された。")
 
 func try_unlock_locked_cards_from_block() -> void:
 	for special_variant in host._active_enemy_specials():
@@ -272,10 +275,10 @@ func special_intent_parts(action_id: String) -> Array:
 				if action_id.ends_with("release"):
 					var damage = _reflect_preview_damage(special)
 					if damage > 0:
-						parts.append("%d dmg" % damage)
+						parts.append("反射%dダメージ" % damage)
 			"card_locking":
 				if action_id.find("lock") >= 0:
-					parts.append("Lock %d" % int(special.get("lock_count", 1)))
+					parts.append("手札封鎖は%dターンごと" % maxi(1, int(special.get("lock_every", 1))))
 	return parts
 
 func _reflect_preview_damage(special: Dictionary) -> int:

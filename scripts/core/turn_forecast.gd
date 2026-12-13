@@ -20,6 +20,40 @@ class ForecastEffects extends "res://scripts/core/battle_effects.gd":
 	var attack := 0
 	var blocked := 0
 	var enemy_block := 0
+	var enemy_actions := {}
+	var _current_action := {}
+
+	func apply_enemy_action(action_id: String, action_data: Dictionary) -> String:
+		# Take the action after phase changes, before any hit consumes a modifier.
+		var index = host._current_enemy_index()
+		var attack_before = attack
+		var blocked_before = blocked
+		var block_before = enemy_block
+		var hp_before = int(host.state.battle.get("enemy_hp", 0))
+		_current_action = {
+			"type": str(action_data.get("intent", "special")),
+			"effects": [], "attacked": false
+		}
+		var base = super.apply_enemy_action(action_id, action_data)
+		_current_action.base = base
+		_current_action.attack = attack - attack_before
+		_current_action.blocked = blocked - blocked_before
+		_current_action.block = enemy_block - block_before
+		_current_action.heal = maxi(0, int(host.state.battle.get("enemy_hp", 0)) - hp_before)
+		enemy_actions[index] = _current_action
+		_current_action = {}
+		return base
+
+	func apply_battle_effect(effect: Dictionary, actor_side: String, default_target_side: String, card: Dictionary = {}) -> void:
+		if actor_side == "enemy" and not _current_action.is_empty():
+			_current_action.effects.append(effect)
+		super.apply_battle_effect(effect, actor_side, default_target_side, card)
+
+	func deal_damage(attacker_side: String, target_side: String, amount: int, times: int) -> void:
+		# A fully reduced hit queues no animation. It still counts as an attack.
+		if attacker_side == "enemy" and target_side == "player" and not _current_action.is_empty():
+			_current_action.attacked = true
+		super.deal_damage(attacker_side, target_side, amount, times)
 
 	func _queue_enemy_attack_effect(total_damage: int, blocked_damage: int, _hp_damage: int) -> void:
 		attack += total_damage
@@ -106,10 +140,14 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		var st_before = state.st
 		var rng_before = rng.state
 		end_battle_turn()
+		for action in battle_effects.enemy_actions.values():
+			action.text = run_text.projected_action_text(action)
+			action.erase("effects")
 		var result = {
 			"attack": battle_effects.attack,
 			"blocked": battle_effects.blocked,
 			"enemy_block": battle_effects.enemy_block,
+			"enemy_actions": battle_effects.enemy_actions,
 			"hp_before": hp_before,
 			"hp_after": state.hp,
 			"lethal": state.hp <= 0,
@@ -199,7 +237,12 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		state.battle["pending_backflow_count"] = 0
 
 	func _begin_player_turn(_is_first_turn: bool = false) -> void:
-		pass
+		# No draw or random card selection. Only the scheduled upper bound is public.
+		var limit = battle_specials.card_lock_limit()
+		if limit > 0:
+			var index = _current_enemy_index(false)
+			if battle_effects.enemy_actions.has(index):
+				battle_effects.enemy_actions[index].next_lock = limit
 
 	func _handle_defeat(_source: String) -> void:
 		state.phase = "ended"

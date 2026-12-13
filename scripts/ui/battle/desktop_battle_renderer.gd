@@ -1,5 +1,7 @@
 extends RefCounted
 
+const EnemyIntent = preload("res://scripts/ui/battle/enemy_intent.gd")
+
 func surface_id() -> String:
 	return "desktop"
 
@@ -9,7 +11,7 @@ func render_panel(host) -> void:
 	host._refresh_battle_visual()
 	if host.state.phase == "battle":
 		show_hand_detail(host, {})
-		host.battle_text.text = host.director.battle_summary_text()
+		host.battle_text.text = host.director.battle_summary_text(EnemyIntent.summary(host))
 	else:
 		host.battle_title_label.tooltip_text = ""
 		host.battle_title_label.text = "Deck / Route Notes"
@@ -41,7 +43,7 @@ func render_stage(host) -> void:
 	render_enemies(host)
 	host.battle_stage_enemy_status_label.text = host._selected_enemy_summary_text(true)
 	host.battle_stage_enemy_status_label.tooltip_text = host._selected_enemy_summary_text()
-	host.battle_stage_intent_label.text = "次の行動　%s" % str(battle.get("next_intent", "待機"))
+	host.battle_stage_intent_label.text = "次の行動　%s" % EnemyIntent.summary(host)
 	host.battle_stage_player_status_label.text = host._player_battle_status_line()
 	host.battle_stage_player_status_label.tooltip_text = host._player_battle_status_tooltip()
 	host.battle_stage_piles_label.text = host._battle_pile_summary()
@@ -82,7 +84,8 @@ func render_enemies(host) -> void:
 		button.disabled = not alive
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if host._pixel_art_prototype_enabled() else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var guard_line = "GUARD\n" if blocked and alive and host.debug_mode_enabled else ""
-		var intent_text = str(enemy_state.get("next_intent", "待機"))
+		var intent = EnemyIntent.describe(host.turn_forecast, enemy_index, enemy_state)
+		button.tooltip_text = intent.tooltip
 		button.text = "%s%s[%s] %s\nHP %d/%d  B%d\n%s%s" % [
 			"▶ " if enemy_index == selected and alive else "",
 			guard_line,
@@ -91,7 +94,7 @@ func render_enemies(host) -> void:
 			int(enemy_state.get("hp", 0)),
 			int(enemy_state.get("max_hp", 0)),
 			int(enemy_state.get("block", 0)),
-			intent_text,
+			intent.text,
 			debug_line
 		]
 		button.icon = host._load_image_texture(host._enemy_image_path(enemy))

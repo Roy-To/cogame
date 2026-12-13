@@ -532,8 +532,8 @@ func status_text() -> String:
 func deck_text() -> String:
 	return run_text.deck_text()
 
-func battle_summary_text() -> String:
-	return run_text.battle_summary_text()
+func battle_summary_text(projected_intent: String = "") -> String:
+	return run_text.battle_summary_text(projected_intent)
 
 func log_text() -> String:
 	return run_text.log_text()
@@ -1332,14 +1332,11 @@ func _intent_text_for_action(action_id: String, action_data: Dictionary) -> Stri
 				parts.append("防御 %d" % int(effect.get("amount", 0)))
 			"hp_heal":
 				parts.append("回復 %d" % int(effect.get("amount", 0)))
-			"status_add":
-				parts.append("%s %d" % [run_text.status_label_for_ui(str(effect.get("status", "status"))), int(effect.get("stacks", 1))])
-			"card_add":
-				var added = data.get_card(str(effect.get("card_id", "")))
-				parts.append("「%s」を追加" % added.name if not added.is_empty() else "カード追加")
+			"status_add", "card_add":
+				parts.append(run_text.intent_detail(effect))
 	for part in battle_specials.special_intent_parts(action_id):
 		parts.append(part)
-	return "%s: %s" % [intent, ", ".join(parts)]
+	return intent if parts.is_empty() else "%s: %s" % [intent, ", ".join(parts)]
 
 func _on_battle_victory() -> void:
 	if state.phase != "battle":
