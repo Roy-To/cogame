@@ -1573,11 +1573,13 @@ func _distortion_icon_tooltip() -> String:
 		return "歪み：危険"
 	return "歪み：現実感が大きく歪んでいる"
 
+const BACKFLOW_HELP = "逆流値が100に達すると、100を差し引いてMP減少や被ダメージ増加などがランダムに1つ発生します。昼に達した分は次の戦闘開始時に発生します。\nターン終了時に失うEN × 日数だけ増えます。例：2日目にENを3失うと逆流値は+6。"
+
 func _st_tooltip_text() -> String:
 	var value = int(state.st) if state != null else 0
 	var pending = int(state.pending_backflow_count) if state != null else 0
 	var pending_text = "\n予約した%d回分は次の戦闘開始時に抽選します。周回を終えると予約は消えます。" % pending if pending > 0 else ""
-	return "逆流値 %d/100　%s\n100に達すると100消費して逆流が1回発生します。\nターン終了時、持ち越さず失うEN × Dayだけ増加します。%s\n\n%s" % [value, _backflow_cumulative_text(), pending_text, _backflow_count_tooltip()]
+	return "逆流値 %d/100　%s\n%s%s\n\n%s" % [value, _backflow_cumulative_text(), BACKFLOW_HELP, pending_text, _backflow_count_tooltip()]
 
 func _backflow_risk_thresholds() -> Dictionary:
 	var defaults = {"stable_max": 7, "caution_max": 14, "danger_max": 24, "critical_min": 25}
@@ -1666,7 +1668,7 @@ func _resource_tooltip_text(metric_id: String) -> String:
 		"energy":
 			return "EN（エナジー）\nカードを使うために消費します。基本的にターン開始時に最大値まで回復します。"
 		"backflow":
-			return "逆流値\n100に達すると100消費して逆流が1回発生します。\nターン終了時、持ち越さず失うEN × Dayだけ増加します。"
+			return "逆流値\n" + BACKFLOW_HELP
 		"backflow_count":
 			return _backflow_count_tooltip()
 		"block":
@@ -2072,13 +2074,13 @@ func _current_tutorial_hint() -> Dictionary:
 			return {
 				"id": "day_intro",
 				"kicker": "TUTORIAL  1/4 ・ 昼パート",
-				"text": "上の表示が現在の状態です。\nHPは体力、MPは昼の選択や報酬に使う資源、ENはカードを使う力。逆流値は100で『逆流』が起き、夢の展開が乱れます。右の歪みアイコンは、現実感の危うさを段階で示します。\n\n昼は絵の中の場所をタップするとイベントが発生。1日に2回行動できます。"
+				"text": "昼は別々の場所を2つ選びます。HPは体力、MPは買い物などに使うポイントです。右の印は結末に関わる「歪み」です。\n\n昼の選択で逆流値が100に達すると、次の戦闘開始時にMP減少などのペナルティが1つ発生します。避けたいときは、予測に「逆流予約」が出ない選択肢を選びましょう。"
 			}
 		"night_map":
 			return {
 				"id": "night_map",
 				"kicker": "TUTORIAL  2/4 ・ 夜パート",
-				"text": "夜は夢の迷宮を進みます。淡い金色の枠が進める場所の目印です。\n\n今夜の最初の2地点は一本道の戦闘です。まずは『戦闘・基本』を選んでください。"
+				"text": "金色の枠が進める場所です。今夜は最初に2回戦います。\n\nまずは「戦闘・基本」を選びましょう。"
 			}
 		"battle":
 			var step = int(state.battle.get("tutorial_step", 0))
@@ -2086,13 +2088,13 @@ func _current_tutorial_hint() -> Dictionary:
 				return {
 					"id": "battle_basic",
 					"kicker": "TUTORIAL  3/4 ・ 戦闘の基本",
-					"text": "カードは左上のコストぶんENを使います。攻撃カードは敵へ、防御カードは自分側へ使いましょう。ENがなくなったらターン終了です。\n\nガードなどで得るブロックは、そのターンに受けるダメージを先に肩代わりします。敵の予告を見て、攻撃と防御を選んでください。"
+					"text": "敵の攻撃予告を確認しましょう。攻撃カードは敵へ、防御カードは自分へドラッグします。敵の攻撃が8なら、ブロック5で受けるダメージは3です。\n\nカードは左上の数だけENを使います。「ターン終了」で余ったENを失うと、逆流値が「失ったEN × 日数」増えます。100に達するとその戦闘中にMP減少などが起きます。"
 				}
 			if step == 2:
 				return {
 					"id": "battle_formation",
 					"kicker": "TUTORIAL  4/4 ・ 前列と後列",
-					"text": "前列が後列を守っている間、通常の単体攻撃は奥の敵に届きません。\n『列を切る』は選んだ敵と同じ列をまとめて攻撃します。予測を見てみましょう。",
+					"text": "前列に敵がいると、普通の単体攻撃は後列に届きません。\n「列を切る」を後列の敵に重ねてみましょう。同じ列の全員に当たります。",
 					"button": "OK"
 				}
 	return {}
