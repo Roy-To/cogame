@@ -1,5 +1,6 @@
 extends RefCounted
 
+const TurnForecastBar = preload("res://scripts/ui/battle/turn_forecast_bar.gd")
 const LandscapeHudBuilder = preload("res://scripts/ui/builders/landscape_hud_builder.gd")
 const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
 const UiStyles = preload("res://scripts/ui/builders/ui_styles.gd")
@@ -442,5 +443,9 @@ static func _build_landscape_hud(host) -> void:
 	landscape_title_button.add_theme_font_size_override("font_size", 19)
 	landscape_title_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	landscape_top_row.add_child(landscape_title_button)
-	host.landscape_battle_relic_flow = LandscapeHudBuilder.make_landscape_relic_strip(host, landscape_header_box, 0, 48)
+	var lower_row = HBoxContainer.new()
+	landscape_header_box.add_child(lower_row)
+	host.landscape_battle_relic_flow = LandscapeHudBuilder.make_landscape_relic_strip(host, lower_row, 0, 48)
+	host.pixel_turn_forecast_bar = TurnForecastBar.new()
+	lower_row.add_child(host.pixel_turn_forecast_bar)
 	host.mobile_battle_panel.resized.connect(host._layout_mobile_battle_elements)

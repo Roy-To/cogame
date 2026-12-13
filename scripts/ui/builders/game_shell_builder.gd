@@ -1,5 +1,6 @@
 extends RefCounted
 
+const TurnForecastBar = preload("res://scripts/ui/battle/turn_forecast_bar.gd")
 const OverlayBuilder = preload("res://scripts/ui/builders/overlay_builder.gd")
 const MobilePanelBuilder = preload("res://scripts/ui/builders/mobile_panel_builder.gd")
 const MobileBattleBuilder = preload("res://scripts/ui/builders/mobile_battle_builder.gd")
@@ -294,6 +295,8 @@ static func _build_header(host, game_frame: VBoxContainer) -> void:
 	relic_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	relic_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	relic_row.add_child(relic_scroll)
+	host.turn_forecast_bar = TurnForecastBar.new()
+	relic_row.add_child(host.turn_forecast_bar)
 
 	host.header_relic_flow = HBoxContainer.new()
 	host.header_relic_flow.add_theme_constant_override("separation", 7)

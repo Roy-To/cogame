@@ -1,0 +1,98 @@
+extends PanelContainer
+
+const SAFE = Color("a4ebd4")
+const WARNING = Color("ffcf76")
+const DANGER = Color("ff8c84")
+
+var captions: Array[Label] = []
+var heading: Label
+var attack: Label
+var blocked: Label
+var hp: Label
+var enemy_block: Label
+var backflow: Label
+
+func _init() -> void:
+	visible = false
+	size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_default_cursor_shape = Control.CURSOR_HELP
+	var panel = StyleBoxFlat.new()
+	panel.bg_color = Color("101f2e")
+	panel.border_color = Color("355966")
+	panel.set_border_width_all(1)
+	panel.content_margin_left = 10
+	panel.content_margin_right = 10
+	panel.content_margin_top = 2
+	panel.content_margin_bottom = 2
+	add_theme_stylebox_override("panel", panel)
+	var row = HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 16)
+	add_child(row)
+	heading = _label(row, 16, Color.WHITE)
+	attack = _metric(row, "敵の攻撃", DANGER)
+	blocked = _metric(row, "防ぐ量", Color("89d5fa"))
+	hp = _metric(row, "残りHP", Color.WHITE)
+	enemy_block = _metric(row, "敵の防御", Color("cfc2ff"))
+	backflow = _metric(row, "逆流値", Color.WHITE)
+
+func _label(parent: Container, font_size: int, color: Color) -> Label:
+	var label = Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
+	return label
+
+func _metric(row: HBoxContainer, caption: String, color: Color) -> Label:
+	var column = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 0)
+	row.add_child(column)
+	var title = _label(column, 16, Color("bbd1df"))
+	title.text = caption
+	captions.append(title)
+	return _label(column, 21, color)
+
+func set_portrait(portrait: bool, text_scale: float) -> void:
+	# Portrait uses a tall virtual canvas scaled to the device width.
+	var size_px = 26 if portrait else 16
+	if heading.get_meta(&"accessibility_base_font_size", 0) == size_px:
+		return
+	for title in captions + [heading]:
+		_set_base_size(title, size_px, text_scale)
+	for value in [attack, blocked, hp, enemy_block, backflow]:
+		_set_base_size(value, 34 if portrait else 21, text_scale)
+
+func _set_base_size(label: Label, size_px: int, text_scale: float) -> void:
+	# The next accessibility pass scales this base instead of the original orientation.
+	label.set_meta(&"accessibility_base_font_size", size_px)
+	label.add_theme_font_size_override("font_size", roundi(size_px * text_scale))
+
+func refresh(forecast: Dictionary) -> void:
+	visible = not forecast.is_empty()
+	if not visible:
+		tooltip_text = ""
+		return
+	heading.text = "終了時\n目安" if forecast.uncertain else "終了時\n予測"
+	heading.modulate = WARNING if forecast.uncertain else SAFE
+	attack.text = str(forecast.attack)
+	blocked.text = str(forecast.blocked)
+	enemy_block.text = "+%d" % forecast.enemy_block
+	hp.text = "%d→%d" % [forecast.hp_before, forecast.hp_after]
+	hp.modulate = DANGER if forecast.hp_after < forecast.hp_before else SAFE
+	if forecast.lethal:
+		hp.text += " 危険"
+	backflow.text = "%d→%d" % [forecast.st_before, forecast.st_after]
+	backflow.modulate = WARNING if forecast.rolls > 0 else Color.WHITE
+	if forecast.rolls > 0:
+		backflow.text += " %d回" % forecast.rolls
+	tooltip_text = "今ターンを終了した場合の予測\n敵の攻撃合計 %s ／ ブロックで防ぐ量 %s ／ 敵の防御 %s\nHP %s\n未使用ENによる逆流値 +%d（EN持ち越し %d）\n逆流値 %s" % [
+		attack.text, blocked.text, enemy_block.text, hp.text, forecast.st_gain, forecast.carried, backflow.text
+	]
+	if forecast.lethal:
+		tooltip_text += "\nHPが尽きる時点までの予測です。"
+	if forecast.uncertain:
+		tooltip_text += "\n逆流などのランダムな効果で結果が変わるため、数値は目安です。"
