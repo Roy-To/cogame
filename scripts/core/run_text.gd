@@ -313,9 +313,10 @@ func intent_detail(effect: Dictionary) -> String:
 		return "「%s」を追加" % added.name if not added.is_empty() else "カード追加"
 	return "%s %d" % [status_label_for_ui(str(effect.get("status", "status"))), int(effect.get("stacks", 1))]
 
-func projected_action_text(action: Dictionary) -> String:
+func describe_projected_action(action: Dictionary) -> void:
 	var parts = []
 	var seen = {}
+	var attack_index = -1
 	for effect in action.effects:
 		var op = str(effect.get("op", ""))
 		if op in ["hp_damage", "block_add", "hp_heal"] and seen.has(op):
@@ -323,6 +324,7 @@ func projected_action_text(action: Dictionary) -> String:
 		seen[op] = true
 		match op:
 			"hp_damage":
+				attack_index = parts.size()
 				parts.append("攻撃 %d" % action.attack)
 			"block_add":
 				parts.append("防御 +%d" % action.block)
@@ -332,10 +334,15 @@ func projected_action_text(action: Dictionary) -> String:
 				parts.append(intent_detail(effect))
 	# A mirror release can be the only hit, or add to a normal attack.
 	if action.attacked and not seen.has("hp_damage"):
+		attack_index = parts.size()
 		parts.append("攻撃 %d" % action.attack)
 	if action.has("next_lock"):
 		parts.append("次の手札 最大%d枚封鎖" % action.next_lock)
-	return ", ".join(parts) if not parts.is_empty() else "待機"
+	action.text = ", ".join(parts) if not parts.is_empty() else "待機"
+	# Card comparisons replace just the attack, preserving the effect order.
+	if attack_index >= 0:
+		action.attack_index = attack_index
+		action.parts = parts
 
 func intent_label_for_ui(intent_id: String) -> String:
 	match intent_id:

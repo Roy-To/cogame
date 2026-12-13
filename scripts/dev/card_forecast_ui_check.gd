@@ -196,6 +196,8 @@ func _check_statuses(scene, pixel: bool, portrait: bool) -> void:
 				regions.append(scene.landscape_battle_top_bar.get_global_rect())
 			for visual in markers:
 				var badge = visual.forecast
+				if visual.intent.is_visible_in_tree():
+					_expect(not visual.intent.get_global_rect().intersects(regions[0]), "Card obscures predicted intent")
 				if not badge.is_visible_in_tree():
 					continue
 				var rect = badge.get_global_rect()

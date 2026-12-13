@@ -1,6 +1,6 @@
 extends RefCounted
 
-const EnemyIntent = preload("res://scripts/ui/battle/enemy_intent.gd")
+const MobileBattleLayout = preload("res://scripts/ui/layout/mobile_battle_layout.gd")
 const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
 const DeckPreviewLayout = preload("res://scripts/ui/layout/deck_preview_layout.gd")
 
@@ -134,8 +134,6 @@ func render_enemies(host) -> void:
 		var button = host.mobile_battle_enemy_buttons[slot_index]
 		var enemy = host._ensure_dict(enemy_state.get("data", {}))
 		var row_label = host._enemy_row_label(str(enemy_state.get("row", host._enemy_row_for_slot_index(slot_index))))
-		var restriction = host.director.enemy_target_blocked_reason(enemy_index)
-		var intent = EnemyIntent.describe(host.turn_forecast, enemy_index, enemy_state)
 		var hp = int(enemy_state.get("hp", 0))
 		var max_hp = maxi(1, int(enemy_state.get("max_hp", 0)))
 		var block = int(enemy_state.get("block", 0))
@@ -147,8 +145,6 @@ func render_enemies(host) -> void:
 		var hp_label = visual.get("hp")
 		var block_panel = visual.get("block_panel")
 		var block_label = visual.get("block")
-		var intent_icon = visual.get("intent_icon")
-		var intent_label = visual.get("intent")
 		if image != null:
 			image.texture = host._load_image_texture(host._enemy_image_path(enemy))
 			image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if host._pixel_art_prototype_enabled() else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -182,17 +178,31 @@ func render_enemies(host) -> void:
 			block_panel.visible = block > 0
 		if block_label != null:
 			block_label.text = "B%d" % block
-		if intent_icon != null:
-			intent_icon.texture = host._load_image_texture(host._intent_icon_path(intent.type)) if not intent.type.is_empty() else null
-		if intent_label != null:
-			intent_label.text = intent.text.replace(", ", "\n") if host._is_portrait_mock_view() and intent.text.count(", ") == 1 else intent.text
-		button.tooltip_text = "%s%s\n%s" % [row_label, " / " + restriction if not restriction.is_empty() else "", intent.tooltip]
 		button.text = ""
 		button.icon = null
 		button.disabled = false
 		button.visible = true
 		button.set_meta("enemy_index", enemy_index)
 		host._style_battle_enemy_button(button, enemy_index == selected, false)
+	refresh_intents(host)
+
+func refresh_intents(host) -> void:
+	var enemies = host._battle_enemies()
+	for slot in range(host.mobile_battle_enemy_buttons.size()):
+		var button = host.mobile_battle_enemy_buttons[slot]
+		var index = int(button.get_meta("enemy_index", -1))
+		if not button.visible or index < 0 or index >= enemies.size():
+			continue
+		var enemy = enemies[index]
+		var visual = host.mobile_battle_enemy_visuals[slot]
+		var intent = host.card_forecast.intent_for(index, enemy)
+		var row = host._enemy_row_label(str(enemy.get("row", host._enemy_row_for_slot_index(slot))))
+		var restriction = host.director.enemy_target_blocked_reason(index)
+		button.tooltip_text = "%s%s\n%s" % [row, " / " + restriction if not restriction.is_empty() else "", intent.tooltip]
+		visual.intent_icon.texture = host._load_image_texture(host._intent_icon_path(intent.type)) if not intent.type.is_empty() else null
+		visual.intent.add_theme_color_override("font_color", host.TEAL if intent.get("safer", false) else host.GOLD)
+		visual.intent.text = intent.text.replace(", ", "\n") if host._is_portrait_mock_view() and intent.text.count(", ") == 1 else intent.text
+		MobileBattleLayout.fit_intent(host, button, visual)
 
 func render_cards(host) -> void:
 	var hand = host._ensure_array(host.state.battle.get("hand", []))

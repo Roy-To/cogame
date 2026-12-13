@@ -57,7 +57,16 @@ static func _layout_landscape_pixel_battle_elements(host, panel_width: float, pa
 		_apply_mobile_battle_card_focus_style(host, button_index, selected)
 		card_button.scale = Vector2.ONE
 		if selected:
-			card_button.position = Vector2((panel_width - card_button.size.x) * 0.5, maxf(88.0, card_y - 178.0))
+			# Leave HP, intent labels and the route to each drop target clear.
+			var right = panel_width * 0.5
+			for enemy in front_buttons + back_buttons:
+				right = minf(right, enemy.position.x)
+			var top = maxf(140.0, host.landscape_battle_top_bar.get_rect().end.y)
+			var room = Rect2(12, top + 8, right - 24, card_y + 8 - top)
+			var zoom = minf(1.0, minf(room.size.x / card_button.size.x, room.size.y / card_button.size.y))
+			card_button.pivot_offset = Vector2.ZERO
+			card_button.scale = Vector2.ONE * zoom
+			card_button.position = room.get_center() - card_button.size * zoom * 0.5
 			card_button.rotation = 0.0
 		else:
 			card_button.position = Vector2(card_start_x + float(card_index) * card_step, card_y)
@@ -140,14 +149,20 @@ static func _apply_landscape_enemy_visual(host, button: Button) -> void:
 	visual["hp"].size = Vector2(174, 22)
 	visual["hp"].add_theme_font_size_override("font_size", 17)
 	visual["block_panel"].position = Vector2(163, 134)
+	fit_intent(host, button, visual)
+	var status_column = visual["status_buttons"][0].get_parent() if not visual["status_buttons"].is_empty() else null
+	if status_column != null:
+		status_column.position = Vector2(2, 18)
+
+static func fit_intent(host, button: Button, visual: Dictionary) -> void:
+	if host._is_portrait_mock_view():
+		PortraitBattleLayout.fit_intent(host, visual, button.scale.x)
+		return
 	var icon_width = 30.0 if visual.intent_icon.texture != null else 0.0
 	var area = Rect2(4 + icon_width, 201, 222 - icon_width, 39)
 	PortraitBattleLayout.fit_enemy_text(host, visual.intent, area, 1.0, 18)
 	visual.intent_icon.size = Vector2(26, 26)
 	visual.intent_icon.position = Vector2(area.get_center().x - visual.intent.get_minimum_size().x * 0.5 - icon_width, 207)
-	var status_column = visual["status_buttons"][0].get_parent() if not visual["status_buttons"].is_empty() else null
-	if status_column != null:
-		status_column.position = Vector2(2, 18)
 
 static func _apply_mobile_battle_card_focus_style(host, button_index: int, selected: bool) -> void:
 	if button_index < 0 or button_index >= host.mobile_battle_card_buttons.size():

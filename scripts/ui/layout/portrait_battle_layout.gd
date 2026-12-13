@@ -119,7 +119,7 @@ static func _enemies(host, width: float, height: float, rear: bool) -> void:
 		visual.status_buttons[0].get_parent().position = Vector2(7, 8)
 		fit_enemy_text(host, visual.name, Rect2(4, 124, 212, 30), zoom, 18)
 		fit_enemy_text(host, visual.hp, visual.hp_bar.get_rect(), zoom, 17)
-		fit_enemy_text(host, visual.intent, Rect2(36, 180, 180, 48), zoom, 18)
+		fit_intent(host, visual, zoom)
 	var top = (row_height - ENEMY_SIZE.y * zoom) * 0.5
 	for buttons in [back, front]:
 		if buttons.is_empty():
@@ -133,6 +133,10 @@ static func _enemies(host, width: float, height: float, rear: bool) -> void:
 			button.scale = Vector2.ONE * zoom
 			button.position = Vector2(left + step * i, top)
 		top += row_height
+
+static func fit_intent(host, visual: Dictionary, zoom: float) -> void:
+	var left = 36 if visual.intent_icon.texture != null else 4
+	fit_enemy_text(host, visual.intent, Rect2(left, 180, 216 - left, 48), zoom, 18)
 
 static func fit_enemy_text(host, label: Label, area: Rect2, zoom: float, points: int) -> void:
 	# Size the font at its final resolution, even when its parent is scaled.
