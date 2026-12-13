@@ -672,8 +672,9 @@ func _notification(what: int) -> void:
 			director.save_run()
 	elif what == NOTIFICATION_RESIZED:
 		night_preview.clear()
+		mobile_night_last_focus_index = -2
 		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self))
-		var previous_focus = get_viewport().gui_get_focus_owner() if choice_surface else null
+		var previous_focus = get_viewport().gui_get_focus_owner() if session_active else null
 		if choice_surface and not _is_portrait_mock_view() and not _use_landscape_pixel_story():
 			_reset_event_choice_confirmation()
 		_apply_screen_layout()
@@ -687,6 +688,8 @@ func _notification(what: int) -> void:
 			call_deferred("_ensure_phase_focus")
 		elif state != null and state.phase == "night_map" and director != null:
 			_render_mobile_night_map()
+			GameInputRouter.restore_choice_focus(self, previous_focus)
+			call_deferred("_ensure_phase_focus")
 		elif state != null and state.phase == "battle" and director != null:
 			_render_mobile_battle()
 		_apply_title_responsive_layout()
@@ -1838,6 +1841,11 @@ func _cancel_delete_slot() -> void:
 	_refresh_title_overlay()
 
 func _reset_game_scroll_to_top() -> void:
+	if state != null and state.phase == "night_map" and mobile_night_panel.is_visible_in_tree():
+		# Continue may reopen exactly the same frontier as before the title.
+		reset_scroll_frames = 0
+		call_deferred("_scroll_mobile_night_to_index", mobile_night_last_focus_index)
+		return
 	reset_scroll_frames = 8
 	if game_scroll != null:
 		game_scroll.scroll_vertical = 0
@@ -3562,6 +3570,7 @@ func _render_mobile_night_map() -> void:
 	var landscape_pixel = _use_landscape_pixel_night_map()
 	var active = (_is_portrait_mock_view() or landscape_pixel) and state != null and state.phase == "night_map"
 	if not active:
+		mobile_night_last_focus_index = -2
 		_hide_landscape_pixel_hud(landscape_night_hud)
 		for button in mobile_night_buttons:
 			button.visible = false
@@ -3602,7 +3611,10 @@ func _render_mobile_night_map() -> void:
 			mobile_night_canvas.size = Vector2(canvas_width, canvas_height)
 		else:
 			mobile_night_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-			mobile_night_canvas.custom_minimum_size = Vector2(maxf(720.0, mobile_night_scroll.size.x), 1500.0)
+			# Keep a gap for the route summary between adjacent rows on long nights.
+			var height = maxf(1500.0, 230.0 + max_depth * (MOBILE_NIGHT_NODE_SIZE.y + 76.0))
+			mobile_night_panel.custom_minimum_size = Vector2(0, height)
+			mobile_night_canvas.custom_minimum_size = Vector2(maxf(720.0, mobile_night_scroll.size.x), height)
 			mobile_night_canvas.size = mobile_night_canvas.custom_minimum_size
 	for i in range(nodes.size()):
 		var node = _ensure_dict(nodes[i])
@@ -3616,7 +3628,7 @@ func _render_mobile_night_map() -> void:
 		night_preview.redraw()
 	var available = _available_route_indices()
 	var focus_index = int(available[0]) if not available.is_empty() else -1
-	if landscape_pixel and focus_index != mobile_night_last_focus_index:
+	if focus_index != mobile_night_last_focus_index:
 		mobile_night_last_focus_index = focus_index
 		call_deferred("_scroll_mobile_night_to_index", focus_index)
 
@@ -3641,7 +3653,7 @@ func _mobile_night_node_position(depth: int, max_depth: int, lane_index: int, la
 		var map_bottom = panel_height - 30.0
 		return Vector2(x, lerpf(map_top, map_bottom, center_ratio) - node_size.y * 0.5)
 	var t = float(depth) / float(maxi(1, max_depth))
-	var y = lerpf(1340.0, 70.0, t)
+	var y = lerpf(mobile_night_canvas.custom_minimum_size.y - 160.0, 70.0, t)
 	var viewport_width = get_viewport_rect().size.x
 	var panel_width = maxf(maxf(720.0, viewport_width - 48.0), mobile_night_panel.size.x if mobile_night_panel != null else 720.0)
 	var button_width = MOBILE_NIGHT_NODE_SIZE.x
@@ -3759,7 +3771,18 @@ func _render_mobile_night_buttons(nodes: Array, positions: Dictionary) -> void:
 func _scroll_mobile_night_to_index(index: int) -> void:
 	if mobile_night_scroll == null or index < 0 or index >= mobile_night_buttons.size():
 		return
+	# The map and the header may still have the previous phase's dimensions.
+	await get_tree().process_frame
 	var button = mobile_night_buttons[index]
+	if index != mobile_night_last_focus_index or not button.is_visible_in_tree() or button.disabled:
+		return
+	var focused = get_viewport().gui_get_focus_owner()
+	if input_mode_manager.uses_focus_navigation() and focused in mobile_night_buttons:
+		button = focused
+	if _is_portrait_mock_view():
+		reset_scroll_frames = 0
+		night_preview.reveal_if_hidden(button)
+		return
 	var target_center = button.position.x + button.size.x * 0.5
 	# Keep the current node and a useful stretch of travelled route on screen,
 	# while still placing the next choices in the direction of travel.
@@ -3769,6 +3792,9 @@ func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 	if mobile_night_scroll == null:
 		return
 	if event is InputEventMouseButton:
+		# In portrait the outer game scroll owns the vertical wheel.
+		if event.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP] and mobile_night_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
+			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			mobile_night_scroll.scroll_horizontal += 120
 			mobile_night_scroll.accept_event()

@@ -256,8 +256,6 @@ static func _apply_mobile_panel_sizes(host, kind: String, surface: String) -> vo
 		var preview_card = host.story_preview.card_at(host.event_choice_confirm_index)
 		var preview_height = 850 if not preview_card.is_empty() else 500 if host.event_choice_confirm_index >= 0 and host.state != null and ["event", "memory_choice", "final_choice"].has(host.state.phase) else 390
 		host.mobile_adv_panel.custom_minimum_size = Vector2(0, preview_height)
-	if host.mobile_night_panel != null:
-		host.mobile_night_panel.custom_minimum_size = Vector2(0, 1500)
 	if host.mobile_battle_panel != null:
 		host.mobile_battle_panel.custom_minimum_size = Vector2(0, 940)
 	if host.scene_panel_node != null:

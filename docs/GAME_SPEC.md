@@ -66,6 +66,7 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 
 - Inspecting a reward compares counts by base card, type and current cost. Upgraded copies count toward the base card. The comparison explains a relevant power interaction, a unique power restriction or the number of cards that fit the remaining base energy budget by printed cost.
 - Highlighting a selectable night node follows outgoing edges only. The summary counts each reachable future node once, excluding the candidate itself. The map highlights the next edges in gold and later paths in teal. Scroll dragging cancels the preview. No future encounters are rolled.
+- On entry, including Continue and returning from rewards, the portrait map reveals an available node. The summary follows the inspected row. The wheel scrolls vertically in portrait and horizontally on the landscape pixel map. Keyboard and controller focus follows the same route through a rotation. If a focused route is scrolled out of view, the first confirmation reveals it and a second confirmation enters it.
 
 ## Rest, relics and selection controls
 
