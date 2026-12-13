@@ -219,6 +219,11 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 		host._change_story_page(-1)
 		host.get_viewport().set_input_as_handled()
 		return true
+	if host.state.phase == "night_map" and (event.is_action_pressed("game_confirm") or event.is_action_pressed("ui_accept")):
+		# Native button activation (e.g. keypad Enter) also needs this guard.
+		if host.night_preview.reveal_if_hidden(host.get_viewport().gui_get_focus_owner()):
+			host.get_viewport().set_input_as_handled()
+			return true
 	if event.is_action_pressed("game_confirm"):
 		var focused = host.get_viewport().gui_get_focus_owner()
 		if _focus_story_confirmation(host, focused):
@@ -248,6 +253,9 @@ static func _focus_story_confirmation(host, focused: Control) -> bool:
 
 static func restore_choice_focus(host, previous: Control) -> void:
 	if previous == null or _active_overlay(host) != null:
+		return
+	if host.state != null and host.state.phase == "night_map":
+		host.night_preview.restore_focus(previous)
 		return
 	# Desktop and portrait rows represent the same actions in the same order.
 	var groups = [host.action_buttons, host.mobile_adv_choice_buttons, host.mobile_day_buttons]

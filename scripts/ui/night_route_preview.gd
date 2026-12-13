@@ -35,40 +35,88 @@ func bind_buttons() -> void:
 	portrait_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	portrait_hint.add_theme_font_size_override("font_size", 25)
 	portrait_hint.add_theme_color_override("font_color", NEXT_COLOR)
-	portrait_hint.add_theme_color_override("font_outline_color", Color.BLACK)
-	portrait_hint.add_theme_constant_override("outline_size", 6)
+	var panel = StyleBoxFlat.new()
+	panel.bg_color = Color("061521", 0.96)
+	panel.border_color = Color("846c45")
+	panel.set_border_width_all(2)
+	panel.set_corner_radius_all(10)
+	panel.content_margin_left = 16
+	panel.content_margin_right = 16
+	panel.content_margin_top = 4
+	panel.content_margin_bottom = 4
+	portrait_hint.add_theme_stylebox_override("normal", panel)
 	portrait_hint.hide()
 	host.mobile_night_panel.add_child(portrait_hint)
-	for i in range(host.mobile_night_buttons.size()):
-		_bind(host.mobile_night_buttons[i], i)
-	for i in range(host.action_buttons.size()):
-		_bind(host.action_buttons[i], i, true)
+	host.game_scroll.get_v_scroll_bar().value_changed.connect(_position_portrait_hint.unbind(1), CONNECT_DEFERRED)
+	for button in host.mobile_night_buttons + host.action_buttons:
+		_bind(button)
 
 func register_node(button: Button, index: int, enabled: bool) -> void:
 	desktop_nodes[index] = button
 	if enabled:
-		_bind(button, index)
+		button.set_meta("route_index", index)
+		_bind(button)
 
-func _bind(button: Button, index: int, action := false) -> void:
-	button.mouse_entered.connect(_show.bind(button, index, action))
-	button.button_down.connect(_show.bind(button, index, action))
-	button.focus_entered.connect(_focus.bind(button, index, action))
+func _bind(button: Button) -> void:
+	button.mouse_entered.connect(_show.bind(button))
+	button.button_down.connect(_show.bind(button))
+	button.focus_entered.connect(_focus.bind(button))
 	button.mouse_exited.connect(_leave.bind(button))
 	button.focus_exited.connect(_leave.bind(button))
 
-func _focus(button: Button, index: int, action: bool) -> void:
+func _focus(button: Button) -> void:
 	if host.input_mode_manager.uses_focus_navigation():
-		_show(button, index, action)
+		_show(button)
+		if source == button:
+			# A wheel event in the same frame can still be moving the canvas.
+			await button.get_tree().process_frame
+			if is_instance_valid(button) and button.has_focus() and source == button:
+				reveal_if_hidden(button)
 
-func _show(button: Button, index: int, action: bool) -> void:
+func _route_index(button: Control) -> int:
+	if button == null:
+		return -1
+	if button.has_meta("route_index"):
+		return int(button.get_meta("route_index"))
+	var slot = host.action_buttons.find(button)
+	if slot >= 0 and slot < host.current_actions.size() and host.current_actions[slot].cmd == "night_node":
+		return int(host.current_actions[slot].arg)
+	return -1
+
+func restore_focus(previous: Control) -> void:
+	var index = _route_index(previous)
+	if index < 0 or not host.input_mode_manager.uses_focus_navigation():
+		return
+	# The desktop lists only available choices. The map includes every node.
+	var buttons = host.mobile_night_buttons if host.mobile_night_panel.is_visible_in_tree() else host.action_buttons
+	for button in buttons:
+		if button.is_visible_in_tree() and not button.disabled and _route_index(button) == index:
+			if button.has_focus():
+				_focus(button)
+			else:
+				button.grab_focus()
+			return
+
+func reveal_if_hidden(button: Control) -> bool:
+	if _route_index(button) < 0 or not button.is_visible_in_tree() or button.disabled:
+		return false
+	var hidden = false
+	for scroll in [host.action_scroll, host.mobile_night_scroll, host.game_scroll]:
+		if not scroll.is_ancestor_of(button):
+			continue
+		var visible = scroll.get_global_rect().intersection(host.get_viewport_rect())
+		if not visible.encloses(button.get_global_rect()):
+			host.reset_scroll_frames = 0
+			scroll.ensure_control_visible(button)
+			hidden = true
+	return hidden
+
+func _show(button: Button) -> void:
 	if host.state == null or host.state.phase != "night_map" or not button.is_visible_in_tree() or button.disabled:
 		return
 	if host.mobile_night_scroll_drag_moved and (host.mobile_night_scroll_dragging or host.mobile_night_scroll_touch_index >= 0):
 		return
-	if action:
-		if index >= host.current_actions.size() or host.current_actions[index].cmd != "night_node":
-			return
-		index = int(host.current_actions[index].arg)
+	var index = _route_index(button)
 	if not host._available_route_indices().has(index):
 		return
 	source = button
@@ -113,6 +161,18 @@ func summary() -> String:
 		return "%s　｜　この夜の終点" % name
 	return "%sの次　▶　%s　｜　この先の候補 %dマス" % [name, " ／ ".join(options), reachable.size() - 1]
 
+func _position_portrait_hint() -> void:
+	if not portrait_hint.visible or not is_instance_valid(source):
+		return
+	# Stay next to the inspected row, even near the bottom of a short viewport.
+	var row = source.get_global_rect()
+	var panel = host.mobile_night_panel.get_global_rect()
+	var area = host.game_scroll.get_global_rect().intersection(panel)
+	var y = row.end.y + 8.0
+	if y + portrait_hint.size.y > area.end.y:
+		y = row.position.y - portrait_hint.size.y - 8.0
+	portrait_hint.position = Vector2((panel.size.x - portrait_hint.size.x) * 0.5, y - panel.position.y)
+
 func redraw() -> void:
 	var active = candidate >= 0
 	var hint = summary() if active else ""
@@ -124,8 +184,8 @@ func redraw() -> void:
 	portrait_hint.visible = active and portrait
 	if portrait_hint.visible:
 		portrait_hint.text = hint
-		portrait_hint.position = Vector2(0, 1470)
-		portrait_hint.size = Vector2(host.mobile_night_panel.size.x, 30)
+		portrait_hint.reset_size()
+		_position_portrait_hint()
 	if not active or (not pixel and not portrait):
 		host.scene_detail_text.text = hint if active else host._scene_detail()
 		host._refresh_input_prompt()
