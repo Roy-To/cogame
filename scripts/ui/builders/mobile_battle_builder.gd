@@ -11,6 +11,7 @@ static func build_mobile_battle_panel(host) -> void:
 	host.mobile_battle_panel.visible = false
 	host.mobile_battle_panel.custom_minimum_size = Vector2(0, 940)
 	host.mobile_battle_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.mobile_battle_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	host.main_shell.add_child(host.mobile_battle_panel)
 
 	_build_enemy_buttons(host)
@@ -192,7 +193,7 @@ static func _build_hand(host) -> void:
 		button.rotation_degrees = 0.0
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.button_down.connect(host._on_mobile_battle_card_drag_started.bind(i))
+		button.gui_input.connect(host._on_mobile_battle_card_gui_input.bind(i))
 		UiStyles.style_button(host, button, "attack")
 		host.mobile_battle_panel.add_child(button)
 		host.mobile_battle_card_buttons.append(button)

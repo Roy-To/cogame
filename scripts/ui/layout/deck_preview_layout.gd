@@ -34,7 +34,7 @@ static func place(host, fit) -> void:
 			card.x = -304
 			close_bottom = -244.0 if touch_height / zoom > 64 else -272.0
 		var after = Vector2(-140, 69) if stack else Vector2(24, -187)
-		_card(host, host.deck_preview_upgrade_card, host.deck_preview_upgrade_visual, center + after * zoom, zoom)
+		place_card(host, host.deck_preview_upgrade_card, host.deck_preview_upgrade_visual, center + after * zoom, zoom)
 		_heading(host, host.deck_preview_before_label, center + (card - Vector2(0, 45)) * zoom, zoom)
 		_heading(host, host.deck_preview_after_label, center + (after - Vector2(0, 45)) * zoom, zoom)
 		var arrow = host.deck_preview_upgrade_arrow
@@ -55,7 +55,7 @@ static func place(host, fit) -> void:
 	elif portrait:
 		zoom = minf(3.0, area.y / 560.0)
 
-	_card(host, host.deck_preview_card, host.deck_preview_visual, center + card * zoom, zoom)
+	place_card(host, host.deck_preview_card, host.deck_preview_visual, center + card * zoom, zoom)
 	var close = host.deck_preview_close_button
 	_button(host, close, zoom, maxf(48 * zoom, touch_height))
 	close.position = center + Vector2(action_x, close_bottom) * zoom - Vector2(0, close.size.y)
@@ -74,15 +74,20 @@ static func place(host, fit) -> void:
 
 # Resize the controls and fonts at native resolution. A scaled transform
 # magnifies glyphs rasterized for a much smaller phone viewport.
-static func _card(host, panel: Button, visual: Dictionary, origin: Vector2, zoom: float) -> void:
+static func place_card(host, panel: Button, visual: Dictionary, origin: Vector2, zoom: float) -> void:
 	panel.size = CARD * zoom
 	panel.position = origin
 	_font(host, visual.cost, 25 * zoom)
-	_font(host, visual.name, 22 * zoom)
+	var name_size = roundi(22 * zoom)
+	_font(host, visual.name, name_size)
 	var font = visual.name.get_theme_font("font")
-	var name_width = font.get_string_size(visual.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, visual.name.get_theme_font_size("font_size")).x
-	if name_width > panel.size.x * 0.71:
-		_font(host, visual.name, floorf(22 * zoom * panel.size.x * 0.71 / name_width))
+	# Measure the final raster size. Rounding at 130% can wrap a trailing +.
+	while name_size > 1:
+		var width = font.get_string_size(visual.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, visual.name.get_theme_font_size("font_size")).x
+		if width <= panel.size.x * 0.69:
+			break
+		name_size = mini(name_size - 1, floori(name_size * panel.size.x * 0.69 / width))
+		_font(host, visual.name, maxi(1, name_size))
 	for label in [visual.name, visual.cost]:
 		label.add_theme_constant_override("outline_size", ceili(3 * zoom))
 		label.add_theme_color_override("font_outline_color", Color("0b121f"))

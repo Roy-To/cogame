@@ -163,6 +163,7 @@ static func attach_card_visual(button: Button, compact: bool) -> Dictionary:
 	root.add_child(pixel_selection)
 
 	return {
+		"aspect": aspect,
 		"root": root,
 		"art": art,
 		"frame": frame,

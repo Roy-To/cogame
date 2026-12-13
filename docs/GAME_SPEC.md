@@ -53,6 +53,7 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 
 ### Card preview
 
+- Portrait uses up to two rows of hand cards. Tap a card to inspect its full description and cost. Drag from anywhere on the card onto an enemy or the player strip to use it. An outside tap dismisses the preview without activating a pile or ending the turn. Only the original pointer may commit a drop. Esc or B, rotation, opening the deck, losing focus or a cancelled touch abandons the drag without spending energy.
 - Regular landscape keeps the hand and pile controls below the scrollable battlefield. Each row holds five cards. The right panel shows the full text of the inspected card and restores battle details when inspection ends. Active effects on the selected enemy and player appear together below the enemies.
 - In regular landscape the arrow keys or D-pad move through playable cards. Q/E or LB/RB changes the target while retaining the selected card. Enter or A confirms once, and T or Y ends the turn. An empty or entirely unavailable hand defaults to the end-turn button.
 - Inspect a hand card by enlarging it, dragging it over an enemy, hovering on desktop, or moving keyboard or controller focus. The header compares ending now with playing the card and then ending. Leaving the card restores the current turn forecast.

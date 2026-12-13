@@ -31,6 +31,7 @@ func show_deck_overlay() -> void:
 	_open_overlay("deck")
 
 func _open_overlay(source: String) -> void:
+	host._cancel_mobile_battle_drag()
 	if not host.deck_overlay.visible:
 		deck_origin = host.get_viewport().gui_get_focus_owner()
 	host.deck_overlay_source = source
@@ -323,7 +324,6 @@ func _show_deck_card_preview(card: Dictionary, deck_choice_index: int = -1) -> v
 
 func _render_preview(visual: Dictionary, panel: Button, card: Dictionary) -> void:
 	host._render_card_visual(visual, card, false)
-	visual.effect.text = visual.effect.text.replace("。", "。\n").strip_edges()
 	visual["effect"].scroll_active = true
 	visual["effect"].get_v_scroll_bar().value = 0.0
 	host._style_button(panel, host._battle_card_tone(card))

@@ -1,5 +1,26 @@
 extends RefCounted
 
+const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
+const DeckPreviewLayout = preload("res://scripts/ui/layout/deck_preview_layout.gd")
+
+var expanded := {}
+
+# Keep a single full-text face on the real hand button. It follows the drag
+# without adding a second click target or changing the hand's focus order.
+func expand_card(host, button: Button, index: int, origin: Vector2, zoom: float) -> void:
+	if expanded.is_empty():
+		expanded = CardWidgets.attach_preview_visual(button)
+	elif expanded.aspect.get_parent() != button:
+		expanded.aspect.reparent(button, false)
+	host.mobile_battle_card_visuals[index].root.hide()
+	host._render_card_visual(expanded, host.state.battle.hand[index], false)
+	expanded.pixel_selection.visible = host._pixel_art_prototype_enabled()
+	DeckPreviewLayout.place_card(host, button, expanded, origin, zoom)
+
+func clear_expanded_card() -> void:
+	if not expanded.is_empty():
+		expanded.root.hide()
+
 func surface_id() -> String:
 	return "mobile"
 
@@ -163,7 +184,7 @@ func render_enemies(host) -> void:
 		if intent_icon != null:
 			intent_icon.texture = host._load_image_texture(host._intent_icon_path(str(enemy_state.get("next_intent_type", "special"))))
 		if intent_label != null:
-			intent_label.text = intent_text
+			intent_label.text = intent_text.replace(", ", "\n") if host._is_portrait_mock_view() and intent_text.count(", ") == 1 else intent_text
 		button.tooltip_text = "%s / %s%s" % [row_label, intent_text, " / TARGET不可" if blocked else ""]
 		button.text = ""
 		button.icon = null
