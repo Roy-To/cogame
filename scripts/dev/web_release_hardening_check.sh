@@ -19,7 +19,9 @@ if [[ -z "${COGAME_NODE_MODULES:-}" ]]; then
 fi
 
 mkdir -p "${fixture_root}/build/web" "${fixture_root}/build/releases" "${fixture_root}/inputs"
-for required in index.html index.js index.pck index.wasm; do
+python3 "${ROOT_DIR}/scripts/dev/packed_text_contract.py" --web-fixture "$fixture_root"
+find "${fixture_root}" -type f -exec touch -t 202001010000 {} +
+for required in index.html index.js index.wasm; do
   printf 'fixture\n' >"${fixture_root}/build/web/${required}"
 done
 printf 'input\n' >"${fixture_root}/inputs/runtime.gd"
@@ -41,6 +43,26 @@ package_fixture() {
 
 package_fixture >/dev/null
 [[ -s "${fixture_root}/build/releases/CoGame-Web-trial-fixture.zip" ]]
+for suffix in "" "-itch"; do
+  archive="${fixture_root}/build/releases/CoGame-Web-trial-fixture${suffix}.zip"
+  prefix="web-current/"
+  [[ -z "$suffix" ]] || prefix=""
+  unzip -p "$archive" "${prefix}THIRD_PARTY_NOTICES.txt" | cmp - "${fixture_root}/THIRD_PARTY_NOTICES.txt"
+  for license in OFL-NotoSansJP.txt x12y16pxMaruMonica_LICENSE.txt; do
+    unzip -p "$archive" "${prefix}licenses/$license" | cmp - "${fixture_root}/assets/fonts/$license"
+  done
+done
+[[ ! -e "${fixture_root}/build/web/licenses" ]]
+
+# A supplied manifest must not hide an actual missing ending in the pack.
+mv "${fixture_root}/build/web/index.pck" "${fixture_root}/good.pck"
+cp "${fixture_root}/missing.pck" "${fixture_root}/build/web/index.pck"
+if package_fixture >"${fixture_root}/ending.log" 2>&1; then
+  echo "Expected the missing ending to prevent packaging." >&2
+  exit 1
+fi
+rg -q 'missing packed text: docs/ED_FIXTURE.txt' "${fixture_root}/ending.log"
+mv "${fixture_root}/good.pck" "${fixture_root}/build/web/index.pck"
 
 # Runtime builders must invalidate a package even with the default input list.
 mkdir -p "${fixture_root}/scripts/ui/builders"

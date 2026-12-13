@@ -35,6 +35,12 @@ cp "${BUILD_DIR}/THIRD_PARTY_NOTICES.txt" "${STAGING_DIR}/CoGame/"
 cp "${BUILD_DIR}/licenses/OFL-NotoSansJP.txt" "${STAGING_DIR}/CoGame/licenses/"
 cp "${BUILD_DIR}/licenses/x12y16pxMaruMonica_LICENSE.txt" "${STAGING_DIR}/CoGame/licenses/"
 
+python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "${STAGING_DIR}/CoGame/CoGame.exe" --verify-texts "$ROOT_DIR" >/dev/null
+cmp "${ROOT_DIR}/THIRD_PARTY_NOTICES.txt" "${STAGING_DIR}/CoGame/THIRD_PARTY_NOTICES.txt"
+for license in OFL-NotoSansJP.txt x12y16pxMaruMonica_LICENSE.txt; do
+  cmp "${ROOT_DIR}/assets/fonts/$license" "${STAGING_DIR}/CoGame/licenses/$license"
+done
+
 rm -f "${PACKAGE_PATH}" "${CHECKSUM_PATH}"
 (
   cd "${STAGING_DIR}"

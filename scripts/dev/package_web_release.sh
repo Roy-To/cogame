@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="${COGAME_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="${COGAME_PROJECT_ROOT:-$(cd "$SCRIPT_DIR/../.." && pwd)}"
 WEB_DIR="${COGAME_WEB_DIR:-${ROOT_DIR}/build/web}"
 RELEASE_DIR="${COGAME_WEB_RELEASE_DIR:-${ROOT_DIR}/build/releases}"
 RELEASE_DATE="${COGAME_RELEASE_DATE:-$(date +%Y%m%d)}"
@@ -38,6 +39,7 @@ else
     "${ROOT_DIR}/scripts/core"
     "${ROOT_DIR}/scripts/ui"
     "${ROOT_DIR}/data"
+    "${ROOT_DIR}"/docs/ED_*.txt
     "${ROOT_DIR}/assets/audio"
     "${ROOT_DIR}/assets/fonts"
     "${ROOT_DIR}/assets/icons"
@@ -55,21 +57,13 @@ for release_input in "${release_inputs[@]}"; do
   fi
 done
 
-manifest_path="${COGAME_WEB_MANIFEST_PATH:-}"
-manifest_tmp=""
-if [[ -z "${manifest_path}" ]]; then
-  manifest_tmp="$(mktemp)"
-  manifest_path="${manifest_tmp}"
-  if ! python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "${pck_path}" >"${manifest_path}"; then
-    rm -f "${manifest_tmp}"
-    fail "index.pck is not a readable Godot package"
-  fi
+package_dir="$(mktemp -d)"
+trap 'rm -rf "$package_dir"' EXIT
+mkdir -p "${package_dir}/web-current"
+cp -R "${WEB_DIR}"/. "${package_dir}/web-current/"
+if ! python3 "${SCRIPT_DIR}/pck_manifest_audit.py" "${package_dir}/web-current/index.pck" --verify-texts "$ROOT_DIR" >"${package_dir}/manifest.tsv"; then
+  fail "index.pck failed the package or release text audit"
 fi
-
-manifest_has() {
-  local packed_path="$1"
-  awk -F '\t' -v expected="${packed_path}" '$1 == expected {found = 1} END {exit(found ? 0 : 1)}' "${manifest_path}"
-}
 
 if [[ -n "${COGAME_WEB_REQUIRED_ASSETS:-}" ]]; then
   IFS=',' read -r -a required_assets <<<"${COGAME_WEB_REQUIRED_ASSETS}"
@@ -86,27 +80,25 @@ else
     "assets_web/generated/title/title_bg_courtyard.webp.import"
   )
 fi
-for required_asset in "${required_assets[@]}"; do
-  manifest_has "${required_asset}" || {
-    [[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
-    fail "index.pck is missing required asset: ${required_asset}"
-  }
+# A supplied manifest can add checks but cannot replace the staged pack.
+for manifest_path in "${package_dir}/manifest.tsv" "${COGAME_WEB_MANIFEST_PATH:-}"; do
+  [[ -n "$manifest_path" ]] || continue
+  for required_asset in "${required_assets[@]}"; do
+    awk -F '\t' -v expected="$required_asset" '$1 == expected {found = 1} END {exit(found ? 0 : 1)}' "$manifest_path" \
+      || fail "index.pck is missing required asset: ${required_asset}"
+  done
+  if rg -q '^scripts/dev/' "${manifest_path}"; then
+    fail "index.pck contains development-only scripts"
+  fi
+  if rg -q '^assets/(images|generated)/.*\.(png|webp)\.import\t' "${manifest_path}"; then
+    fail "index.pck contains source images instead of Web assets"
+  fi
 done
-if rg -q '^scripts/dev/' "${manifest_path}"; then
-  [[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
-  fail "index.pck contains development-only scripts"
-fi
-if rg -q '^assets/(images|generated)/.*\.(png|webp)\.import\t' "${manifest_path}"; then
-  [[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
-  fail "index.pck contains source images instead of Web assets"
-fi
-[[ -z "${manifest_tmp}" ]] || rm -f "${manifest_tmp}"
 
 mkdir -p "$RELEASE_DIR"
-package_dir="$(mktemp -d)"
-trap 'rm -rf "$package_dir"' EXIT
-mkdir -p "${package_dir}/web-current"
-cp -R "${WEB_DIR}"/. "${package_dir}/web-current/"
+mkdir -p "${package_dir}/web-current/licenses"
+cp "${ROOT_DIR}/THIRD_PARTY_NOTICES.txt" "${package_dir}/web-current/"
+cp "${ROOT_DIR}/assets/fonts/OFL-NotoSansJP.txt" "${ROOT_DIR}/assets/fonts/x12y16pxMaruMonica_LICENSE.txt" "${package_dir}/web-current/licenses/"
 
 rm -f "$BUNDLE_PATH" "$ITCH_PATH" "$CHECKSUM_PATH"
 (
@@ -114,7 +106,7 @@ rm -f "$BUNDLE_PATH" "$ITCH_PATH" "$CHECKSUM_PATH"
   zip -q -r "$BUNDLE_PATH" web-current
 )
 (
-  cd "$WEB_DIR"
+  cd "${package_dir}/web-current"
   zip -q -r "$ITCH_PATH" .
 )
 (
