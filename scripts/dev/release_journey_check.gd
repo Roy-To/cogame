@@ -1,11 +1,16 @@
 extends SceneTree
 
+const TestSaveSlot = preload("res://scripts/dev/test_save_slot.gd")
+
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const WINDOW_SIZE = Vector2i(1280, 720)
 
 var slot = 98
 
 func _init() -> void:
+	if not TestSaveSlot.valid_override("COGAME_JOURNEY_SLOT"):
+		quit(1)
+		return
 	slot = int(OS.get_environment("COGAME_JOURNEY_SLOT")) if OS.has_environment("COGAME_JOURNEY_SLOT") else 98
 	SaveManagerClass.new().delete_save(slot)
 	root.size = WINDOW_SIZE

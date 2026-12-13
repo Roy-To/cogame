@@ -17,6 +17,27 @@ func _run_check(scene) -> void:
 	var ended_director = RunDirector.new()
 	ended_director.setup(ended_state, TEST_SLOT, false)
 	ended_director.delete_saved_run(TEST_SLOT)
+	var manager = ended_director.save_manager
+	var future = JSON.stringify({"version": manager.SAVE_VERSION + 1, "run": {"day": 3}})
+	for future_path in [manager._slot_path(TEST_SLOT), manager._backup_slot_path(TEST_SLOT)]:
+		ended_director.delete_saved_run(TEST_SLOT)
+		for day in [1, 2]:
+			if not manager.save_game({"run": {"day": day}}, TEST_SLOT):
+				_fail(scene, ended_director, "Failed to prepare navigation fixture")
+				return
+		var file = FileAccess.open(future_path, FileAccess.WRITE)
+		file.store_string(future)
+		file.close()
+		scene._start_slot(TEST_SLOT, true)
+		if scene.session_active or not scene.title_status_label.visible:
+			_fail(scene, ended_director, "Continue entered a session that cannot save beside newer data")
+			return
+		scene._show_run_mode_prompt(TEST_SLOT)
+		scene._start_pending_run_mode("normal")
+		if scene.session_active or scene.run_mode_prompt_panel.visible or FileAccess.get_file_as_string(future_path) != future:
+			_fail(scene, ended_director, "New Game must respect newer saves and backups")
+			return
+	ended_director.delete_saved_run(TEST_SLOT)
 	ended_director.loop_index = 2
 	ended_state.reset(ended_director.data.run_config, ended_director.data.starting_deck(), 2, {}, false)
 	ended_director._finish_instant_ending("ed_normal_clear", "navigation check")

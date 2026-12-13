@@ -20,8 +20,24 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+source "${ROOT_DIR}/scripts/dev/isolated_home.sh"
+trap 'rm -rf "${COGAME_TEST_HOME}"' EXIT
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/verify_test_home.gd
+
 echo "== Godot asset import =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" --editor --quit
+
+echo "== Player slot protection =="
+for slot in 1 0 100 abc; do
+  guard_log="$COGAME_TEST_HOME/rejected-slot.log"
+  if COGAME_AUTO_LOAD_SLOT="$slot" COGAME_CAPTURE_FRESH_SLOT=1 \
+      "$GODOT_BIN" --headless --path "$ROOT_DIR" --quit-after 3 -s res://scripts/dev/ui_screenshot.gd >"$guard_log" 2>&1 ||
+      ! grep -q "COGAME_AUTO_LOAD_SLOT requires a non-player save slot" "$guard_log"; then
+    cat "$guard_log" >&2
+    echo "Unsafe capture slot was not rejected: $slot" >&2
+    exit 1
+  fi
+done
 
 echo "== JSON syntax =="
 jq empty data/*.json
@@ -159,8 +175,7 @@ COGAME_ROUTE_SMOKE_SEEDS="${COGAME_CHECK_ROUTE_SEEDS:-101 202}" \
 scripts/dev/route_smoke.sh
 
 echo "== Multi-seed simulation =="
-summary_file="$(mktemp)"
-trap 'rm -f "$summary_file"' EXIT
+summary_file="$COGAME_TEST_HOME/summary.tsv"
 
 for seed in $SEEDS; do
   echo "-- seed $seed --"

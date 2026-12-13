@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TestSaveSlot = preload("res://scripts/dev/test_save_slot.gd")
+
 const RunState = preload("res://scripts/core/run_state.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
 const SaveManager = preload("res://scripts/core/save_manager.gd")
@@ -7,6 +9,9 @@ const SaveManager = preload("res://scripts/core/save_manager.gd")
 var failures = []
 
 func _init() -> void:
+	if not TestSaveSlot.valid_override("COGAME_SPEC_SLOT_BASE", 1, 8):
+		quit(1)
+		return
 	_test_fixed_day_and_night_events()
 	_test_night_event_card_upgrade_selection()
 	_test_dream_diary_card_upgrade_selection()
@@ -739,7 +744,7 @@ func _test_save_manager_repeated_writes() -> void:
 				"statistics": {}
 			},
 			"run": {
-				"day": i + 1,
+				"day": mini(i + 1, RunState.MAX_DAY),
 				"phase": "day",
 				"loop_index": 1,
 				"hp": 70 - i,
@@ -751,7 +756,7 @@ func _test_save_manager_repeated_writes() -> void:
 		}, slot_id)
 		_expect(ok, "save manager repeated write succeeds")
 	var payload = manager.load_game(slot_id)
-	_expect(int(payload.get("run", {}).get("day", 0)) == 8, "save manager keeps latest repeated write")
+	_expect(int(payload.get("run", {}).get("hp", 0)) == 63, "save manager keeps the eighth write even when the day is unchanged")
 	_expect(not _slot_has_temp_files(slot_id), "save manager cleans temp files")
 	manager.delete_save(slot_id)
 

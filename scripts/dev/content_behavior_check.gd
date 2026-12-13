@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TestSaveSlot = preload("res://scripts/dev/test_save_slot.gd")
+
 const RunState = preload("res://scripts/core/run_state.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
 
@@ -8,6 +10,9 @@ var card_runs = 0
 var relic_runs = 0
 
 func _init() -> void:
+	if not TestSaveSlot.valid_override("COGAME_CONTENT_SLOT"):
+		quit(1)
+		return
 	_test_all_cards()
 	_test_all_relics()
 	if not failures.is_empty():

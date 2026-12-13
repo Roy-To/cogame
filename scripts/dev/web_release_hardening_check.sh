@@ -42,6 +42,16 @@ package_fixture() {
 package_fixture >/dev/null
 [[ -s "${fixture_root}/build/releases/CoGame-Web-trial-fixture.zip" ]]
 
+# Runtime builders must invalidate a package even with the default input list.
+mkdir -p "${fixture_root}/scripts/ui/builders"
+printf 'extends RefCounted\n' >"${fixture_root}/scripts/ui/builders/title_builder.gd"
+if COGAME_PROJECT_ROOT="${fixture_root}" COGAME_WEB_RELEASE_INPUTS="" \
+  bash "${ROOT_DIR}/scripts/dev/package_web_release.sh" >"${fixture_root}/ui-stale.log" 2>&1; then
+  echo "Expected a newer UI builder to invalidate the Web package." >&2
+  exit 1
+fi
+rg -q 'stale index.pck.*scripts/ui/builders/title_builder.gd' "${fixture_root}/ui-stale.log"
+
 touch -t 202001010002 "${fixture_root}/inputs/runtime.gd"
 if package_fixture >"${fixture_root}/stale.log" 2>&1; then
   echo "Expected stale Web package to be rejected." >&2

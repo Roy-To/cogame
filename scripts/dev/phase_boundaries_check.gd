@@ -72,6 +72,22 @@ func _check_run_services() -> void:
 	_expect(director.reward_service != null, "reward phases have a dedicated service")
 	_expect(director.reward_service.host == director, "reward service is bound to the director")
 	_expect(director.run_history_service != null, "completed-run history has a dedicated service")
+	var contracts = {
+		"run_text": "narrative_text",
+		"encounter_builder": "start_encounter_for_kind",
+		"battle_effects": "apply_battle_effect",
+		"battle_traits": "activate_power",
+		"battle_specials": "handle_player_card_specials",
+		"ending_service": "resolve_final_route_plan",
+		"backflow_service": "enqueue_backflow_roll"
+	}
+	for field in contracts:
+		var service = director.get(field)
+		_expect(service != null and service.has_method(contracts[field]), "%s owns %s" % [field, contracts[field]])
+		_expect(service != null and service.host == director, "%s uses the current director" % field)
+	var reference = weakref(director)
+	director = null
+	_expect(reference.get_ref() == null, "services must not retain the director")
 
 func _check_night_route_planner() -> void:
 	var planner = NightRoutePlanner.new()

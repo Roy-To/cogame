@@ -78,9 +78,10 @@ func _run_check(scene) -> void:
 		_fail("In-game config did not show exactly one tutorial action")
 		return
 
-	print("CONFIG_HEADER_INTERACTION_OK")
+	# Allow the audio mixer to release stopped playback after the scene exits.
 	scene.queue_free()
-	await process_frame
+	await create_timer(0.25).timeout
+	print("CONFIG_HEADER_INTERACTION_OK")
 	quit()
 
 func _fail(message: String) -> void:

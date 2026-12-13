@@ -1,8 +1,13 @@
 extends SceneTree
 
+const TestSaveSlot = preload("res://scripts/dev/test_save_slot.gd")
+
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 
 func _init() -> void:
+	if not TestSaveSlot.valid_override("COGAME_AUTO_LOAD_SLOT"):
+		quit(1)
+		return
 	var slot = int(OS.get_environment("COGAME_AUTO_LOAD_SLOT")) if OS.has_environment("COGAME_AUTO_LOAD_SLOT") else 99
 	SaveManagerClass.new().delete_save(slot)
 	root.size = Vector2i(1280, 720)
@@ -65,6 +70,9 @@ func _run_check(scene, slot: int) -> void:
 		_fail("Dragged attack card did not damage the enemy", slot)
 		return
 	scene.director.delete_saved_run(slot)
+	# Allow the audio mixer to release stopped playback after the scene exits.
+	scene.queue_free()
+	await create_timer(0.25).timeout
 	print("PIXEL_LANDSCAPE_CARD_INTERACTION_OK")
 	quit()
 

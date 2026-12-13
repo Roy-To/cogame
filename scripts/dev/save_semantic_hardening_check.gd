@@ -7,18 +7,25 @@ const DEFAULT_SEMANTIC_SLOT = 95
 const DEFAULT_FUTURE_SLOT = 94
 
 var failures = []
+var fixture_dir = "user://save-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 var semantic_slot = clampi(int(OS.get_environment("COGAME_SAVE_SEMANTIC_SLOT")) if OS.has_environment("COGAME_SAVE_SEMANTIC_SLOT") else DEFAULT_SEMANTIC_SLOT, 1, SaveManagerClass.MAX_SLOT_ID)
 var future_slot = clampi(int(OS.get_environment("COGAME_SAVE_FUTURE_SLOT")) if OS.has_environment("COGAME_SAVE_FUTURE_SLOT") else DEFAULT_FUTURE_SLOT, 1, SaveManagerClass.MAX_SLOT_ID)
 
 
 func _init() -> void:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(fixture_dir)) != OK:
+		push_error("Failed to create isolated save fixture")
+		quit(1)
+		return
 	_test_verified_legacy_migration()
-	var manager = SaveManagerClass.new()
+	var manager = SaveManagerClass.new(fixture_dir, fixture_dir.path_join("run_save.json"))
 	manager.suppress_recovery_warning = true
+	_test_interrupted_save(manager)
 	_test_semantic_primary_falls_back_to_backup(manager)
 	_test_future_save_is_rejected_without_rewrite(manager)
 	_test_hybrid_payload_uses_legacy_state(manager)
 	_test_enemy_defeat_effect_round_trip()
+	_expect(DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture_dir)) == OK, "fixture directory is clean")
 
 	if not failures.is_empty():
 		for failure in failures:
@@ -27,6 +34,36 @@ func _init() -> void:
 		return
 	print("Save semantic hardening checks: ok")
 	quit()
+
+
+func _test_interrupted_save(manager) -> void:
+	var path = manager._temp_slot_path(semantic_slot)
+	var backup = path + ".bak"
+	var staged = path + ".tmp"
+	var first = JSON.stringify({"run": {"day": 1}})
+	var second = JSON.stringify({"run": {"day": 2}})
+	var third = JSON.stringify({"run": {"day": 3}})
+	_write_text(backup, first)
+	_write_text(path, second)
+	_write_text(staged, third.left(5))
+	_expect(not manager._commit_temp_save(staged, path, third), "a short write must fail")
+	_expect(FileAccess.get_file_as_string(path) == second, "a short write must preserve the primary")
+	_expect(FileAccess.get_file_as_string(backup) == first, "a short write must preserve the backup")
+	_expect(not FileAccess.file_exists(staged), "a rejected temp file must be removed")
+
+	_remove_file(backup)
+	_write_text(path, second)
+	_write_text(staged, third)
+	var backup_dir = ProjectSettings.globalize_path(backup)
+	if DirAccess.make_dir_absolute(backup_dir) == OK:
+		_expect(not manager._commit_temp_save(staged, path, third), "a blocked backup path must fail")
+		_expect(FileAccess.get_file_as_string(path) == second, "a failed backup must preserve the primary")
+		_expect(not FileAccess.file_exists(staged), "a failed backup must clean up the staged save")
+		DirAccess.remove_absolute(backup_dir)
+	else:
+		failures.append("could not create the backup path fixture")
+	_remove_file(staged)
+	_remove_file(path)
 
 
 func _test_semantic_primary_falls_back_to_backup(manager) -> void:
@@ -110,23 +147,22 @@ func _test_enemy_defeat_effect_round_trip() -> void:
 
 
 func _test_verified_legacy_migration() -> void:
-	var primary_path = "user://saves/slot_1.json"
+	var primary_path = fixture_dir.path_join("slot_1.json")
 	var backup_path = "%s.bak" % primary_path
-	var legacy_path = SaveManagerClass.LEGACY_SAVE_PATH
+	var legacy_path = fixture_dir.path_join("run_save.json")
 	var original_primary = _snapshot_file(primary_path)
 	var original_backup = _snapshot_file(backup_path)
 	var original_legacy = _snapshot_file(legacy_path)
 	_remove_file(primary_path)
 	_remove_file(backup_path)
 	_remove_file(legacy_path)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
 	_write_text(legacy_path, JSON.stringify({
 		"version": 5,
 		"state": {"day": 4, "phase": "night_map", "hp": 31},
 		"meta": {"day": 1}
 	}))
 
-	var manager = SaveManagerClass.new()
+	var manager = SaveManagerClass.new(fixture_dir, fixture_dir.path_join("run_save.json"))
 	_expect(not FileAccess.file_exists(legacy_path), "verified legacy migration removes the source only after success")
 	_expect(FileAccess.file_exists(primary_path), "verified legacy migration creates the current slot")
 	var migrated = manager.load_game(1)
@@ -136,7 +172,7 @@ func _test_verified_legacy_migration() -> void:
 	_remove_file(primary_path)
 	_write_text(legacy_path, JSON.stringify({"foo": 1}))
 	var invalid_legacy_text = FileAccess.get_file_as_string(legacy_path)
-	SaveManagerClass.new()
+	SaveManagerClass.new(fixture_dir, fixture_dir.path_join("run_save.json"))
 	_expect(not FileAccess.file_exists(primary_path), "invalid legacy data does not create a current save")
 	_expect(FileAccess.get_file_as_string(legacy_path) == invalid_legacy_text, "failed legacy validation preserves the source byte-for-byte")
 

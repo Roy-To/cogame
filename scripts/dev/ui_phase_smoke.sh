@@ -3,9 +3,12 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT_BIN="${GODOT_BIN:-/Applications/Godot.app/Contents/MacOS/Godot}"
-SLOT="${COGAME_UI_SLOT:-1}"
-CAPTURE_DIR="$(mktemp -d)"
-trap 'rm -rf "${CAPTURE_DIR}"' EXIT
+SLOT="${COGAME_UI_SLOT:-99}"
+source "${ROOT_DIR}/scripts/dev/isolated_home.sh"
+trap 'rm -rf "${COGAME_TEST_HOME}"' EXIT
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/verify_test_home.gd
+
+CAPTURE_DIR="$COGAME_TEST_HOME"
 PHASES=(
   title
   run_mode

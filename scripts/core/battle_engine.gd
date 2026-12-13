@@ -1,6 +1,31 @@
 extends RefCounted
 class_name BattleEngine
 
+enum CardCheck { PLAY, PREVIEW, PREVIEW_WITHOUT_TARGET }
+
+func card_unavailable_reason(host, card: Dictionary, mode: CardCheck) -> String:
+	var playing = mode == CardCheck.PLAY
+	if bool(card.get("locked", false)):
+		return "『%s』は封鎖されていて使えない。" % str(card.get("name", "カード")) if playing else "使用不可: LOCK"
+	var cost = int(card.get("cost", -1))
+	var energy = int(host._battle().get("energy", 0))
+	var cost_reason = ""
+	if cost < 0:
+		cost_reason = "『%s』はプレイできない。" % str(card.get("name", "カード")) if playing else "使用不可"
+	elif cost > energy:
+		cost_reason = "エナジーが足りない。" if playing else "Energy不足 %d/%d" % [energy, cost]
+	# The UI shows cost first. The play log prioritizes power and target errors.
+	if not playing and cost_reason != "":
+		return cost_reason
+	if str(card.get("type", "")) == "power" and bool(host._ensure_dict(card.get("power", {})).get("unique", false)):
+		if host._has_active_power(str(card.get("base_id", card.get("id", "")))):
+			return "『%s』は既に発動している。" % str(card.get("name", "パワー"))
+	if mode != CardCheck.PREVIEW_WITHOUT_TARGET:
+		var target_reason = host._card_target_blocked_reason(card, playing)
+		if target_reason != "":
+			return target_reason
+	return cost_reason
+
 func play_card(host, index: int) -> void:
 	if host.state.phase != "battle":
 		return
@@ -10,23 +35,11 @@ func play_card(host, index: int) -> void:
 		host.state.log_event("そのカードは手札にない。")
 		return
 	var card = host._ensure_dict(hand[index])
-	if bool(card.get("locked", false)):
-		host.state.log_event("『%s』は封鎖されていて使えない。" % str(card.get("name", "カード")))
-		return
-	if str(card.get("type", "")) == "power" and bool(host._ensure_dict(card.get("power", {})).get("unique", false)) and host._has_active_power(str(card.get("base_id", card.get("id", "")))):
-		host.state.log_event("『%s』は既に発動している。" % str(card.get("name", "パワー")))
-		return
-	var target_blocked_reason = host._card_target_blocked_reason(card)
-	if target_blocked_reason != "":
-		host.state.log_event(target_blocked_reason)
+	var reason = card_unavailable_reason(host, card, CardCheck.PLAY)
+	if reason != "":
+		host.state.log_event(reason)
 		return
 	var cost = int(card.get("cost", -1))
-	if cost < 0:
-		host.state.log_event("『%s』はプレイできない。" % str(card.get("name", "カード")))
-		return
-	if cost > int(battle.get("energy", 0)):
-		host.state.log_event("エナジーが足りない。")
-		return
 	hand.remove_at(index)
 	battle["hand"] = hand
 	battle["energy"] = int(battle.get("energy", 0)) - cost
@@ -38,6 +51,8 @@ func play_card(host, index: int) -> void:
 		host._append_battle_card("exhaust_pile", card)
 		host._activate_power(card)
 		host._apply_relic_power_play_effects()
+		if host.state.phase != "battle":
+			return
 		host._handle_enemy_power_reactions()
 		host._handle_power_card_played(card)
 		host._flush_battle_backflows()

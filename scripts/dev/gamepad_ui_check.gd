@@ -66,6 +66,8 @@ func _run_check(scene) -> void:
 	if scene.story_paginator.has_previous():
 		_fail("gamepad cancel did not return to the previous story page")
 		return
+	if not _check_overlay_input(scene, cancel):
+		return
 	print("GAMEPAD_UI_OK")
 	scene.director = null
 	scene.state = null
@@ -73,6 +75,38 @@ func _run_check(scene) -> void:
 	for _frame in range(3):
 		await process_frame
 	quit(0)
+
+func _check_overlay_input(scene, cancel: InputEvent) -> bool:
+	scene.state.reset(scene.director.data.run_config, scene.director.data.starting_deck(), 2, {})
+	scene.state.day = 3
+	scene.director.rng.seed = 420
+	scene.director.debug_start_encounter_template("common_full_future_five")
+	scene._refresh_ui()
+	var end_turn = InputEventJoypadButton.new()
+	end_turn.button_index = JOY_BUTTON_Y
+	end_turn.pressed = true
+	var next_target = InputEventKey.new()
+	next_target.physical_keycode = KEY_E
+	next_target.pressed = true
+	var initial = scene.state.battle.duplicate(true)
+	for overlay in [scene.config_overlay, scene.deck_overlay, scene.relic_detail_overlay, scene.tutorial_overlay]:
+		overlay.visible = true
+		scene._input(next_target)
+		scene._input(end_turn)
+		if scene.state.battle != initial:
+			_fail("Battle input passed through %s" % overlay.get_path())
+			return false
+		overlay.visible = false
+	scene._show_deck_overlay()
+	scene._input(cancel)
+	if scene.deck_overlay.visible:
+		_fail("Cancel did not close the deck")
+		return false
+	scene._input(next_target)
+	if scene.state.battle.selected_enemy_index == initial.selected_enemy_index:
+		_fail("Enemy selection did not resume after closing the overlay")
+		return false
+	return true
 
 func _fail(message: String) -> void:
 	push_error(message)

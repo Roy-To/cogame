@@ -1,15 +1,22 @@
 extends SceneTree
 
+const TestSaveSlot = preload("res://scripts/dev/test_save_slot.gd")
+
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
+const RunDirectorClass = preload("res://scripts/core/run_director.gd")
+const RunStateClass = preload("res://scripts/core/run_state.gd")
 const DEFAULT_TEST_SLOT = 96
 
 var failures = []
 
 
 func _init() -> void:
+	if not TestSaveSlot.valid_override("COGAME_CORRUPT_SAVE_SLOT"):
+		quit(1)
+		return
 	var manager = SaveManagerClass.new()
 	manager.suppress_recovery_warning = true
-	var slot_id = clampi(int(OS.get_environment("COGAME_CORRUPT_SAVE_SLOT")) if OS.has_environment("COGAME_CORRUPT_SAVE_SLOT") else DEFAULT_TEST_SLOT, 1, SaveManagerClass.MAX_SLOT_ID)
+	var slot_id = int(OS.get_environment("COGAME_CORRUPT_SAVE_SLOT")) if OS.has_environment("COGAME_CORRUPT_SAVE_SLOT") else DEFAULT_TEST_SLOT
 	var primary_path = manager._slot_path(slot_id)
 	var backup_path = manager._backup_slot_path(slot_id)
 	var original_primary = _snapshot_file(primary_path)
@@ -37,6 +44,7 @@ func _init() -> void:
 	_expect(manager.has_save(slot_id), "a valid backup keeps the slot loadable")
 	_expect(int(manager.load_game(slot_id).get("run", {}).get("day", 0)) == 2, "a corrupt primary still recovers the valid backup")
 
+	_check_invalid_progress_recovery(manager, slot_id)
 	manager.delete_save(slot_id)
 	_restore_file(primary_path, original_primary)
 	_restore_file(backup_path, original_backup)
@@ -48,6 +56,27 @@ func _init() -> void:
 		return
 	print("Corrupt save checks: ok")
 	quit()
+
+
+func _check_invalid_progress_recovery(manager, slot_id: int) -> void:
+	var primary = manager._slot_path(slot_id)
+	var backup = manager._backup_slot_path(slot_id)
+	var valid = JSON.stringify({"version": 5, "state": {"day": 7, "hp": 42}})
+	for invalid in [
+		{"day": 2, "phase": "unknown_phase"},
+		{"day": 2.5, "phase": "day"},
+		{"day": 8, "phase": "day"},
+	]:
+		_write_text(primary, JSON.stringify({"version": SaveManagerClass.SAVE_VERSION, "run": invalid}))
+		_write_text(backup, valid)
+		var director = RunDirectorClass.new()
+		director.save_manager = manager
+		var state = RunStateClass.new()
+		# Continue loads and immediately writes the restored state back to disk.
+		director.setup(state, slot_id, true)
+		_expect(state.day == 7 and state.hp == 42 and state.phase == "day", "Continue must recover the phase-less legacy backup for %s" % [invalid])
+		_expect(FileAccess.get_file_as_string(backup) == valid, "Continue must preserve the valid backup for %s" % [invalid])
+		_expect(not manager.save_game({"run": invalid}, slot_id), "invalid progression must not be written: %s" % [invalid])
 
 
 func _snapshot_file(path: String) -> Dictionary:

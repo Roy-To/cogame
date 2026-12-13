@@ -92,6 +92,7 @@ runtime_path_hits="$(
     "${ROOT_DIR}/scenes" \
     "${ROOT_DIR}/scripts/main.gd" \
     "${ROOT_DIR}/scripts/core" \
+    "${ROOT_DIR}/scripts/ui" \
     "${ROOT_DIR}/data" || true
 )"
 if [[ -n "$runtime_path_hits" ]]; then
