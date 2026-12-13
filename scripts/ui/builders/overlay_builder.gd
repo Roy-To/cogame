@@ -89,7 +89,14 @@ static func build_relic_detail_popup(host) -> void:
 	panel.offset_bottom = 230
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	UiStyles.apply_panel_style(host, panel, Color("0b1726", 0.99), host.GOLD, 22)
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	host.relic_detail_overlay.add_child(panel)
+	var fit_panel = func():
+		panel.pivot_offset = panel.size * 0.5
+		panel.scale = Vector2.ONE * (2.0 if host.relic_detail_overlay.size.y >= 1800 else 1.0)
+	panel.resized.connect(fit_panel)
+	host.relic_detail_overlay.resized.connect(fit_panel)
 
 	var margin = MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 30)
@@ -132,6 +139,16 @@ static func build_relic_detail_popup(host) -> void:
 	host.relic_detail_description_label.add_theme_color_override("font_color", host.TEXT_SOFT)
 	box.add_child(host.relic_detail_description_label)
 
+	host.relic_purchase_button = Button.new()
+	host.relic_purchase_button.custom_minimum_size = Vector2(280, 52)
+	host.relic_purchase_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	host.relic_purchase_button.pressed.connect(host.shop_preview.confirm.bind(host))
+	UiStyles.style_button(host, host.relic_purchase_button, "shop")
+	host.relic_purchase_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host.relic_purchase_button.add_theme_font_size_override("font_size", 16)
+	host.relic_purchase_button.hide()
+	box.add_child(host.relic_purchase_button)
+
 	var close_button = Button.new()
 	close_button.text = "閉じる"
 	close_button.custom_minimum_size = Vector2(180, 46)
@@ -140,6 +157,8 @@ static func build_relic_detail_popup(host) -> void:
 	close_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	close_button.pressed.connect(host._hide_relic_detail_popup)
 	UiStyles.style_button(host, close_button, "neutral")
+	close_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close_button.add_theme_font_size_override("font_size", 16)
 	box.add_child(close_button)
 
 static func build_backflow_alert(host) -> void:
@@ -234,6 +253,7 @@ static func build_deck_overlay(host) -> void:
 	host.deck_hint_label.add_theme_font_size_override("font_size", 16)
 	host.deck_hint_label.add_theme_color_override("font_color", host.TEXT_MUTE)
 	box.add_child(host.deck_hint_label)
+	host.deck_controller.build_filters(box)
 
 	var scroll = ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -358,6 +378,8 @@ static func build_deck_overlay(host) -> void:
 	host.deck_preview_close_button.offset_bottom = -197
 	host.deck_preview_close_button.z_index = 2
 	UiStyles.style_button(host, host.deck_preview_close_button, "neutral")
+	host.deck_preview_close_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host.deck_preview_close_button.add_theme_font_size_override("font_size", 16)
 	host.deck_preview_close_button.pressed.connect(host._hide_deck_card_preview)
 	host.deck_preview_overlay.add_child(host.deck_preview_close_button)
 
@@ -390,5 +412,7 @@ static func build_deck_overlay(host) -> void:
 	host.deck_preview_reward_button.z_index = 2
 	host.deck_preview_reward_button.visible = false
 	UiStyles.style_button(host, host.deck_preview_reward_button, "shop")
+	host.deck_preview_reward_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	host.deck_preview_reward_button.add_theme_font_size_override("font_size", 16)
 	host.deck_preview_reward_button.pressed.connect(host._confirm_card_reward_selection)
 	host.deck_preview_overlay.add_child(host.deck_preview_reward_button)

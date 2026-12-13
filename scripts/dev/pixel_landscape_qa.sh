@@ -236,6 +236,12 @@ regression_capture portrait_battle battle 540 900
 
 mkdir -p "${OUTPUT_DIR}/previews"
 for pixel in 0 1; do
+  script_check "shop_preview_${pixel}" res://scripts/dev/shop_preview_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=shop COGAME_SHOP_PREVIEW_DIR="${OUTPUT_DIR}/previews"
+  script_check "deck_filters_${pixel}" res://scripts/dev/deck_filters_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_DECK_FILTERS_DIR="${OUTPUT_DIR}/previews"
+  script_check "memory_preview_${pixel}" res://scripts/dev/memory_preview_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=memory_choice COGAME_MEMORY_PREVIEW_DIR="${OUTPUT_DIR}/previews"
   script_check "reward_fit_${pixel}" res://scripts/dev/reward_fit_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=card_reward COGAME_REWARD_FIT_DIR="${OUTPUT_DIR}/previews"
   script_check "night_route_preview_${pixel}" res://scripts/dev/night_route_preview_check.gd \
