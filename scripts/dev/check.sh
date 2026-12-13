@@ -27,6 +27,9 @@ trap 'rm -rf "${COGAME_TEST_HOME}"' EXIT
 echo "== Godot asset import =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" --editor --quit
 
+echo "== Save failure, recovery and tutorial confirmation =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/save_ui_check.gd
+
 echo "== Player slot protection =="
 for slot in 1 0 100 abc; do
   guard_log="$COGAME_TEST_HOME/rejected-slot.log"
@@ -60,6 +63,11 @@ echo "== Story pagination =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_pagination_check.gd
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_pagination_ui_check.gd
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/story_renderer_check.gd
+
+echo "== Day, deck and config interaction =="
+for check in day_landmarks deck_feedback deck_overlay_interaction config_header_interaction; do
+  "$GODOT_BIN" --headless --path "$ROOT_DIR" -s "res://scripts/dev/${check}_check.gd"
+done
 
 echo "== Gamepad input =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/gamepad_input_check.gd
@@ -132,6 +140,10 @@ echo "== Enemy images =="
 
 echo "== Audio assets =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/audio_asset_check.gd
+
+echo "== Day 6 defeat and Normal tempo =="
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/day6_defeat_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/normal_tempo_check.gd
 
 echo "== Spec regression =="
 COGAME_SPEC_SLOT_BASE="$SPEC_SLOT_BASE" \
