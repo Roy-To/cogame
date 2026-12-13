@@ -4,6 +4,7 @@ class_name RunDirector
 signal save_completed(success: bool)
 
 const BattleEngineClass = preload("res://scripts/core/battle_engine.gd")
+const CardText = preload("res://scripts/core/card_text.gd")
 
 const DataStoreClass = preload("res://scripts/core/data_store.gd")
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
@@ -2018,6 +2019,8 @@ func _append_effect_upgrade_changes(changes: Array, before_effects: Array, after
 		var before_effect = _ensure_dict(before_effects[index])
 		var after_effect = _ensure_dict(after_effects[index])
 		var label = _upgrade_effect_label(after_effect)
+		if after_effect.get("op") == "hp_damage" and before_effect.get("target") != after_effect.get("target"):
+			changes.append("対象 %s→%s" % [CardText.target_label(before_effect.get("target", "target")), CardText.target_label(after_effect.get("target", "target"))])
 		for value_key in ["amount", "stacks", "turns", "count", "times"]:
 			if not before_effect.has(value_key) and not after_effect.has(value_key):
 				continue
@@ -2025,12 +2028,21 @@ func _append_effect_upgrade_changes(changes: Array, before_effects: Array, after
 			var after_value = int(after_effect.get(value_key, before_value))
 			if before_value == after_value:
 				continue
-			var suffix = "回数" if value_key == "times" or value_key == "count" else ""
+			if value_key == "stacks" and after_effect.get("op") == "status_remove":
+				changes.append("%s %s→%s" % [label, "全て" if before_value < 0 else str(before_value), "全て" if after_value < 0 else str(after_value)])
+				continue
+			var suffix = "回数" if value_key == "times" else ""
 			changes.append("%s%s %d→%d" % [label, suffix, before_value, after_value])
 		var before_meta = _ensure_dict(before_effect.get("meta", {}))
 		var after_meta = _ensure_dict(after_effect.get("meta", {}))
 		for meta_key_variant in after_meta.keys():
 			var meta_key = str(meta_key_variant)
+			if meta_key == "mul" and after_effect.get("buff_id") == "damage_taken_mul":
+				var previous = CardText.damage_modifier(before_meta)
+				var current = CardText.damage_modifier(after_meta)
+				if previous != current:
+					changes.append("被ダメージ %s→%s" % [previous, current])
+				continue
 			if typeof(after_meta.get(meta_key)) != TYPE_INT and typeof(after_meta.get(meta_key)) != TYPE_FLOAT:
 				continue
 			var before_meta_value = int(before_meta.get(meta_key, 0))
@@ -2052,21 +2064,20 @@ func _append_power_upgrade_changes(changes: Array, before_power: Dictionary, aft
 
 func _upgrade_effect_label(effect: Dictionary) -> String:
 	var op = str(effect.get("op", "効果"))
-	if op == "status_add":
-		return {"weak": "弱体", "vulnerable": "脆弱", "sedate": "鎮静"}.get(str(effect.get("status", "")), "状態付与")
+	if op == "status_add" or op == "status_remove":
+		var status = str(effect.get("status", "状態"))
+		var label = "デバフ" if status == "debuff" else run_text.status_label_for_ui(status)
+		return label + "解除" if op == "status_remove" else label
 	if op == "buff_add":
-		return {
-			"next_turn_draw_add": "次ターンドロー",
-			"next_turn_energy_add": "次ターンEN"
-		}.get(str(effect.get("buff_id", "")), "バフ")
+		return run_text.status_label_for_ui(str(effect.get("buff_id", "バフ")))
 	return {
 		"hp_damage": "ダメージ",
 		"block_add": "ブロック",
 		"draw": "ドロー",
 		"energy_add": "EN",
 		"hp_heal": "HP回復",
-		"status_remove": "状態解除",
-		"hand_discard_random": "手札破棄"
+		"card_upgrade": "強化枚数",
+		"hand_discard_random": "手札破棄枚数"
 	}.get(op, op)
 
 func _upgrade_power_label(key: String) -> String:
