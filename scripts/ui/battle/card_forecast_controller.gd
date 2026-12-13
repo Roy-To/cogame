@@ -3,11 +3,13 @@ extends RefCounted
 const SLOT_LABELS = ["前左", "前中", "前右", "後左", "後右"]
 const Forecast = preload("res://scripts/core/turn_forecast.gd")
 const CardText = preload("res://scripts/core/card_text.gd")
+const EnemyIntent = preload("res://scripts/ui/battle/enemy_intent.gd")
 
 var host
 var hovered := -1
 var drag_target := -1
 var enemy_hint := ""
+var _intent_changes := {}
 
 func _init(scene) -> void:
 	host = scene
@@ -86,10 +88,16 @@ func _selected_index() -> int:
 	var action = host.current_actions[index]
 	return int(action.arg) if action.cmd == "battle_card" else -1
 
+func intent_for(index: int, enemy: Dictionary) -> Dictionary:
+	if _intent_changes.has(index):
+		return _intent_changes[index]
+	return EnemyIntent.describe(host.turn_forecast, index, enemy)
+
 func refresh() -> void:
 	if not _active():
 		hovered = -1
 		enemy_hint = ""
+		_intent_changes.clear()
 		return
 	var bar = host.pixel_turn_forecast_bar if host._use_landscape_pixel_battle() else host.turn_forecast_bar
 	var index = _selected_index()
@@ -102,6 +110,13 @@ func refresh() -> void:
 		bar.clear_card()
 	else:
 		bar.show_card(card, _target_label(card, enemy), result, host.turn_forecast)
+	var changes = EnemyIntent.compare(host.turn_forecast, result, host._battle_enemies())
+	if changes != _intent_changes:
+		_intent_changes = changes
+		if _mobile():
+			host.mobile_battle_renderer.refresh_intents(host)
+		else:
+			host.desktop_battle_renderer.refresh_intents(host)
 	_show_enemy_changes(card, result)
 
 func _target_label(card: Dictionary, index: int) -> String:
@@ -129,7 +144,7 @@ func _layout_markers() -> void:
 		if button.visible:
 			bottom = maxf(bottom, button.position.y + button.size.y * button.scale.y)
 	var index = host.mobile_battle_selected_card_index
-	if index >= 0 and not host.mobile_battle_drag_active:
+	if index >= 0 and host._is_portrait_mock_view() and not host.mobile_battle_drag_active:
 		bottom = minf(bottom, host.mobile_battle_card_buttons[index].position.y)
 	var front = Vector2(top + 6.0, bottom - 6.0)
 	var back = front

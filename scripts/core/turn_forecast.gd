@@ -141,7 +141,7 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		var rng_before = rng.state
 		end_battle_turn()
 		for action in battle_effects.enemy_actions.values():
-			action.text = run_text.projected_action_text(action)
+			run_text.describe_projected_action(action)
 			action.erase("effects")
 		var result = {
 			"attack": battle_effects.attack,

@@ -51,7 +51,13 @@ func render_stage(host) -> void:
 		host.battle_stage_debug_label.visible = host._debug_tools_available() and host.debug_mode_enabled
 		host.battle_stage_debug_label.text = host._battle_debug_summary_text() if host.battle_stage_debug_label.visible else ""
 
-func render_enemies(host) -> void:
+func refresh_intents(host) -> void:
+	render_enemies(host, true)
+	var summary = EnemyIntent.summary(host)
+	host.battle_stage_intent_label.text = "次の行動　%s" % summary
+	host.battle_text.text = host.director.battle_summary_text(summary)
+
+func render_enemies(host, text_only: bool = false) -> void:
 	var enemies = host._battle_enemies()
 	var selected = int(host.state.battle.get("selected_enemy_index", 0))
 	for i in range(host.battle_enemy_slots.size()):
@@ -84,7 +90,7 @@ func render_enemies(host) -> void:
 		button.disabled = not alive
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if host._pixel_art_prototype_enabled() else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var guard_line = "GUARD\n" if blocked and alive and host.debug_mode_enabled else ""
-		var intent = EnemyIntent.describe(host.turn_forecast, enemy_index, enemy_state)
+		var intent = host.card_forecast.intent_for(enemy_index, enemy_state)
 		button.tooltip_text = intent.tooltip
 		button.text = "%s%s[%s] %s\nHP %d/%d  B%d\n%s%s" % [
 			"▶ " if enemy_index == selected and alive else "",
@@ -97,6 +103,8 @@ func render_enemies(host) -> void:
 			intent.text,
 			debug_line
 		]
+		if text_only:
+			continue
 		button.icon = host._load_image_texture(host._enemy_image_path(enemy))
 		button.add_theme_font_size_override("font_size", 11 if host._is_compact_view() else 12)
 		host._apply_route_button_style(button, Color("332019") if enemy_index == selected and alive else Color("1a2738"), Color("e8b968") if enemy_index == selected and alive else (Color("667085") if blocked else host._route_kind_edge("combat")))
