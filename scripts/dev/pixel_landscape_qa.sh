@@ -240,7 +240,7 @@ script_check desktop_hand res://scripts/dev/desktop_hand_check.gd \
 script_check desktop_focus res://scripts/dev/desktop_focus_check.gd \
   COGAME_PIXEL_ART_PROTOTYPE=0 COGAME_DESKTOP_FOCUS_DIR="${OUTPUT_DIR}/previews"
 for pixel in 0 1; do
-  for menu_check in menu_navigation portrait_title; do
+  for menu_check in menu_navigation portrait_title portrait_config; do
     (
       # Each title flow creates and resumes the default slot in a clean profile.
       source "${ROOT_DIR}/scripts/dev/isolated_home.sh"
