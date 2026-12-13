@@ -70,14 +70,20 @@ static func build_landscape_pixel_hud(host, parent: Control, show_route_guide: b
 	var controls = [deck_button, config_button, title_button]
 	for button in controls:
 		host.card_touch.watch(button)
+	var lower: BoxContainer = header_box
+	if show_route_guide:
+		lower = BoxContainer.new()
+		lower.vertical = true
+		lower.add_theme_constant_override("separation", 4)
+		header_box.add_child(lower)
 	var route_guide = Label.new()
 	route_guide.visible = show_route_guide
 	route_guide.text = "◆ 現在地　▶ 移動可能　✓ 通過済み　— 未到達"
 	route_guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	route_guide.add_theme_font_size_override("font_size", 13)
 	route_guide.add_theme_color_override("font_color", host.TEXT_MUTE)
-	header_box.add_child(route_guide)
-	var relic_flow = make_landscape_relic_strip(host, header_box, 0, 48)
+	lower.add_child(route_guide)
+	var relic_flow = make_landscape_relic_strip(host, lower, 0, 48)
 	return {
 		"panel": panel,
 		"controls": controls,
@@ -99,7 +105,7 @@ static func fit(host, hud: Dictionary, short: bool) -> int:
 	var value_size = 12 if narrow else 13
 	var values = hud.resource_values
 	hud.meta.visible = not short
-	hud.title.custom_minimum_size.x = ceilf(49 * unit) if short and not narrow else 0 if short else 205
+	hud.title.custom_minimum_size.x = ceilf(52 * unit * float(host.settings.text_scale)) if short else 205
 	hud.title.visible = not (short and narrow)
 	if short:
 		hud.title.text = "Day %d" % host.state.day
@@ -131,6 +137,28 @@ static func fit(host, hud: Dictionary, short: bool) -> int:
 	var scroll = hud.relic_flow.get_parent()
 	var strip = scroll.get_parent()
 	strip.visible = not short or not host.state.relics.is_empty()
+	if hud.route_guide.visible:
+		# A second row holds both the hint and any relics. Keep its width
+		# stable while the player is holding a destination on a short map.
+		var guide = hud.route_guide
+		var lower = guide.get_parent()
+		var upper = hud.resource_row.get_parent()
+		lower.vertical = not short
+		# At small browser heights put relics on the first line, leaving
+		# the full width for the route hint and three rows for destinations.
+		var inline_relics = short and host.get_window().size.y < 258
+		var parent = upper if inline_relics else lower
+		if strip.get_parent() != parent:
+			strip.reparent(parent, false)
+			if inline_relics:
+				parent.move_child(strip, hud.distortion_icon.get_index())
+		hud.resource_row.size_flags_horizontal = Control.SIZE_FILL if inline_relics and strip.visible else Control.SIZE_EXPAND_FILL
+		strip.get_child(0).visible = not inline_relics
+		guide.size_flags_horizontal = Control.SIZE_EXPAND_FILL if short else Control.SIZE_FILL
+		guide.size_flags_stretch_ratio = 2.45 if short else 1.0
+		guide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		guide.clip_text = short
+		host._set_ui_font(guide, 12.5 * unit if short else 13)
 	scroll.custom_minimum_size.y = icon_size + 2
 	var heading = strip.get_child(0)
 	heading.text = "レリック" if short else "RELIC"

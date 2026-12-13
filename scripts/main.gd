@@ -459,6 +459,7 @@ var event_preview_text_scroll_active = false
 var event_preview_scroll_effect
 var event_preview_text_scroll_start_pointer = Vector2.ZERO
 var event_preview_text_scroll_start_value = 0.0
+var night_map_layout = preload("res://scripts/ui/layout/night_map_layout.gd").new()
 var night_preview = preload("res://scripts/ui/night_route_preview.gd").new(self)
 var mobile_night_panel
 var mobile_night_scroll
@@ -698,15 +699,19 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
 		if session_active and director != null:
 			director.save_run()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_RESIZED:
 		card_touch.cancel()
 		if mobile_battle_drag_button_index >= 0:
 			_cancel_mobile_battle_drag()
-	elif what == NOTIFICATION_RESIZED:
-		card_touch.cancel()
-		if mobile_battle_drag_button_index >= 0:
-			_cancel_mobile_battle_drag()
+		# The browser may take the release when a tab loses focus or rotates.
 		night_preview.clear()
+		mobile_night_scroll_touch_index = -1
+		mobile_night_scroll_dragging = false
+		mobile_night_scroll_drag_moved = false
+		if mobile_night_scroll != null:
+			mobile_night_scroll.mouse_default_cursor_shape = Control.CURSOR_ARROW
+		if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+			return
 		mobile_night_last_focus_index = -2
 		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self) or _uses_option_list())
 		var previous_focus = get_viewport().gui_get_focus_owner() if session_active else null
@@ -723,6 +728,7 @@ func _notification(what: int) -> void:
 			call_deferred("_ensure_phase_focus")
 		elif state != null and state.phase == "night_map" and director != null:
 			# Restore the desktop action column as well as the mobile map.
+			_refresh_background_image()
 			_render_actions()
 			GameInputRouter.restore_choice_focus(self, previous_focus)
 			call_deferred("_ensure_phase_focus")
@@ -2980,7 +2986,7 @@ func _day_background_path() -> String:
 	return "res://assets/images/backgrounds/%s.png" % day_backgrounds[index]
 
 func _night_map_background_path() -> String:
-	if _pixel_art_prototype_enabled():
+	if _use_landscape_pixel_night_map() or _pixel_art_prototype_enabled():
 		return NIGHT_ROUTE_MAP_PATH
 	if state.current_node_index >= 0 and state.current_node_index < state.night_nodes.size():
 		var node = state.night_nodes[state.current_node_index]
@@ -3639,6 +3645,13 @@ func _render_mobile_adventure() -> void:
 func _mobile_adventure_body() -> String:
 	return story_screen_view.body_text(self)
 
+func _on_night_hud_resized() -> void:
+	# Relic buttons and scaled fonts can finish measuring after the map.
+	if not night_map_layout.compact or not _use_landscape_pixel_night_map():
+		return
+	if not is_equal_approx(landscape_night_hud.panel.get_rect().end.y, night_map_layout.area.position.y):
+		_render_mobile_night_map()
+
 func _render_mobile_night_map() -> void:
 	if mobile_night_panel == null:
 		return
@@ -3654,11 +3667,6 @@ func _render_mobile_night_map() -> void:
 		return
 	if landscape_pixel:
 		_update_landscape_pixel_hud(landscape_night_hud, "NIGHT // 夢路")
-		var hud_panel = landscape_night_hud.get("panel")
-		if hud_panel != null:
-			hud_panel.position = Vector2(8, 8)
-			var panel_width = maxf(maxf(960.0, get_viewport_rect().size.x - 16.0), mobile_night_panel.size.x)
-			hud_panel.size = Vector2(panel_width - 16.0, 108.0)
 	else:
 		_hide_landscape_pixel_hud(landscape_night_hud)
 	var nodes = state.night_nodes
@@ -3678,12 +3686,8 @@ func _render_mobile_night_map() -> void:
 		lanes_by_depth[depth_key] = list
 	if mobile_night_scroll != null and mobile_night_canvas != null:
 		if landscape_pixel:
-			var viewport_width = maxf(960.0, mobile_night_scroll.size.x)
-			var canvas_width = maxf(viewport_width * 1.55, 240.0 + float(max_depth) * 170.0)
-			var canvas_height = maxf(560.0, mobile_night_panel.size.y)
-			mobile_night_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-			mobile_night_canvas.custom_minimum_size = Vector2(canvas_width, canvas_height)
-			mobile_night_canvas.size = Vector2(canvas_width, canvas_height)
+			night_map_layout.arrange(self, max_depth)
+			landscape_night_hud.route_guide.text = night_preview.legend_text()
 		else:
 			mobile_night_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 			# Keep a gap for the route summary between adjacent rows on long nights.
@@ -3711,24 +3715,7 @@ func _render_mobile_night_map() -> void:
 
 func _mobile_night_node_position(depth: int, max_depth: int, lane_index: int, lane_count: int) -> Vector2:
 	if _use_landscape_pixel_night_map():
-		var panel_width = maxf(960.0, mobile_night_canvas.size.x if mobile_night_canvas != null else mobile_night_panel.size.x)
-		var panel_height = maxf(560.0, mobile_night_panel.size.y)
-		var node_size = Vector2(132, 116)
-		var depth_t = float(depth) / float(maxi(1, max_depth))
-		var x = lerpf(84.0, panel_width - node_size.x - 84.0, depth_t)
-		var centers = [0.5]
-		match lane_count:
-			2:
-				centers = [0.34, 0.66]
-			3:
-				centers = [0.22, 0.50, 0.78]
-			_:
-				if lane_count >= 4:
-					centers = [0.14, 0.38, 0.62, 0.86]
-		var center_ratio = float(centers[clampi(lane_index, 0, centers.size() - 1)])
-		var map_top = 124.0
-		var map_bottom = panel_height - 30.0
-		return Vector2(x, lerpf(map_top, map_bottom, center_ratio) - node_size.y * 0.5)
+		return night_map_layout.position(depth, max_depth, lane_index, lane_count)
 	var t = float(depth) / float(maxi(1, max_depth))
 	var size_portrait = night_preview.portrait_size()
 	var y = lerpf(mobile_night_canvas.custom_minimum_size.y - size_portrait.y - 34, 70.0, t)
@@ -3785,6 +3772,8 @@ func _render_mobile_night_lines(nodes: Array, positions: Dictionary) -> void:
 		line.default_color = NIGHT_ROUTE_AVAILABLE_COLOR if route_state == 2 else (NIGHT_ROUTE_PASSED_COLOR if route_state == 1 else NIGHT_ROUTE_FUTURE_COLOR)
 		if _use_landscape_pixel_night_map():
 			line.width = 4.0 if route_state == 2 else (3.0 if route_state == 1 else 2.0)
+			if night_map_layout.compact:
+				line.width = night_map_layout.units * (3.0 if route_state == 2 else 1.75)
 		edge["color"] = line.default_color
 		edge["width"] = line.width
 		line.set_meta("night_edge", edge)
@@ -3813,10 +3802,13 @@ func _render_mobile_night_buttons(nodes: Array, positions: Dictionary) -> void:
 		var button_visual = _ensure_dict(mobile_night_button_visuals[i])
 		night_preview.layout_node(button_visual, node, not _use_landscape_pixel_night_map())
 		if _use_landscape_pixel_night_map():
-			button.custom_minimum_size = Vector2(132, 116)
-			button.size = Vector2(132, 116)
+			button.custom_minimum_size = night_map_layout.node_size
+			button.size = night_map_layout.node_size
 			var node_label = str(node.get("label", _route_node_short_label(node)))
-			if i == current_location:
+			if night_map_layout.compact:
+				var marker = "◆ " if i == current_location else "▶ " if enabled else "✓ " if node.get("visited", false) or node.get("cleared", false) else ""
+				button_visual.label.text = marker + node_label
+			elif i == current_location:
 				button_visual["label"].text = "◆ 現在地\n%s" % node_label
 			elif enabled:
 				button_visual["label"].text = "▶ 移動可能\n%s" % node_label
@@ -3840,7 +3832,7 @@ func _render_mobile_night_buttons(nodes: Array, positions: Dictionary) -> void:
 		button.set_meta("route_index", i)
 		button.add_theme_font_size_override("font_size", 18)
 		_apply_route_button_style(button, visual["fill"], visual["edge"])
-		if _use_landscape_pixel_night_map():
+		if _use_landscape_pixel_night_map() and not night_map_layout.compact:
 			_apply_landscape_night_node_style(button, visual["edge"], enabled)
 
 func _scroll_mobile_night_to_index(index: int) -> void:
@@ -3863,12 +3855,12 @@ func _scroll_mobile_night_to_index(index: int) -> void:
 	# while still placing the next choices in the direction of travel.
 	mobile_night_scroll.scroll_horizontal = maxi(0, roundi(target_center - mobile_night_scroll.size.x * 0.58))
 
-func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
+func _on_mobile_night_scroll_gui_input(event: InputEvent, source: Control = null) -> void:
 	if mobile_night_scroll == null:
 		return
 	var portrait = mobile_night_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
 	var drag_threshold = MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD
-	if portrait:
+	if portrait or (is_inside_tree() and ResponsiveLayout.small_landscape(self)):
 		# Allow a few screen pixels of wobble without losing a tap. Larger
 		# swipes still clear the preview and suppress the synthesized click.
 		drag_threshold = TOUCH_SCROLL_THRESHOLD * get_viewport_rect().size.x / maxf(1, get_window().size.x)
@@ -3905,18 +3897,21 @@ func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 		if event.pressed and (mobile_night_scroll_touch_index < 0 or event.index == mobile_night_scroll_touch_index):
 			mobile_night_scroll_touch_index = event.index
 			mobile_night_scroll_drag_moved = false
-			mobile_night_scroll_touch_start_pointer = event.position
+			mobile_night_scroll_touch_start_pointer = source.get_global_transform() * event.position if source != null else event.position
 			mobile_night_scroll_touch_start_value = mobile_night_scroll.scroll_horizontal
 		elif event.index == mobile_night_scroll_touch_index:
 			mobile_night_scroll_touch_index = -1
 	elif event is InputEventScreenDrag and event.index == mobile_night_scroll_touch_index:
-		var drag_delta = event.position.x - mobile_night_scroll_touch_start_pointer.x
+		# The button moves with the map while a finger stays on it. Measuring
+		# successive local coordinates would subtract the previous scroll.
+		var point = source.get_global_transform() * event.position if source != null else event.position
+		var drag_delta = point.x - mobile_night_scroll_touch_start_pointer.x
 		if absf(drag_delta) >= drag_threshold:
 			mobile_night_scroll_drag_moved = true
 			night_preview.clear()
 			if portrait:
 				return
-			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_touch_start_value, mobile_night_scroll_touch_start_pointer.x, event.position.x)
+			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_touch_start_value, mobile_night_scroll_touch_start_pointer.x, point.x)
 			mobile_night_scroll.accept_event()
 
 func _night_scroll_drag_target(start_scroll: int, start_pointer_x: float, current_pointer_x: float) -> int:

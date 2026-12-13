@@ -410,6 +410,9 @@ static func _handle_main_touch_scroll(host, event: InputEvent) -> bool:
 		var consumed = host.main_touch_scroll_dragging
 		_reset_main_touch_scroll(host)
 		if consumed:
+			# Consuming the release prevents the child map from seeing it.
+			if host.mobile_night_scroll_touch_index == event.index:
+				host.mobile_night_scroll_touch_index = -1
 			host.get_viewport().set_input_as_handled()
 		return consumed
 	if event is InputEventScreenDrag and event.index == host.main_touch_scroll_index:

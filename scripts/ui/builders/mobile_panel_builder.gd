@@ -162,7 +162,7 @@ static func build_mobile_night_panel(host) -> void:
 	host.mobile_night_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	host.mobile_night_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	host.mobile_night_scroll.scroll_deadzone = int(host.TOUCH_SCROLL_THRESHOLD)
-	host.mobile_night_scroll.gui_input.connect(host._on_mobile_night_scroll_gui_input)
+	host.mobile_night_scroll.gui_input.connect(host._on_mobile_night_scroll_gui_input.bind(host.mobile_night_scroll))
 	host.mobile_night_panel.add_child(host.mobile_night_scroll)
 
 	host.mobile_night_canvas = Control.new()
@@ -187,7 +187,7 @@ static func build_mobile_night_panel(host) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.z_index = 1
 		button.pressed.connect(host._on_mobile_night_node_pressed.bind(i))
-		button.gui_input.connect(host._on_mobile_night_scroll_gui_input)
+		button.gui_input.connect(host._on_mobile_night_scroll_gui_input.bind(button))
 		host._apply_route_button_style(button, Color("f3a08a", 0.93), Color("ff7045"))
 		host.mobile_night_canvas.add_child(button)
 		host.mobile_night_buttons.append(button)
@@ -197,3 +197,4 @@ static func build_mobile_night_panel(host) -> void:
 
 	host.landscape_night_hud = LandscapeHudBuilder.build_landscape_pixel_hud(host, host.mobile_night_panel, true)
 	host.mobile_night_panel.resized.connect(host._render_mobile_night_map)
+	host.landscape_night_hud.panel.resized.connect(host._on_night_hud_resized, CONNECT_DEFERRED)

@@ -287,6 +287,8 @@ for pixel in 0 1; do
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=memory_choice COGAME_MEMORY_PREVIEW_DIR="${OUTPUT_DIR}/previews"
   script_check "reward_fit_${pixel}" res://scripts/dev/reward_fit_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=card_reward COGAME_REWARD_FIT_DIR="${OUTPUT_DIR}/previews"
+  script_check "browser_night_map_${pixel}" res://scripts/dev/browser_night_map_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=night_map COGAME_ROUTE_QA_DIR="${OUTPUT_DIR}/previews"
   script_check "night_route_preview_${pixel}" res://scripts/dev/night_route_preview_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=night_map COGAME_ROUTE_QA_DIR="${OUTPUT_DIR}/previews"
   script_check "card_forecast_${pixel}" res://scripts/dev/card_forecast_ui_check.gd \
