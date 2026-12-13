@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ResponsiveLayout = preload("res://scripts/ui/layout/responsive_layout.gd")
 const NEXT_COLOR = Color("ffdc80")
 const PATH_COLOR = Color("79ebdf")
 const DIM = Color(0.8, 0.85, 0.94, 0.48)
@@ -151,8 +152,15 @@ func reset() -> void:
 	reachable.clear()
 	desktop_nodes.clear()
 	portrait_hint.hide()
-	host.landscape_night_hud.route_guide.text = legend
+	host.landscape_night_hud.route_guide.text = legend_text()
 	host.landscape_night_hud.route_guide.modulate = Color.WHITE
+
+func legend_text() -> String:
+	if not ResponsiveLayout.small_landscape(host):
+		return legend
+	var scrolls = host.mobile_night_canvas.custom_minimum_size.x > host.mobile_night_scroll.size.x + 1
+	var key = "▶ 移動可　◆ 現在地　✓ 通過済み" if host.get_window().size.x >= 680 else "▶ 移動可　◆ 現在地"
+	return key + ("　左右にスワイプ" if scrolls else "　押すと分岐を表示・離すと移動")
 
 func summary() -> String:
 	var nodes = host.state.night_nodes
@@ -165,6 +173,8 @@ func summary() -> String:
 	var name = str(current.get("label", "?"))
 	if options.is_empty():
 		return "%s　｜　この夜の終点" % name
+	if host._use_landscape_pixel_night_map() and ResponsiveLayout.small_landscape(host):
+		return "次　▶　" + " ／ ".join(options)
 	return "%sの次　▶　%s　｜　この先の候補 %dマス" % [name, " ／ ".join(options), reachable.size() - 1]
 
 func portrait_size() -> Vector2:
@@ -172,13 +182,21 @@ func portrait_size() -> Vector2:
 	return host.MOBILE_NIGHT_NODE_SIZE.max((Vector2(62, 56) * units).ceil())
 
 func layout_node(visual: Dictionary, node: Dictionary, portrait: bool) -> void:
+	visual.label.visible = true
+	if not portrait and host.night_map_layout.compact:
+		host.night_map_layout.fit_compact_node(host, visual)
+		return
+	visual.root.offset_top = host.MOBILE_NIGHT_NODE_ICON_TOP
+	visual.label.offset_left = 5
+	visual.label.offset_top = 0
+	visual.label.offset_right = -5
+	visual.label.offset_bottom = -5
 	var units = host.get_viewport_rect().size.x / maxf(320, host.get_window().size.x)
 	var icon = maxf(host.MOBILE_NIGHT_NODE_ICON_SIZE, roundf(27 * units)) if portrait else host.MOBILE_NIGHT_NODE_ICON_SIZE
 	visual.root.offset_left = -icon * 0.5
 	visual.root.offset_right = icon * 0.5
 	visual.root.offset_bottom = host.MOBILE_NIGHT_NODE_ICON_TOP + icon
 	var label = visual.label
-	label.visible = true
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	if not portrait:
 		host._set_ui_font(label, 13)
@@ -210,7 +228,7 @@ func redraw() -> void:
 	var pixel = host._use_landscape_pixel_night_map()
 	var portrait = host._is_portrait_mock_view()
 	var guide = host.landscape_night_hud.route_guide
-	guide.text = hint if active and pixel else legend
+	guide.text = hint if active and pixel else legend_text()
 	guide.modulate = NEXT_COLOR if active else Color.WHITE
 	portrait_hint.visible = active and portrait
 	if portrait_hint.visible:
@@ -247,6 +265,8 @@ func redraw() -> void:
 		if active and (immediate or reachable.has(edge.from)):
 			line.default_color = NEXT_COLOR if immediate else PATH_COLOR
 			line.width = (6.0 if immediate else 4.0) if pixel else (16.0 if immediate else 12.0)
+			if pixel and host.night_map_layout.compact:
+				line.width = host.night_map_layout.units * (3.5 if immediate else 2.5)
 		else:
 			line.default_color = edge.color * DIM if active and edge.state != 1 else edge.color
 			line.width = edge.width
@@ -263,5 +283,7 @@ func redraw() -> void:
 		visual.label.modulate = color
 		if pixel and button.disabled and base == host.NIGHT_NODE_FUTURE_COLOR:
 			var node = host.state.night_nodes[index]
-			var branch = "◇ 分岐\n" if on_path and node.get("next", []).size() > 1 else ""
+			var branch = ""
+			if on_path and node.get("next", []).size() > 1:
+				branch = "◇ " if host.night_map_layout.compact else "◇ 分岐\n"
 			visual.label.text = branch + str(node.get("label", host._route_node_short_label(node)))

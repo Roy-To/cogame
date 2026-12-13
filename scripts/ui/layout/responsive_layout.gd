@@ -278,7 +278,7 @@ static func use_landscape_pixel_day(host) -> bool:
 	return host.state != null and host.state.phase == "day" and _illustrated_landscape(host)
 
 static func use_landscape_pixel_night_map(host) -> bool:
-	return host._pixel_art_prototype_enabled() and host.state != null and host.state.phase == "night_map" and not is_portrait_mock_view(host)
+	return host.state != null and host.state.phase == "night_map" and _illustrated_landscape(host)
 
 static func use_landscape_pixel_story(host) -> bool:
 	if host.state == null or host.state.phase not in ["event", "memory_choice", "final_choice", "ended"]:
