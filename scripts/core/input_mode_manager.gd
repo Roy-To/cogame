@@ -51,10 +51,14 @@ func observe(event: InputEvent) -> bool:
 func uses_focus_navigation() -> bool:
 	return mode in [MODE_KEYBOARD, MODE_GAMEPAD]
 
-func prompt() -> String:
+func prompt(battle: bool = false) -> String:
 	if mode == MODE_GAMEPAD:
+		if battle:
+			return "方向キー 手札選択　A 決定　LB/RB 敵切替　Y ターン終了　X デッキ"
 		return "A 決定　B 戻る　LB/RB 文脈移動　Y ターン終了　X デッキ"
 	if mode == MODE_KEYBOARD:
+		if battle:
+			return "矢印キー 手札選択　Enter 決定　Q/E 敵切替　T ターン終了　D デッキ"
 		return "Enter 決定　Esc 戻る　Q/E 文脈移動　T ターン終了　D デッキ"
 	return ""
 

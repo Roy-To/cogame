@@ -8,13 +8,28 @@ func render_panel(host) -> void:
 	host.battle_end_turn_button.tooltip_text = host.turn_forecast_bar.tooltip_text
 	host._refresh_battle_visual()
 	if host.state.phase == "battle":
-		host.battle_title_label.text = "Battle Details: %s" % host._battle_enemy_group_label()
-		host.battle_intent_label.text = host._battle_pile_summary()
+		show_hand_detail(host, {})
 		host.battle_text.text = host.director.battle_summary_text()
 	else:
+		host.battle_title_label.tooltip_text = ""
 		host.battle_title_label.text = "Deck / Route Notes"
 		host.battle_intent_label.text = "デッキ枚数 %d  |  昼行動 %d" % [host.state.deck.size(), host.state.day_actions_left]
 		host.battle_text.text = host.director.deck_text()
+
+func show_hand_detail(host, card: Dictionary) -> void:
+	if not card.is_empty():
+		host.battle_title_label.text = str(card.get("name", "カード"))
+		host.battle_title_label.tooltip_text = host._card_tooltip(card)
+		host.battle_intent_label.text = host.card_copy_presenter.card_text(card, host)
+		return
+	var battle = host.state.battle
+	var kind = {"common": "通常戦", "elite": "エリート戦", "boss": "ボス戦", "final": "最終戦"}.get(battle.get("kind"), "戦闘")
+	host.battle_title_label.text = "%s　ターン%d" % [kind, battle.get("turn", 1)]
+	host.battle_title_label.tooltip_text = host._battle_enemy_group_label()
+	host.battle_intent_label.text = "手札 %d　山札 %d\n捨て札 %d　廃棄 %d" % [
+		battle.get("hand", []).size(), battle.get("draw_pile", []).size(),
+		battle.get("discard_pile", []).size(), battle.get("exhaust_pile", []).size()
+	]
 
 func render_stage(host) -> void:
 	if host.battle_stage_box == null or host.state == null or host.state.phase != "battle":
@@ -24,8 +39,9 @@ func render_stage(host) -> void:
 	var kind = str(battle.get("kind", "battle")).capitalize()
 	host.battle_stage_title_label.text = "%s / %s" % [kind, enemy_name]
 	render_enemies(host)
-	host.battle_stage_enemy_status_label.text = host._selected_enemy_summary_text()
-	host.battle_stage_intent_label.text = "Intent: %s" % str(battle.get("next_intent", "待機"))
+	host.battle_stage_enemy_status_label.text = host._selected_enemy_summary_text(true)
+	host.battle_stage_enemy_status_label.tooltip_text = host._selected_enemy_summary_text()
+	host.battle_stage_intent_label.text = "次の行動　%s" % str(battle.get("next_intent", "待機"))
 	host.battle_stage_player_status_label.text = host._player_battle_status_line()
 	host.battle_stage_player_status_label.tooltip_text = host._player_battle_status_tooltip()
 	host.battle_stage_piles_label.text = host._battle_pile_summary()
@@ -68,7 +84,7 @@ func render_enemies(host) -> void:
 		var guard_line = "GUARD\n" if blocked and alive and host.debug_mode_enabled else ""
 		var intent_text = str(enemy_state.get("next_intent", "待機"))
 		button.text = "%s%s[%s] %s\nHP %d/%d  B%d\n%s%s" % [
-			"TARGET\n" if enemy_index == selected and alive else "",
+			"▶ " if enemy_index == selected and alive else "",
 			guard_line,
 			row_label,
 			str(enemy.get("name", "敵")),

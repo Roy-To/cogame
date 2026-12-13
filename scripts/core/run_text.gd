@@ -296,7 +296,9 @@ func status_label_for_ui(status_id: String) -> String:
 		"defense":
 			return "守勢"
 		"next_turn_energy_add":
-			return "次ターンEnergy"
+			return "次ターンEN"
+		"damage_taken_mul":
+			return "被ダメージ"
 		"next_turn_draw_add":
 			return "次ターンドロー"
 		"hand_limit_add":
@@ -311,6 +313,8 @@ func intent_label_for_ui(intent_id: String) -> String:
 			return "攻撃"
 		"defend":
 			return "防御"
+		"buff":
+			return "強化"
 		"debuff":
 			return "妨害"
 		"special":

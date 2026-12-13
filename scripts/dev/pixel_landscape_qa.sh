@@ -235,6 +235,10 @@ regression_capture portrait_day day 540 900
 regression_capture portrait_battle battle 540 900
 
 mkdir -p "${OUTPUT_DIR}/previews"
+script_check desktop_hand res://scripts/dev/desktop_hand_check.gd \
+  COGAME_PIXEL_ART_PROTOTYPE=0 COGAME_DESKTOP_HAND_DIR="${OUTPUT_DIR}/previews"
+script_check desktop_focus res://scripts/dev/desktop_focus_check.gd \
+  COGAME_PIXEL_ART_PROTOTYPE=0 COGAME_DESKTOP_FOCUS_DIR="${OUTPUT_DIR}/previews"
 for pixel in 0 1; do
   script_check "event_forecast_${pixel}" res://scripts/dev/event_forecast_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_EVENT_FORECAST_DIR="${OUTPUT_DIR}/previews"

@@ -16,10 +16,12 @@ func _init() -> void:
 	_expect(manager.observe(joy), "gamepad event changes input mode")
 	_expect(manager.mode == InputModeManager.MODE_GAMEPAD and manager.uses_focus_navigation(), "gamepad enables focus navigation")
 	_expect(manager.prompt().contains("A 決定"), "gamepad prompt is available")
+	_expect(manager.prompt(true).contains("LB/RB 敵切替"), "battle prompt explains target switching")
 	var key = InputEventKey.new()
 	key.physical_keycode = KEY_ENTER
 	key.pressed = true
 	_expect(manager.observe(key) and manager.mode == InputModeManager.MODE_KEYBOARD, "keyboard mode is detected")
+	_expect(manager.prompt(true).contains("Q/E 敵切替"), "keyboard battle prompt explains target switching")
 	if failures.is_empty():
 		print("Gamepad input checks: ok")
 		quit(0)

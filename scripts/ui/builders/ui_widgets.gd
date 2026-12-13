@@ -17,8 +17,9 @@ static func make_panel(host, parent: Node, title_text: String, accent: Color, mi
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 
+	var title_row: HBoxContainer
 	if title_text != "":
-		var title_row = HBoxContainer.new()
+		title_row = HBoxContainer.new()
 		box.add_child(title_row)
 
 		var title = Label.new()
@@ -38,7 +39,7 @@ static func make_panel(host, parent: Node, title_text: String, accent: Color, mi
 	body.add_theme_constant_override("separation", 8)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(body)
-	return {"panel": panel, "body": body}
+	return {"panel": panel, "body": body, "heading": title_row}
 
 static func build_centerable_choice_row(parent: Control) -> Dictionary:
 	var row = HBoxContainer.new()

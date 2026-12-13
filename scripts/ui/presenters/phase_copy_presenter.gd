@@ -59,6 +59,10 @@ func action_hint(host) -> String:
 		"battle":
 			if not host.card_forecast.enemy_hint.is_empty():
 				return host.card_forecast.enemy_hint
+			if not host._is_portrait_mock_view() and not host._use_landscape_pixel_battle():
+				if host.input_mode_manager.uses_focus_navigation():
+					return ""
+				return "敵を選び、手札をクリックして使用。カードにカーソルを合わせると結果を予測します。"
 			if host._debug_tools_available():
 				return "カードをドラッグ。敵対象は敵へ、自分対象は下のメッセージ欄へ。上部の『敵を一撃で倒す』で選択中の敵を倒せる。"
 			return "カードをドラッグ。攻撃・弱体は敵へ、ガード・回復・パワーは下のメッセージ欄へドロップする。"
