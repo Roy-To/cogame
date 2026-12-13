@@ -11,7 +11,9 @@ func render(host) -> void:
 		for button in host.mobile_adv_choice_buttons:
 			button.visible = false
 		return
-	var pixels = maxf(0.01, float(host.get_window().size.x) / host.get_viewport_rect().size.x)
+	# Cap magnification at the 320px phone layout. A minimized window or a
+	# 64px headless surface must not turn each button into a full page.
+	var pixels = maxf(320.0, host.get_window().size.x) / host.get_viewport_rect().size.x
 	if landscape_pixel:
 		var phase_title = {"event": "EVENT", "memory_choice": "MEMORY", "final_choice": "FINAL CHOICE", "ended": "ENDING"}.get(host.state.phase, "STORY")
 		host._update_landscape_pixel_hud(host.landscape_adv_hud, "%s // %s" % [phase_title, host._scene_title()])
