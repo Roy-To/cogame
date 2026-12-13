@@ -211,7 +211,7 @@ func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
 			button.set_meta("stack_order", button.z_index)
 			button.focus_entered.connect(update_card_focus)
 			button.focus_exited.connect(button.set_z_index.bind(button.z_index))
-			button.tooltip_text = host._battle_card_tooltip(card)
+			button.tooltip_text = host._card_tooltip(card)
 			button.set_meta("deck_card", card.duplicate(true))
 			button.set_meta("deck_cost", cost)
 			button.set_meta("deck_type_order", _deck_card_type_order(str(card.get("type", "skill"))))

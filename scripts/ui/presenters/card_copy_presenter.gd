@@ -11,34 +11,39 @@ func cost_label(card: Dictionary) -> String:
 	return "X" if cost < 0 else "%dE" % cost
 
 func target_badge(card: Dictionary) -> String:
-	# Some memory upgrades replace a row effect with a single-target hit.
-	if card.has("after_combat_effects"):
-		for effect in card.get("effects", []):
-			if effect.get("op") == "hp_damage":
-				var target = CardText.damage_target(effect)
-				if target != "":
-					return "対象:後列可" if target == "単体" and card.get("can_target_back_row", false) else "対象:" + target
+	# Upgrades can replace a row attack with a selectable enemy.
+	var target = CardText.enemy_target(card)
+	var original = str(card.get("target", "actor"))
+	if target == "target" and card.get("can_target_back_row", false):
+		return "対象:後列可"
 	var label = str(card.get("target_label", ""))
-	if label != "":
-		return "対象:%s" % label
-	var target = str(card.get("target", "actor"))
-	return "対象:%s" % {"target": "単体", "actor": "自分", "all_enemies": "全体", "random_enemy": "ランダム", "front_enemy": "前列", "same_row": "列", "back_enemy": "後列可", "lowest_hp_enemy": "低HP", "highest_attack_enemy": "高攻撃"}.get(target, target)
+	if not label.is_empty() and target == original and target != "back_enemy" and not card.has("after_combat_effects"):
+		return "対象:" + label
+	var name = CardText.target_label(target)
+	if original == "actor" and target != "actor":
+		name += "＋自分"
+	return "対象:" + name
 
 func card_tooltip(card: Dictionary, host = null) -> String:
-	var lines = [
-		str(card.get("name", "Unknown")),
-		"Rarity: %s / Cost: %s / Type: %s" % [str(card.get("rarity", "common")), cost_label(card), str(card.get("type", "card"))],
-		"%s / Role: %s / BackRow: %s" % [target_badge(card), str(card.get("role", "none")), str(bool(card.get("can_target_back_row", false)))]
-	]
+	var kind = str(card.get("type", "カード"))
+	var info = [type_label(kind)]
+	var rarity = {"common": "コモン", "uncommon": "アンコモン", "rare": "レア"}.get(card.get("rarity", ""), "")
+	if rarity != "":
+		info.append(rarity)
+	if int(card.get("cost", -1)) >= 0:
+		info.append("%d EN" % card.cost)
+	if card.get("target") != "none":
+		info.append(target_badge(card))
+	var lines = [str(card.get("name", "カード")), " / ".join(info)]
 	var text = card_text(card, host)
 	if text != "":
 		lines.append(text)
-	for timing in [["effects", "使用時"], ["battle_start_effects", "戦闘開始時"], ["on_draw_effects", "ドロー時"], ["end_turn_effects", "ターン終了時"]]:
-		if timing[0] == "effects" and card.has("after_combat_effects"):
-			continue
-		var summary = effects_summary(card.get(timing[0], []), false, host)
-		if summary != "":
-			lines.append("%s: %s" % [timing[1], summary])
+	# Curses already describe their triggers in the authored copy.
+	if kind != "curse" and (card.has("battle_start_effects") or card.has("on_draw_effects") or card.has("end_turn_effects")):
+		for timing in [["effects", "使用時"], ["battle_start_effects", "戦闘開始時"], ["on_draw_effects", "引いたとき"], ["end_turn_effects", "ターン終了時"]]:
+			var summary = CardText.effects_text(card.get(timing[0], []))
+			if not summary.is_empty() and not text.contains(summary):
+				lines.append("%s　%s" % [timing[1], summary])
 	return "\n".join(lines)
 
 func effects_summary(effects_value, include_empty: bool = false, host = null) -> String:
@@ -118,10 +123,8 @@ func card_face(card: Dictionary, host) -> Dictionary:
 	}
 
 func card_text(card: Dictionary, host = null, limit: int = 0) -> String:
-	if card.has("after_combat_effects"):
-		return CardText.description(card, _backflow_events(host))
-	var text = str(card.get("text", ""))
-	return _truncate(text, limit) if limit > 0 else text
+	var text = CardText.description(card, _backflow_events(host))
+	return _truncate(text, limit) if limit > 0 and not card.has("after_combat_effects") else text
 
 func battle_label(card: Dictionary, prefix: String, suffix: String, host = null) -> String:
 	var text = card_text(card, host, 34)

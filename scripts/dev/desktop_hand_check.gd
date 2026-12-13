@@ -119,6 +119,7 @@ func _battle(group: bool) -> void:
 	await _move(scene.action_buttons[4].get_global_rect().get_center())
 	_expect(scene.turn_forecast_bar.card_row.is_visible_in_tree(), "Hover should preview the last card")
 	_expect(scene.battle_title_label.text == state.battle.hand[4].name and scene.battle_intent_label.text.contains(state.battle.hand[4].text), "Desktop inspection must show full card copy")
+	_expect(scene.action_buttons[4].tooltip_text.is_empty(), "A second tooltip obscures the desktop hand")
 	_check_hand(5, name + " hovered")
 	_capture(name + "-preview")
 	await _move(scene.action_buttons[1].get_global_rect().get_center())

@@ -327,6 +327,26 @@ func _check_group(scene, pixel: bool) -> void:
 	else:
 		scene.action_buttons[0].mouse_exited.emit()
 	_expect(before == battle, "Preview changed the enemy formation")
+	var probe = scene.director.data.get_card("atk_expose")
+	battle.hand[0] = probe
+	_expect(scene.card_forecast._target_label(probe, 1) == "後列全体", "Back row attacks hit every rear enemy")
+	for enemy in battle.enemies:
+		if enemy.row == "back":
+			enemy.alive = false
+			enemy.hp = 0
+	scene._refresh_ui()
+	if pixel:
+		scene._toggle_mobile_battle_card_focus(0)
+	else:
+		scene.action_buttons[0].mouse_entered.emit()
+	var bar = scene.pixel_turn_forecast_bar if pixel else scene.turn_forecast_bar
+	_expect(bar.card_row.target.text == "後列なし" and bar.card_row.damage.text == "0", "Missing rear row should be clear before spending EN")
+	var upgraded = scene.director.data.upgrade_card(probe)
+	_expect(scene.card_forecast._target_label(upgraded, 1).begins_with("前"), "Single-target upgrade should still reach the front")
+	if pixel:
+		scene._toggle_mobile_battle_card_focus(0)
+	else:
+		scene.action_buttons[0].mouse_exited.emit()
 	battle.hand[0] = scene.director.data.get_card("atk_three_slices")
 	scene._refresh_ui()
 	if pixel:

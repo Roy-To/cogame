@@ -2,6 +2,7 @@ extends RefCounted
 class_name DataStore
 
 const DataContractsClass = preload("res://scripts/generated/data_contracts.gd")
+const CardText = preload("res://scripts/core/card_text.gd")
 
 var load_diagnostics: Array = []
 
@@ -500,44 +501,8 @@ func upgrade_card(card: Dictionary) -> Dictionary:
 	if upgrade.has("text"):
 		upgraded["text"] = str(upgrade.get("text", card.get("text", "")))
 	else:
-		upgraded["text"] = _derive_upgraded_effect_text(card, upgraded)
+		upgraded["text"] = CardText.description(upgraded, backflow_events)
 	return upgraded
-
-func _derive_upgraded_effect_text(card: Dictionary, upgraded: Dictionary) -> String:
-	var text = str(card.get("text", ""))
-	var before_effects = _ensure_array(card.get("effects", []))
-	var after_effects = _ensure_array(upgraded.get("effects", []))
-	var changed = false
-	for index in range(mini(before_effects.size(), after_effects.size())):
-		var before_effect = _ensure_dict(before_effects[index])
-		var after_effect = _ensure_dict(after_effects[index])
-		for value_key in ["amount", "stacks", "turns", "count", "times"]:
-			if not before_effect.has(value_key) or not after_effect.has(value_key):
-				continue
-			var before_value = int(before_effect.get(value_key, 0))
-			var after_value = int(after_effect.get(value_key, before_value))
-			if before_value == after_value or before_value < 0:
-				continue
-			var replaced_text = _replace_first_standalone_number(text, before_value, after_value)
-			if replaced_text != text:
-				text = replaced_text
-				changed = true
-	return text if changed else "%s [強化]" % text
-
-func _replace_first_standalone_number(text: String, before_value: int, after_value: int) -> String:
-	var needle = str(before_value)
-	var search_from = 0
-	while search_from < text.length():
-		var position = text.find(needle, search_from)
-		if position < 0:
-			return text
-		var has_digit_before = position > 0 and "0123456789".contains(text.substr(position - 1, 1))
-		var after_position = position + needle.length()
-		var has_digit_after = after_position < text.length() and "0123456789".contains(text.substr(after_position, 1))
-		if not has_digit_before and not has_digit_after:
-			return "%s%d%s" % [text.substr(0, position), after_value, text.substr(after_position)]
-		search_from = position + needle.length()
-	return text
 
 func deck_summary(deck: Array) -> String:
 	var counts = {}

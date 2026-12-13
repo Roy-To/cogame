@@ -2,6 +2,7 @@ extends RefCounted
 
 const SLOT_LABELS = ["前左", "前中", "前右", "後左", "後右"]
 const Forecast = preload("res://scripts/core/turn_forecast.gd")
+const CardText = preload("res://scripts/core/card_text.gd")
 
 var host
 var hovered := -1
@@ -102,6 +103,8 @@ func refresh() -> void:
 	bar.show_card(card, _target_label(card, enemy), result, host.turn_forecast)
 
 func _target_label(card: Dictionary, index: int) -> String:
+	if CardText.enemy_target(card) == "back_enemy" and host.director._living_enemy_indices_in_row("back").is_empty():
+		return "後列なし"
 	if index < 0:
 		index = int(host.state.battle.get("selected_enemy_index", -1))
 	var enemies = host.state.battle.enemies

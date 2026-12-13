@@ -12,7 +12,8 @@ func build(phase: String, host) -> Array:
 		var disabled = unavailable != ""
 		var prefix = "LOCK " if locked else "X " if cost < 0 else "%dE " % cost
 		var label_suffix = "\n%s" % unavailable if unavailable != "" else ""
-		var card_action = host._action(host._battle_card_label(card, prefix, label_suffix), "battle_card", str(i), disabled, host._battle_card_tone(card), host._battle_card_tooltip(card), host._battle_card_icon(card), host._card_image_path(card))
+		# The desktop detail panel and forecast already follow the hand cursor.
+		var card_action = host._action(host._battle_card_label(card, prefix, label_suffix), "battle_card", str(i), disabled, host._battle_card_tone(card), "", host._battle_card_icon(card), host._card_image_path(card))
 		card_action["card"] = card
 		battle_actions.append(card_action)
 	battle_actions.append(host._action("ターン終了\n敵の行動へ進む", "battle_end_turn", "", false, "neutral", "", "終"))

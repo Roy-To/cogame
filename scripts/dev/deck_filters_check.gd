@@ -33,6 +33,8 @@ func _run() -> void:
 	var before = state.to_dict()
 	var rng = scene.director.rng.state
 	scene._show_deck_overlay()
+	for button in scene.deck_card_buttons:
+		_expect(button.tooltip_text == scene._card_tooltip(button.get_meta("deck_card")), "Deck inspection must not evaluate hand EN or targets")
 	var filters = scene.deck_controller.get("filters")
 	if filters == null:
 		push_error("Missing deck filters")
