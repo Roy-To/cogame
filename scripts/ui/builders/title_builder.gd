@@ -243,7 +243,7 @@ static func _build_run_mode_prompt(host) -> void:
 	mode_buttons.add_child(normal_button)
 
 	var hard_button = Button.new()
-	hard_button.text = "Hard\nフル夜・敵攻撃+10%・傷25%持越し"
+	hard_button.text = "Hard（長い夜）\n敵攻撃+10%・傷を25%持越し"
 	hard_button.tooltip_text = "敵の攻撃+10%。夜の減少HPを25%翌日に持ち越します。"
 	hard_button.custom_minimum_size = Vector2(260, 64)
 	hard_button.alignment = HORIZONTAL_ALIGNMENT_CENTER

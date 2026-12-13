@@ -26,7 +26,7 @@ func _run() -> void:
 	scene.director = GuideDirector.new()
 	scene.director.setup(scene.state, 99, false)
 	scene.settings.reduced_motion = true
-	for bounds in [Vector2i(1280, 720), Vector2i(540, 960), Vector2i(796, 900), Vector2i(390, 844), Vector2i(390, 658), Vector2i(320, 568)]:
+	for bounds in [Vector2i(1280, 720), Vector2i(844, 390), Vector2i(568, 270), Vector2i(540, 960), Vector2i(796, 900), Vector2i(390, 844), Vector2i(390, 658), Vector2i(320, 568)]:
 		root.size = bounds
 		DisplayServer.window_set_size(bounds)
 		await process_frame
@@ -79,7 +79,11 @@ func _guide(id: String) -> void:
 		failures.append(context + " small OK touch target")
 	if not panel.encloses(body.get_global_rect()) or body.get_line_count() != body.get_visible_line_count():
 		failures.append(context + " clipped instructions")
-	if scene._is_portrait_mock_view():
+	if id == "battle_basic" and body.text.contains("ドラッグ") != scene.mobile_battle_panel.is_visible_in_tree():
+		failures.append(context + " instructions do not match card controls")
+	if id == "battle_formation" and body.text.contains("重ね") != scene.mobile_battle_panel.is_visible_in_tree():
+		failures.append(context + " instructions do not match targeting")
+	if scene._is_portrait_mock_view() or root.size.x < 1100:
 		var pixels = root.size.x / screen.size.x
 		if body.get_global_transform().get_scale() != Vector2.ONE:
 			failures.append(context + " magnified low-resolution guide")
@@ -88,6 +92,15 @@ func _guide(id: String) -> void:
 	elif body.get_theme_font_size("font_size") != roundi(19 * scene.settings.text_scale):
 		failures.append(context + " lost text scaling")
 	var ring = scene.tutorial_focus_ring
+	if id == "battle_basic" and root.size == Vector2i(844, 390) and scene.settings.text_scale == 1.3:
+		for size in [Vector2i(390, 844), Vector2i(844, 390)]:
+			root.size = size
+			DisplayServer.window_set_size(size)
+			for _frame in range(6):
+				await process_frame
+			if body.text.contains("ドラッグ") != scene.mobile_battle_panel.is_visible_in_tree():
+				failures.append("Rotation lost the card instructions at %s" % size)
+		panel = scene.tutorial_guide_panel.get_global_rect()
 	if id == "night_map" and root.size == Vector2i(1280, 720) and scene.settings.text_scale == 1.3:
 		await _rotate_map(Vector2i(796, 900))
 		await _rotate_map(Vector2i(1280, 720))
@@ -102,7 +115,7 @@ func _guide(id: String) -> void:
 	if ring.is_visible_in_tree() and panel.intersects(ring.get_global_rect()):
 		failures.append(context + " covered the highlighted area")
 	var output = OS.get_environment("COGAME_GUIDE_DIR")
-	if output != "" and scene.settings.text_scale == 1.3 and (root.size.x in [1280, 540, 320] or root.size == Vector2i(390, 844)):
+	if output != "" and scene.settings.text_scale == 1.3 and (root.size.x in [1280, 844, 568, 540, 320] or root.size == Vector2i(390, 844)):
 		var path = output.path_join("guide-%s-%d-%s.png" % [OS.get_environment("COGAME_PIXEL_ART_PROTOTYPE"), root.size.x, id])
 		if root.get_texture().get_image().save_png(path) != OK:
 			failures.append(context + " capture failed")
