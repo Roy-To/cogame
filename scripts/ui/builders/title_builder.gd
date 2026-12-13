@@ -28,7 +28,7 @@ static func build_title_overlay(host) -> void:
 	host.title_logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.title_layout.add_child(host.title_logo_rect)
 
-	host.title_button_row = HBoxContainer.new()
+	host.title_button_row = BoxContainer.new()
 	host.title_button_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	host.title_button_row.add_theme_constant_override("separation", 16)
 	host.title_layout.add_child(host.title_button_row)
@@ -53,6 +53,7 @@ static func build_title_overlay(host) -> void:
 	host.title_quick_continue_button = _add_title_button(host, "Continue", "slot_1", host._start_slot.bind(host.SaveManagerClass.DEFAULT_SLOT, true))
 	host.title_quick_config_button = _add_title_button(host, "Config", "neutral", host._show_config_panel)
 	host.title_achievements_button = _add_title_button(host, "実績", "shop", host._show_achievements_panel)
+	host.title_screen_view.bind_buttons(host, host.title_button_row)
 
 	_build_tutorial_prompt(host)
 	_build_run_mode_prompt(host)
@@ -186,7 +187,7 @@ static func _build_tutorial_prompt(host) -> void:
 	host.tutorial_prompt_label.modulate = host.TEXT_MAIN
 	prompt_box.add_child(host.tutorial_prompt_label)
 
-	var prompt_buttons = HBoxContainer.new()
+	var prompt_buttons = BoxContainer.new()
 	prompt_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	prompt_buttons.add_theme_constant_override("separation", 8)
 	prompt_box.add_child(prompt_buttons)
@@ -204,6 +205,7 @@ static func _build_tutorial_prompt(host) -> void:
 	UiStyles.style_button(host, tutorial_no, "neutral")
 	tutorial_no.pressed.connect(host._start_pending_tutorial_choice.bind(false))
 	prompt_buttons.add_child(tutorial_no)
+	host.title_screen_view.bind_buttons(host, prompt_buttons)
 
 static func _build_run_mode_prompt(host) -> void:
 	host.run_mode_prompt_panel = PanelContainer.new()
@@ -226,7 +228,7 @@ static func _build_run_mode_prompt(host) -> void:
 	host.run_mode_prompt_label.modulate = host.TEXT_MAIN
 	mode_box.add_child(host.run_mode_prompt_label)
 
-	var mode_buttons = HBoxContainer.new()
+	var mode_buttons = BoxContainer.new()
 	mode_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	mode_buttons.add_theme_constant_override("separation", 8)
 	mode_box.add_child(mode_buttons)
@@ -256,6 +258,7 @@ static func _build_run_mode_prompt(host) -> void:
 	UiStyles.style_button(host, mode_cancel_button, "neutral")
 	mode_cancel_button.pressed.connect(host._cancel_run_mode_prompt)
 	mode_buttons.add_child(mode_cancel_button)
+	host.title_screen_view.bind_buttons(host, mode_buttons)
 
 static func _build_delete_confirmation(host) -> void:
 	host.delete_confirm_panel = PanelContainer.new()
@@ -277,7 +280,7 @@ static func _build_delete_confirmation(host) -> void:
 	host.delete_confirm_label.modulate = host.TEXT_MAIN
 	delete_box.add_child(host.delete_confirm_label)
 
-	var delete_buttons = HBoxContainer.new()
+	var delete_buttons = BoxContainer.new()
 	delete_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	delete_buttons.add_theme_constant_override("separation", 8)
 	delete_box.add_child(delete_buttons)
@@ -295,3 +298,4 @@ static func _build_delete_confirmation(host) -> void:
 	UiStyles.style_button(host, delete_cancel_button, "neutral")
 	delete_cancel_button.pressed.connect(host._cancel_delete_slot)
 	delete_buttons.add_child(delete_cancel_button)
+	host.title_screen_view.bind_buttons(host, delete_buttons)

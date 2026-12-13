@@ -1,55 +1,94 @@
 extends RefCounted
 class_name TitleScreenView
 
+var button_rows: Array[BoxContainer] = []
+
+func bind_buttons(host, row: BoxContainer) -> void:
+	button_rows.append(row)
+	for button in row.get_children():
+		button.set_meta("desktop_minimum", button.custom_minimum_size)
+		host.card_touch.watch(button)
+
 func apply_responsive_layout(host) -> void:
 	if host.title_layout == null:
 		return
-	var landscape = host.get_viewport_rect().size.x > host.get_viewport_rect().size.y
+	var size = host.get_viewport_rect().size
+	var landscape = size.x > size.y
+	var pixels = maxf(320.0, host.get_window().size.x) / size.x
+	# Leave the old New Game hit area over the notice, above both modes.
+	# A second tap in the same place must not replace an existing run.
+	var prompt_center = size.y * 0.62
+	var top = minf(size.y * 0.39, prompt_center - 136.0 / pixels)
 	if host.title_version_label != null:
-		host.title_version_label.anchor_left = 1.0
-		host.title_version_label.anchor_right = 1.0
-		host.title_version_label.offset_left = -132
-		host.title_version_label.offset_top = 28 if landscape else 39
-		host.title_version_label.offset_right = -28
-		host.title_version_label.offset_bottom = 61 if landscape else 72
+		var version = host.title_version_label
+		version.anchor_left = 1.0
+		version.anchor_right = 1.0
+		version.offset_left = -132 if landscape else -110.0 / pixels
+		version.offset_top = 28 if landscape else 12.0 / pixels
+		version.offset_right = -28 if landscape else -14.0 / pixels
+		version.offset_bottom = 61 if landscape else 34.0 / pixels
+		_font(host, version, 22 if landscape else 11.0 / pixels)
 	if host.title_logo_rect != null:
-		host.title_logo_rect.anchor_left = 0.20 if landscape else 0.08
-		host.title_logo_rect.anchor_right = 0.80 if landscape else 0.92
-		host.title_logo_rect.offset_left = 0
-		host.title_logo_rect.offset_top = 170 if landscape else 445
-		host.title_logo_rect.offset_right = 0
-		host.title_logo_rect.offset_bottom = 340 if landscape else 585
+		var logo = host.title_logo_rect
+		logo.anchor_left = 0.20 if landscape else 0.08
+		logo.anchor_right = 0.80 if landscape else 0.92
+		logo.offset_left = 0
+		logo.offset_top = 170 if landscape else size.y * 0.12
+		logo.offset_right = 0
+		logo.offset_bottom = 340 if landscape else size.y * 0.25
 	if host.title_button_row != null:
-		host.title_button_row.anchor_left = 0.20 if landscape else 0.0
-		host.title_button_row.anchor_right = 0.80 if landscape else 1.0
-		host.title_button_row.offset_left = 0 if landscape else 18
-		host.title_button_row.offset_top = 535 if landscape else 905
-		host.title_button_row.offset_right = 0 if landscape else -18
-		host.title_button_row.offset_bottom = 596 if landscape else 966
+		var menu = host.title_button_row
+		menu.anchor_left = 0.20 if landscape else 0.11
+		menu.anchor_right = 1.0 - menu.anchor_left
+		menu.offset_left = 0
+		menu.offset_top = 535 if landscape else top
+		menu.offset_right = 0
+		menu.offset_bottom = 596 if landscape else top
 	if host.title_status_label != null:
-		host.title_status_label.anchor_left = 0.20 if landscape else 0.0
-		host.title_status_label.anchor_right = 0.80 if landscape else 1.0
-		host.title_status_label.offset_left = 0 if landscape else 32
-		host.title_status_label.offset_top = 500 if landscape else 856
-		host.title_status_label.offset_right = 0 if landscape else -32
-		host.title_status_label.offset_bottom = 530 if landscape else 890
+		var notice = host.title_status_label
+		notice.anchor_left = 0.20 if landscape else 0.05
+		notice.anchor_right = 1.0 - notice.anchor_left
+		notice.grow_vertical = Control.GROW_DIRECTION_END if landscape else Control.GROW_DIRECTION_BEGIN
+		notice.offset_left = 0
+		notice.offset_right = 0
+		notice.offset_top = 500 if landscape else top - 10.0 / pixels
+		notice.offset_bottom = 530 if landscape else top - 10.0 / pixels
+		_font(host, notice, 14 if landscape else 13.0 / pixels)
 	if host.achievements_grid != null:
 		host.achievements_grid.columns = 5 if landscape else 2
 	for button in host.achievement_buttons:
 		if button != null:
 			button.custom_minimum_size = Vector2(128 if landscape else 142, 108)
-	for dialog_panel in [host.tutorial_prompt_panel, host.delete_confirm_panel]:
-		if dialog_panel == null:
+	for row in button_rows:
+		var menu = row == host.title_button_row
+		row.vertical = not landscape
+		row.add_theme_constant_override("separation", (16 if menu else 8) if landscape else ceili(9.0 / pixels))
+		for button in row.get_children():
+			var height = 58.0 if button.text.contains("\n") else 48.0
+			button.custom_minimum_size = button.get_meta("desktop_minimum") if landscape else Vector2(0, ceilf(height / pixels))
+			button.alignment = HORIZONTAL_ALIGNMENT_LEFT if landscape else HORIZONTAL_ALIGNMENT_CENTER
+			button.autowrap_mode = TextServer.AUTOWRAP_OFF if landscape else TextServer.AUTOWRAP_WORD_SMART
+			var points = (20 if menu else 12) if landscape else (16.0 if menu else 13.5) / pixels
+			_font(host, button, points)
+	for panel in [host.tutorial_prompt_panel, host.delete_confirm_panel, host.run_mode_prompt_panel]:
+		if panel == null:
 			continue
-		dialog_panel.anchor_left = 0.22 if landscape else 0.08
-		dialog_panel.anchor_right = 0.78 if landscape else 0.92
-		dialog_panel.offset_top = 365 if landscape else 988
-		dialog_panel.offset_bottom = 515 if landscape else 1118
-	if host.run_mode_prompt_panel != null:
-		host.run_mode_prompt_panel.anchor_left = 0.18 if landscape else 0.05
-		host.run_mode_prompt_panel.anchor_right = 0.82 if landscape else 0.95
-		host.run_mode_prompt_panel.offset_top = 345 if landscape else 970
-		host.run_mode_prompt_panel.offset_bottom = 535 if landscape else 1195
+		var mode = panel == host.run_mode_prompt_panel
+		# Grow around the center so multi-line save notices and larger fonts
+		# can expand the dialog without pushing Cancel off the screen.
+		panel.grow_vertical = Control.GROW_DIRECTION_END if landscape else Control.GROW_DIRECTION_BOTH
+		panel.anchor_left = (0.18 if mode else 0.22) if landscape else 0.05
+		panel.anchor_right = 1.0 - panel.anchor_left
+		panel.offset_top = (345 if mode else 365) if landscape else prompt_center
+		panel.offset_bottom = (535 if mode else 515) if landscape else prompt_center
+	for label in [host.tutorial_prompt_label, host.delete_confirm_label, host.run_mode_prompt_label]:
+		if label != null:
+			label.custom_minimum_size.y = 0 if landscape else ceilf(56.0 / pixels)
+			_font(host, label, 16 if landscape else 14.0 / pixels)
+
+func _font(host, control: Control, size: float) -> void:
+	control.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS.font_size, roundi(size))
+	host._apply_accessibility_to_node(control, float(host.settings.get("text_scale", 1.0)))
 
 func refresh(host) -> void:
 	host._apply_title_progress_visuals()
