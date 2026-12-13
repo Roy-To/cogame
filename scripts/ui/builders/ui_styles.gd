@@ -1,34 +1,27 @@
 extends RefCounted
 
-static func style_day_action_icon_button(host, button: Button, disabled_state: bool, used_state: bool, environment_hotspot: bool = false) -> void:
-	var normal = StyleBoxFlat.new()
-	normal.bg_color = Color(0, 0, 0, 0)
-	normal.border_color = Color(0, 0, 0, 0)
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(0 if host._pixel_art_prototype_enabled() else 14)
-	normal.content_margin_left = 10
-	normal.content_margin_right = 10
-	normal.content_margin_top = 10
-	normal.content_margin_bottom = 10
-	button.add_theme_stylebox_override("normal", normal)
-	var hover = normal.duplicate()
-	hover.bg_color = Color(0, 0, 0, 0) if disabled_state or used_state else Color("102d38", 0.25) if environment_hotspot else Color("f4f1ea", 0.08)
-	hover.border_color = Color(0, 0, 0, 0) if disabled_state or used_state or not environment_hotspot else Color("6ccbd2", 0.72)
+static func style_day_landmark(host, button: Button) -> void:
+	var empty = StyleBoxEmpty.new()
+	button.add_theme_stylebox_override("normal", empty)
+	button.add_theme_stylebox_override("disabled", empty)
+	var hover = StyleBoxFlat.new()
+	hover.bg_color = Color("102d38", 0.45)
+	hover.border_color = Color("6ccbd2", 0.9)
+	hover.set_border_width_all(2)
+	hover.set_corner_radius_all(0 if host._pixel_art_prototype_enabled() else 14)
 	button.add_theme_stylebox_override("hover", hover)
-	var pressed = normal.duplicate()
-	pressed.bg_color = Color(0, 0, 0, 0) if disabled_state or used_state else Color("16414b", 0.36) if environment_hotspot else Color("f4f1ea", 0.13)
-	pressed.border_color = Color(0, 0, 0, 0) if disabled_state or used_state or not environment_hotspot else Color("85e1e5", 0.86)
+	button.add_theme_stylebox_override("focus", hover)
+	var pressed = hover.duplicate()
+	pressed.bg_color = Color("16414b", 0.65)
 	button.add_theme_stylebox_override("pressed", pressed)
-	var disabled = normal.duplicate()
-	disabled.bg_color = Color(0, 0, 0, 0)
-	disabled.border_color = Color(0, 0, 0, 0)
-	button.add_theme_stylebox_override("disabled", disabled)
-	button.add_theme_color_override("font_color", Color(0, 0, 0, 0) if environment_hotspot else host.TEXT_MAIN)
-	button.add_theme_color_override("font_hover_color", host.TEXT_MAIN)
+	button.add_theme_color_override("font_color", Color("9cfff4"))
+	button.add_theme_color_override("font_hover_color", host.GOLD)
+	button.add_theme_color_override("font_focus_color", host.GOLD)
 	button.add_theme_color_override("font_pressed_color", host.TEXT_MAIN)
-	button.add_theme_color_override("font_disabled_color", Color(0, 0, 0, 0) if environment_hotspot else host.TEXT_MUTE)
-	button.add_theme_constant_override("outline_size", 0)
-	button.add_theme_font_size_override("font_size", 18 if environment_hotspot else 20)
+	button.add_theme_color_override("font_disabled_color", Color("c0c7cf"))
+	button.add_theme_color_override("font_outline_color", Color("040b13"))
+	button.add_theme_constant_override("outline_size", 6)
+	button.add_theme_font_size_override("font_size", 22)
 
 static func style_battle_enemy_button(host, button: Button, selected: bool, disabled_state: bool) -> void:
 	var landscape_sprite = host._use_landscape_pixel_battle()

@@ -55,6 +55,8 @@ func _run_check(scene) -> void:
 		if scene.deck_overlay.visible:
 			_fail("%s overlay return button did not close the overlay" % pile_kind)
 			return
+	scene.queue_free()
+	await create_timer(0.25).timeout
 	print("DECK_OVERLAY_INTERACTION_OK")
 	quit()
 

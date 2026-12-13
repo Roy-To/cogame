@@ -43,6 +43,9 @@ static func build_title_overlay(host) -> void:
 	host.title_status_label.offset_bottom = 890
 	host.title_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	host.title_status_label.modulate = Color("e7f5ff")
+	host.title_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	host.title_status_label.add_theme_color_override("font_outline_color", Color("081321"))
+	host.title_status_label.add_theme_constant_override("outline_size", 5)
 	host.title_status_label.add_theme_font_size_override("font_size", 14)
 	host.title_layout.add_child(host.title_status_label)
 
@@ -227,8 +230,8 @@ static func _build_run_mode_prompt(host) -> void:
 	mode_box.add_child(mode_buttons)
 
 	var normal_button = Button.new()
-	normal_button.text = "Normal（推奨）\n短い夜・敵HP-15%・翌日全回復"
-	normal_button.tooltip_text = "短い夜ルート。敵のHPは15%低く、敵の攻撃は標準で、翌日はHPが全回復します。"
+	normal_button.text = "Normal（推奨）\n短い夜・敵HP軽減・翌日全回復"
+	normal_button.tooltip_text = "短い夜ルート。通常の敵のHPは15%低くなります。2日目のボス戦はさらに5%軽減。敵の攻撃は標準で、翌日はHPが全回復します。"
 	normal_button.custom_minimum_size = Vector2(260, 64)
 	normal_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiStyles.style_button(host, normal_button, "memory")

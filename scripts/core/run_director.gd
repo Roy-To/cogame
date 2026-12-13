@@ -1,6 +1,8 @@
 extends RefCounted
 class_name RunDirector
 
+signal save_completed(success: bool)
+
 const BattleEngineClass = preload("res://scripts/core/battle_engine.gd")
 
 const DataStoreClass = preload("res://scripts/core/data_store.gd")
@@ -138,7 +140,9 @@ func save_run() -> bool:
 		"run": run_payload,
 		"meta": _build_save_meta(run_payload)
 	}
-	return save_manager.save_game(payload)
+	var saved = save_manager.save_game(payload)
+	save_completed.emit(saved)
+	return saved
 
 func _build_save_meta(run_payload: Dictionary) -> Dictionary:
 	return {
@@ -1593,8 +1597,7 @@ func _handle_defeat(source: String) -> void:
 			ending_service.finish_instant_ending(str(data.ending_rules.get("loop1_fixed", "ed_hospital")), "白い天井が近づいた。")
 			return
 		state.mp = maxi(0, state.mp)
-		state.day += 1
-		_start_new_day()
+		_finish_night()
 		return
 	if state.retire_count >= 3 and state.distortion < int(_ensure_dict(data.ending_rules.get("distortion", {})).get("fiction_min", 10)):
 		ending_service.finish_instant_ending("ed_bad1", "沈む前に、夜がそこで途切れた。")
@@ -1606,8 +1609,7 @@ func _handle_defeat(source: String) -> void:
 	if state.day >= RunStateClass.MAX_DAY:
 		ending_service.finish_instant_ending("ed_bad2", "Day7の底へ届く前に、夜が閉じた。")
 		return
-	state.day += 1
-	_start_new_day()
+	_finish_night()
 
 func _finish_instant_ending(ending_id: String, message: String) -> void:
 	ending_service.finish_instant_ending(ending_id, message)

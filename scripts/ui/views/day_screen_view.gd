@@ -26,22 +26,50 @@ func render(host) -> void:
 			button.visible = false
 			continue
 		var item = host._ensure_dict(host.current_actions[i])
-		var label = str(item.get("label", "行動"))
-		var label_lines = label.split("\n", false)
-		var visual = host._ensure_dict(host.mobile_day_button_visuals[i])
-		var environment_hotspot = true
-		visual["root"].visible = not environment_hotspot
-		visual["label"].visible = not environment_hotspot
-		visual["label"].text = label_lines[0] if not label_lines.is_empty() else label
-		visual["icon"].texture = null if environment_hotspot else host._action_button_texture(item)
-		button.text = label_lines[0] if environment_hotspot and not label_lines.is_empty() else label if environment_hotspot else ""
+		var title = str(item.get("label", "行動")).get_slice("\n", 0)
 		button.tooltip_text = str(item.get("tooltip", ""))
 		button.disabled = bool(item.get("disabled", false))
 		button.visible = true
-		var used = host.state.day_actions_used.has(str(item.get("arg", "")))
-		host._style_day_action_icon_button(button, button.disabled, used, environment_hotspot)
-		visual["icon"].modulate = Color(1, 1, 1, 0.42 if button.disabled or used else 1.0)
-		visual["label"].modulate = Color(1, 1, 1, 0.58 if button.disabled or used else 1.0)
-		button.modulate = Color.WHITE
+		if host.state.day_actions_used.has(str(item.get("arg", ""))):
+			button.text = "%s\n選択済み" % title
+		elif button.disabled:
+			button.text = "%s\n未解放" % title
+		else:
+			button.text = "◆ %s" % title
 	if host.mobile_day_message_text != null:
 		host.mobile_day_message_text.text = host._mobile_day_message()
+
+# Both maps use the same left-to-right action order. Keep each target within
+# its landmark's horizontal extent in the original 320-pixel artwork.
+const HOME_EDGES = [0, 68, 131, 213, 263, 320]
+const WARD_EDGES = [0, 65, 126, 194, 258, 320]
+
+func layout(host) -> void:
+	var landscape = host._use_landscape_pixel_day()
+	var panel_size = host.mobile_day_panel.size
+	if panel_size.x <= 0 or panel_size.y <= 0:
+		return
+	var map_bounds = Rect2(0, 0, panel_size.x, 790)
+	var message_bounds = Rect2(0, 792, panel_size.x, 208)
+	if landscape:
+		var hud = host.landscape_day_hud.get("panel")
+		if hud != null:
+			hud.position = Vector2(8, 8)
+			hud.size = Vector2(panel_size.x - 16, 84)
+		var top = hud.position.y + hud.size.y if hud != null else 92.0
+		message_bounds = Rect2(8, panel_size.y - 150, panel_size.x - 16, 142)
+		map_bounds = Rect2(8, top, panel_size.x - 16, maxf(0, message_bounds.position.y - top - 8))
+	for map in [host.mobile_day_home_map_rect, host.mobile_day_map_rect]:
+		map.anchor_right = 0
+		map.position = map_bounds.position
+		map.size = map_bounds.size
+	host.mobile_day_message_panel.anchor_right = 0
+	host.mobile_day_message_panel.position = message_bounds.position
+	host.mobile_day_message_panel.size = message_bounds.size
+	var edges = WARD_EDGES if host._is_loop2_plus() else HOME_EDGES
+	for i in range(host.mobile_day_buttons.size()):
+		var button = host.mobile_day_buttons[i]
+		var left = map_bounds.size.x * edges[i] / 320.0
+		var right = map_bounds.size.x * edges[i + 1] / 320.0
+		button.position = map_bounds.position + Vector2(left + 2, map_bounds.size.y * 0.12)
+		button.size = Vector2(maxf(0, right - left - 4), map_bounds.size.y * 0.76)

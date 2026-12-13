@@ -33,27 +33,16 @@ static func build_mobile_day_panel(host) -> void:
 	host.mobile_day_map_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	host.mobile_day_panel.add_child(host.mobile_day_map_rect)
 
-	var positions = [
-		Vector2(226, 270),
-		Vector2(518, 240),
-		Vector2(372, 410),
-		Vector2(242, 598),
-		Vector2(502, 610)
-	]
 	for i in range(5):
 		var button = Button.new()
 		button.visible = false
-		button.custom_minimum_size = Vector2(176, 168)
-		button.size = Vector2(176, 168)
-		button.position = positions[i]
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.z_index = 2
 		button.pressed.connect(host._on_mobile_day_action_pressed.bind(i))
-		UiStyles.style_day_action_icon_button(host, button, false, false)
+		UiStyles.style_day_landmark(host, button)
 		host.mobile_day_panel.add_child(button)
 		host.mobile_day_buttons.append(button)
-		host.mobile_day_button_visuals.append(UiWidgets.build_icon_button_content(host, button, 132, 138, host.TEXT_MAIN, Color("07121d", 0.52)))
 
 	host.mobile_day_message_panel = PanelContainer.new()
 	host.mobile_day_message_panel.anchor_left = 0.0

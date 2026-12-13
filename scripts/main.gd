@@ -34,6 +34,8 @@ const RunHistoryPresenterClass = preload("res://scripts/ui/presenters/run_histor
 const TitleSlotPresenterClass = preload("res://scripts/ui/presenters/title_slot_presenter.gd")
 const CardCopyPresenterClass = preload("res://scripts/ui/presenters/card_copy_presenter.gd")
 const DesktopBattleRendererClass = preload("res://scripts/ui/battle/desktop_battle_renderer.gd")
+const DeckControllerClass = preload("res://scripts/ui/deck_controller.gd")
+const BattleFeedbackClass = preload("res://scripts/ui/battle/battle_feedback.gd")
 const MobileBattleRendererClass = preload("res://scripts/ui/battle/mobile_battle_renderer.gd")
 
 const BG_BASE = Color("09111d")
@@ -47,8 +49,6 @@ const GOLD = Color("e8b968")
 const TEAL = Color("79d2be")
 const RED = Color("d36b62")
 const BLUE = Color("6ca2ff")
-const COMBAT_ATTACK_FLASH = Color("ff4f5e")
-const COMBAT_BLOCK_FLASH = Color("4acfff")
 const NIGHT_ROUTE_PASSED_COLOR = Color("62c9bd", 0.78)
 const NIGHT_ROUTE_FUTURE_COLOR = Color("c9c1ad", 0.46)
 const NIGHT_ROUTE_AVAILABLE_COLOR = Color("f2c96f", 1.0)
@@ -56,10 +56,6 @@ const NIGHT_NODE_CURRENT_COLOR = Color("77e6ff", 1.0)
 const NIGHT_NODE_PASSED_COLOR = Color("70b9b0", 0.68)
 const NIGHT_NODE_FUTURE_COLOR = Color("d0c8b5", 0.66)
 const NIGHT_NODE_AVAILABLE_COLOR = Color("e2bd6c", 0.96)
-const ENEMY_ATTACK_ANTICIPATION_SECONDS = 0.36
-const ENEMY_ATTACK_RECOVERY_SECONDS = 0.34
-const ENEMY_ATTACK_WINDUP_DISTANCE = 10.0
-const ENEMY_ATTACK_LUNGE_DISTANCE = 52.0
 const SLOT_COLORS = [Color("87d6c4"), Color("f4c96b"), Color("ee8a72")]
 const DISTORTION_ICON_MAX_LEVEL = 10
 const DISTORTION_ICON_PATH = "res://assets/icons/memory/distortion_%02d.png"
@@ -106,7 +102,13 @@ const MOBILE_NIGHT_NODE_SIZE = Vector2(140, 126)
 const MOBILE_NIGHT_NODE_ICON_SIZE = 80
 const MOBILE_NIGHT_NODE_ICON_TOP = 6
 const ACHIEVEMENT_HINT_UNLOCK_LOOPS = 3
-const ACCESSIBILITY_FONT_SIZE_KEYS = ["font_size", "normal_font_size", "bold_font_size", "italics_font_size", "mono_font_size"]
+const ACCESSIBILITY_FONT_SIZE_KEYS = {
+	"font_size": &"accessibility_base_font_size",
+	"normal_font_size": &"accessibility_base_normal_font_size",
+	"bold_font_size": &"accessibility_base_bold_font_size",
+	"italics_font_size": &"accessibility_base_italics_font_size",
+	"mono_font_size": &"accessibility_base_mono_font_size",
+}
 const ACHIEVEMENTS = [
 	{
 		"id": "tutorial_clear",
@@ -199,12 +201,21 @@ var run_history_presenter = RunHistoryPresenterClass.new()
 var title_slot_presenter = TitleSlotPresenterClass.new()
 var card_copy_presenter = CardCopyPresenterClass.new()
 var desktop_battle_renderer = DesktopBattleRendererClass.new()
+var deck_controller = DeckControllerClass.new(self)
+var battle_feedback = BattleFeedbackClass.new(self)
 var mobile_battle_renderer = MobileBattleRendererClass.new()
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
 var state = null
-var director = null
+var save_retry_button: Button
+var director = null:
+	set(value):
+		if director != null:
+			director.save_completed.disconnect(_on_save_completed)
+		director = value
+		if director != null:
+			director.save_completed.connect(_on_save_completed)
 var session_active = false
 var selected_slot = SaveManagerClass.DEFAULT_SLOT
 var pending_tutorial_slot = SaveManagerClass.DEFAULT_SLOT
@@ -271,6 +282,9 @@ var config_tutorial_replay_button
 var config_tutorial_skip_button
 var config_tutorial_skip_confirm_panel
 var config_tutorial_skip_confirm_label
+var config_tutorial_confirm_button: Button
+var config_tutorial_cancel_button: Button
+var pending_tutorial_replay = false
 var slot_cards = []
 var ambient_nodes = []
 var reveal_nodes = []
@@ -340,32 +354,20 @@ var deck_preview_upgrade_arrow
 var deck_preview_close_button
 var deck_preview_delete_button
 var deck_preview_reward_button
-var deck_delete_mode = false
-var deck_upgrade_mode = false
 var deck_overlay_source = "deck"
-var deck_delete_selected_choice = -1
-var deck_upgrade_selected_choice = -1
 var card_reward_preview_choice = -1
 var deck_preview_text_scroll_active = false
-var deck_preview_text_scroll_start_pointer = Vector2.ZERO
-var deck_preview_text_scroll_start_value = 0.0
 var debug_toggle_button
 var debug_defeat_enemy_button
 var debug_mode_enabled = false
 var last_screen_layout_kind = ""
-var observed_backflow_serial = -1
 var backflow_alert_panel
 var backflow_alert_label
-var backflow_alert_generation = 0
 var book_completion_alert_panel
 var book_completion_alert_label
 var book_completion_alert_generation = 0
 var observed_completed_books = []
 var observed_completed_books_initialized = false
-var observed_block_absorb_serial = -1
-var observed_hp_damage_serial = -1
-var observed_enemy_attack_effect_serial = -1
-var observed_enemy_defeat_effect_serial = -1
 
 var hp_metric = {}
 var st_metric = {}
@@ -417,7 +419,6 @@ var mobile_day_panel
 var mobile_day_home_map_rect
 var mobile_day_map_rect
 var mobile_day_buttons = []
-var mobile_day_button_visuals = []
 var mobile_day_message_panel
 var mobile_day_message_text
 var landscape_day_hud = {}
@@ -636,7 +637,7 @@ func _play_audio_after_action(before: Dictionary, command: String = "") -> void:
 			_play_se("se_heal", -1.0, 0.02)
 		if int(state.battle.get("player_block", 0)) > int(before.get("block", 0)):
 			_play_se("se_block_gain", -2.0, 0.02)
-			_flash_combat_item(_player_block_flash_target(), COMBAT_BLOCK_FLASH)
+			battle_feedback.flash_player_block()
 		if command == "battle_end_turn":
 			_queue_se("se_card_draw", 0.38, -3.0, 0.03)
 	if int(state.mp) > int(before.get("mp", state.mp)):
@@ -648,6 +649,8 @@ func _notification(what: int) -> void:
 			director.save_run()
 	elif what == NOTIFICATION_RESIZED:
 		_apply_screen_layout()
+		if state != null and state.phase == "day":
+			_render_mobile_day_actions()
 		_apply_title_responsive_layout()
 
 func _process(delta: float) -> void:
@@ -728,6 +731,24 @@ func _build_ui() -> void:
 	TitleBuilder.build_title_overlay(self)
 	ConfigBuilder.build_config_panel(self)
 	OverlayBuilder.build_tutorial_overlay(self)
+	save_retry_button = Button.new()
+	save_retry_button.text = "未保存　保存に失敗しました　｜　再試行"
+	save_retry_button.tooltip_text = "現在の進行をもう一度保存します。"
+	save_retry_button.custom_minimum_size = Vector2(0, 48)
+	save_retry_button.z_index = 300
+	save_retry_button.hide()
+	_style_button(save_retry_button, "danger")
+	add_child(save_retry_button)
+	save_retry_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
+	save_retry_button.pressed.connect(_retry_save)
+
+func _on_save_completed(success: bool) -> void:
+	if is_inside_tree() and is_instance_valid(save_retry_button):
+		save_retry_button.visible = not success
+
+func _retry_save() -> void:
+	if session_active and director != null:
+		director.save_run()
 
 func _show_relic_detail_popup(relic_id: String) -> void:
 	if relic_detail_overlay == null or director == null:
@@ -758,374 +779,38 @@ func _relic_rarity_label(rarity: String) -> String:
 		"memory": "MEMORY / 記憶",
 	}.get(rarity, rarity.to_upper())
 
-func _show_deck_overlay() -> void:
-	if state == null or deck_overlay == null:
-		return
-	_play_se("se_ui_panel_open", -3.0, 0.02)
-	deck_overlay_source = "deck"
-	_restore_deck_preview_parent()
-	if state.phase == "card_delete":
-		_show_card_delete_overlay()
-		return
-	if state.phase == "card_upgrade":
-		_show_card_upgrade_overlay()
-		return
-	deck_delete_mode = false
-	deck_upgrade_mode = false
-	deck_delete_selected_choice = -1
-	deck_upgrade_selected_choice = -1
-	_rebuild_deck_overlay()
-	deck_preview_overlay.visible = false
-	deck_overlay.move_to_front()
-	deck_overlay.visible = true
-	_update_deck_button_state()
-
 func _hide_deck_overlay() -> void:
-	if deck_overlay != null and deck_overlay.visible:
-		_play_se("se_ui_cancel", -3.0, 0.02)
-	deck_preview_text_scroll_active = false
-	if deck_preview_overlay != null:
-		deck_preview_overlay.visible = false
-	if deck_overlay != null:
-		deck_overlay.visible = false
-	deck_delete_mode = false
-	deck_upgrade_mode = false
-	deck_overlay_source = "deck"
-	deck_delete_selected_choice = -1
-	deck_upgrade_selected_choice = -1
-	card_reward_preview_choice = -1
-	_update_deck_button_state()
-
-func _on_deck_button_pressed() -> void:
-	if deck_overlay != null and deck_overlay.visible and deck_overlay_source == "deck":
-		_on_deck_overlay_close_pressed()
-		return
-	_show_deck_overlay()
-
-func _on_battle_pile_button_pressed(pile_kind: String) -> void:
-	if state == null or state.phase != "battle" or pile_kind not in ["draw", "discard", "exhaust"]:
-		return
-	if deck_overlay != null and deck_overlay.visible and deck_overlay_source == pile_kind:
-		_on_deck_overlay_close_pressed()
-		return
-	deck_overlay_source = pile_kind
-	deck_delete_mode = false
-	deck_upgrade_mode = false
-	deck_delete_selected_choice = -1
-	deck_upgrade_selected_choice = -1
-	_restore_deck_preview_parent()
-	_rebuild_deck_overlay()
-	deck_preview_overlay.visible = false
-	deck_overlay.move_to_front()
-	deck_overlay.visible = true
-	_update_deck_button_state()
-
-func _update_deck_button_state() -> void:
-	if deck_button == null:
-		return
-	deck_button.text = "デッキ"
-	deck_button.tooltip_text = "現在保有しているカードを見る"
-	deck_button.visible = state == null or state.phase != "battle"
-	_style_button(deck_button, "memory")
-	if discard_pile_button != null:
-		discard_pile_button.visible = false
-		_style_button(discard_pile_button, "neutral")
-	if exhaust_pile_button != null:
-		exhaust_pile_button.visible = false
-		_style_button(exhaust_pile_button, "danger")
-
-func _battle_pile_cards(pile_kind: String) -> Array:
-	if state == null or state.phase != "battle" or typeof(state.battle) != TYPE_DICTIONARY:
-		return []
-	var pile_key = "draw_pile" if pile_kind == "draw" else ("exhaust_pile" if pile_kind == "exhaust" else "discard_pile")
-	return _ensure_array(state.battle.get(pile_key, []))
-
-func _on_deck_overlay_close_pressed() -> void:
-	if deck_delete_mode and director != null and state != null and state.phase == "card_delete":
-		_execute_phase_command({"cmd": "cancel_delete"})
-		director.save_run()
-		_hide_deck_overlay()
-		_refresh_ui()
-		return
-	if deck_upgrade_mode and director != null and state != null and state.phase == "card_upgrade":
-		_execute_phase_command({"cmd": "cancel_upgrade"})
-		director.save_run()
-		_hide_deck_overlay()
-		_refresh_ui()
-		return
-	_hide_deck_overlay()
-
-func _show_card_delete_overlay() -> void:
-	if state == null or state.phase != "card_delete":
-		return
-	deck_overlay_source = "deck"
-	deck_delete_mode = true
-	deck_upgrade_mode = false
-	deck_delete_selected_choice = -1
-	deck_upgrade_selected_choice = -1
-	_rebuild_deck_overlay()
-	deck_preview_overlay.visible = false
-	deck_overlay.move_to_front()
-	deck_overlay.visible = true
-	_update_deck_button_state()
-
-func _show_card_upgrade_overlay() -> void:
-	if state == null or state.phase != "card_upgrade":
-		return
-	deck_overlay_source = "deck"
-	deck_delete_mode = false
-	deck_upgrade_mode = true
-	deck_delete_selected_choice = -1
-	deck_upgrade_selected_choice = -1
-	_rebuild_deck_overlay()
-	deck_preview_overlay.visible = false
-	deck_overlay.move_to_front()
-	deck_overlay.visible = true
-	_update_deck_button_state()
-
-func _rebuild_deck_overlay() -> void:
-	for child in deck_canvas.get_children():
-		deck_canvas.remove_child(child)
-		child.queue_free()
-	deck_card_buttons.clear()
-	deck_card_visuals.clear()
-	var cards = []
-	if deck_delete_mode or deck_upgrade_mode:
-		var pending_choices = state.pending_delete_choices if deck_delete_mode else state.pending_upgrade_choices
-		for choice_index in range(pending_choices.size()):
-			var deck_index = int(pending_choices[choice_index])
-			if deck_index < 0 or deck_index >= state.deck.size():
-				continue
-			var choice_card = _ensure_dict(state.deck[deck_index]).duplicate(true)
-			choice_card["_deck_choice_index"] = choice_index
-			cards.append(choice_card)
-	elif deck_overlay_source == "deck":
-		for card_variant in state.deck:
-			cards.append(_ensure_dict(card_variant).duplicate(true))
-	else:
-		for card_variant in _battle_pile_cards(deck_overlay_source):
-			cards.append(_ensure_dict(card_variant).duplicate(true))
-	cards.sort_custom(_deck_card_less)
-	var groups = {}
-	for card_variant in cards:
-		var card = _ensure_dict(card_variant)
-		var cost = int(card.get("cost", -1))
-		if not groups.has(cost):
-			groups[cost] = []
-		groups[cost].append(card)
-	var costs = groups.keys()
-	costs.sort_custom(func(a, b): return _deck_cost_sort_value(int(a)) < _deck_cost_sort_value(int(b)))
-	var card_size = Vector2(180, 240)
-	var column_step = 205.0
-	var overlap_step = card_size.y * 0.5
-	var heading_height = 44.0
-	var max_height = 300.0
-	for column_index in range(costs.size()):
-		var cost = int(costs[column_index])
-		var column_cards = _ensure_array(groups[cost])
-		var x = float(column_index) * column_step
-		var heading = Label.new()
-		heading.position = Vector2(x, 0)
-		heading.size = Vector2(card_size.x, 36)
-		heading.text = "%s COST  (%d枚)" % ["X" if cost < 0 else str(cost), column_cards.size()]
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		heading.add_theme_font_size_override("font_size", 18)
-		heading.add_theme_color_override("font_color", GOLD)
-		deck_canvas.add_child(heading)
-		for card_index in range(column_cards.size()):
-			var card = _ensure_dict(column_cards[card_index])
-			var button = Button.new()
-			button.position = Vector2(x, heading_height + float(card_index) * overlap_step)
-			button.size = card_size
-			button.custom_minimum_size = card_size
-			button.z_index = card_index + 1
-			button.focus_mode = Control.FOCUS_NONE
-			button.tooltip_text = _battle_card_tooltip(card)
-			button.set_meta("deck_card", card.duplicate(true))
-			button.set_meta("deck_cost", cost)
-			button.set_meta("deck_type_order", _deck_card_type_order(str(card.get("type", "skill"))))
-			_style_button(button, _battle_card_tone(card))
-			button.pressed.connect(_show_deck_card_preview.bind(card.duplicate(true), int(card.get("_deck_choice_index", -1))))
-			deck_canvas.add_child(button)
-			var visual = _attach_card_visual(button, false)
-			_render_card_visual(visual, card, false)
-			deck_card_buttons.append(button)
-			deck_card_visuals.append(visual)
-		max_height = maxf(max_height, heading_height + card_size.y + overlap_step * maxf(0.0, float(column_cards.size() - 1)))
-	deck_canvas.custom_minimum_size = Vector2(maxf(620.0, float(costs.size()) * column_step - 25.0), max_height + 12.0)
-	if cards.is_empty():
-		var empty_label = Label.new()
-		empty_label.position = Vector2(0, 54)
-		empty_label.size = Vector2(620, 60)
-		empty_label.text = "強化できるカードはありません。自動で前の画面へ戻ります。" if deck_upgrade_mode else "カードはありません"
-		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_label.add_theme_font_size_override("font_size", 20)
-		empty_label.add_theme_color_override("font_color", TEXT_MUTE)
-		deck_canvas.add_child(empty_label)
-	var source_title = "山札" if deck_overlay_source == "draw" else ("捨て札" if deck_overlay_source == "discard" else ("廃棄札" if deck_overlay_source == "exhaust" else "保有デッキ"))
-	deck_summary_label.text = "削除するカードを選択  %d枚" % cards.size() if deck_delete_mode else ("強化するカードを選択  %d枚" % cards.size() if deck_upgrade_mode else "%s  %d枚" % [source_title, cards.size()])
-	deck_hint_label.text = "カードを選ぶと拡大します。内容を確認してから『このカードを削除』を押してください。" if deck_delete_mode else ("未強化カードから1枚選び、内容を確認して強化してください。キャンセルすると前の画面へ戻ります。" if deck_upgrade_mode else "コスト順。各コスト内は アタック → スキル → パワー。カードを押すと拡大します。")
-	if deck_delete_mode:
-		deck_close_button.text = "削除をやめる"
-		deck_close_button.disabled = false
-	elif deck_upgrade_mode:
-		deck_close_button.text = "キャンセル"
-		deck_close_button.disabled = false
-	elif deck_overlay_source in ["draw", "discard", "exhaust"]:
-		deck_close_button.text = "戦闘へ戻る"
-		deck_close_button.disabled = false
-	else:
-		deck_close_button.text = "閉じる"
-		deck_close_button.disabled = false
-
-func _deck_card_less(a, b) -> bool:
-	var card_a = _ensure_dict(a)
-	var card_b = _ensure_dict(b)
-	var cost_a = _deck_cost_sort_value(int(card_a.get("cost", -1)))
-	var cost_b = _deck_cost_sort_value(int(card_b.get("cost", -1)))
-	if cost_a != cost_b:
-		return cost_a < cost_b
-	var type_a = _deck_card_type_order(str(card_a.get("type", "skill")))
-	var type_b = _deck_card_type_order(str(card_b.get("type", "skill")))
-	if type_a != type_b:
-		return type_a < type_b
-	return str(card_a.get("name", card_a.get("id", ""))) < str(card_b.get("name", card_b.get("id", "")))
-
-func _deck_cost_sort_value(cost: int) -> int:
-	return 999 if cost < 0 else cost
-
-func _deck_card_type_order(card_type: String) -> int:
-	return {"attack": 0, "skill": 1, "power": 2}.get(card_type, 3)
-
-func _show_deck_card_preview(card: Dictionary, deck_choice_index: int = -1) -> void:
-	deck_delete_selected_choice = deck_choice_index if deck_delete_mode else -1
-	deck_upgrade_selected_choice = deck_choice_index if deck_upgrade_mode else -1
-	_configure_deck_preview_comparison(deck_upgrade_mode)
-	_render_card_visual(deck_preview_visual, card, false)
-	deck_preview_visual["cost"].add_theme_font_size_override("font_size", 25)
-	deck_preview_visual["name"].add_theme_font_size_override("font_size", 22)
-	deck_preview_visual["type"].add_theme_font_size_override("font_size", 17)
-	deck_preview_visual["effect"].add_theme_font_size_override("normal_font_size", 19)
-	deck_preview_visual["effect"].scroll_active = true
-	deck_preview_visual["effect"].get_v_scroll_bar().value = 0.0
-	_style_button(deck_preview_card, _battle_card_tone(card))
-	if deck_upgrade_mode and director != null and director.data != null:
-		var upgraded_card = director.data.upgrade_card(card)
-		_render_card_visual(deck_preview_upgrade_visual, upgraded_card, false)
-		deck_preview_upgrade_visual["cost"].add_theme_font_size_override("font_size", 25)
-		deck_preview_upgrade_visual["name"].add_theme_font_size_override("font_size", 22)
-		deck_preview_upgrade_visual["type"].add_theme_font_size_override("font_size", 17)
-		deck_preview_upgrade_visual["effect"].add_theme_font_size_override("normal_font_size", 19)
-		deck_preview_upgrade_visual["effect"].scroll_active = true
-		deck_preview_upgrade_visual["effect"].get_v_scroll_bar().value = 0.0
-		_style_button(deck_preview_upgrade_card, _battle_card_tone(upgraded_card))
-	if deck_preview_delete_button != null:
-		deck_preview_delete_button.visible = (deck_delete_mode and deck_delete_selected_choice >= 0) or (deck_upgrade_mode and deck_upgrade_selected_choice >= 0)
-		var remove_cost = state.pending_shop_remove_cost if state != null else -1
-		deck_preview_delete_button.text = "このカードを強化" if deck_upgrade_mode else ("MP %dでこのカードを削除" % remove_cost if remove_cost > 0 else "このカードを削除")
-		_style_button(deck_preview_delete_button, "shop" if deck_upgrade_mode else "danger")
-	if deck_preview_reward_button != null:
-		deck_preview_reward_button.visible = card_reward_preview_choice >= 0
-	deck_preview_overlay.move_to_front()
-	deck_preview_overlay.visible = true
-
-func _configure_deck_preview_comparison(show_comparison: bool) -> void:
-	if deck_preview_card == null:
-		return
-	deck_preview_card.offset_left = -304 if show_comparison else -140
-	deck_preview_card.offset_top = -187
-	deck_preview_card.offset_right = -24 if show_comparison else 140
-	deck_preview_card.offset_bottom = 187
-	if deck_preview_upgrade_card != null:
-		deck_preview_upgrade_card.visible = show_comparison
-	if deck_preview_before_label != null:
-		deck_preview_before_label.visible = show_comparison
-	if deck_preview_after_label != null:
-		deck_preview_after_label.visible = show_comparison
-	if deck_preview_upgrade_arrow != null:
-		deck_preview_upgrade_arrow.visible = show_comparison
-	if deck_preview_close_button != null:
-		deck_preview_close_button.offset_top = -320 if show_comparison else -245
-		deck_preview_close_button.offset_bottom = -272 if show_comparison else -197
-
-func _hide_deck_card_preview() -> void:
-	deck_preview_text_scroll_active = false
-	_configure_deck_preview_comparison(false)
-	deck_delete_selected_choice = -1
-	deck_upgrade_selected_choice = -1
-	card_reward_preview_choice = -1
-	if deck_preview_delete_button != null:
-		deck_preview_delete_button.visible = false
-	if deck_preview_reward_button != null:
-		deck_preview_reward_button.visible = false
-	deck_preview_overlay.visible = false
-	_restore_deck_preview_parent()
-
-func _restore_deck_preview_parent() -> void:
-	if deck_preview_overlay != null and deck_overlay != null and deck_preview_overlay.get_parent() != deck_overlay:
-		deck_preview_overlay.reparent(deck_overlay, false)
+	deck_controller.hide_deck_overlay()
 
 func _show_card_reward_preview(choice_index: int) -> void:
-	if state == null or state.phase != "card_reward" or choice_index < 0 or choice_index >= state.pending_card_choices.size():
-		return
-	card_reward_preview_choice = choice_index
-	_play_se("se_ui_panel_open", -3.0, 0.02)
-	deck_delete_selected_choice = -1
-	deck_delete_mode = false
-	deck_upgrade_selected_choice = -1
-	deck_upgrade_mode = false
-	if deck_preview_overlay.get_parent() != self:
-		deck_preview_overlay.reparent(self, false)
-	_show_deck_card_preview(_ensure_dict(state.pending_card_choices[choice_index]))
+	deck_controller.show_card_reward_preview(choice_index)
+
+func _show_deck_overlay() -> void:
+	deck_controller.show_deck_overlay()
+
+func _on_deck_button_pressed() -> void:
+	deck_controller.on_deck_button_pressed()
+
+func _on_battle_pile_button_pressed(pile_kind: String) -> void:
+	deck_controller.on_battle_pile_button_pressed(pile_kind)
+
+func _on_deck_overlay_close_pressed() -> void:
+	deck_controller.on_deck_overlay_close_pressed()
+
+func _hide_deck_card_preview() -> void:
+	deck_controller.hide_deck_card_preview()
 
 func _confirm_card_reward_selection() -> void:
-	if director == null or state == null or state.phase != "card_reward" or card_reward_preview_choice < 0:
-		return
-	var choice_index = card_reward_preview_choice
-	_play_se("se_reward_card", -1.0, 0.025)
-	_hide_deck_card_preview()
-	_execute_phase_command({"cmd": "pick_card", "arg": choice_index})
-	director.save_run()
-	_refresh_ui()
+	deck_controller.confirm_card_reward_selection()
 
 func _confirm_deck_delete_selection() -> void:
-	if director == null or state == null:
-		return
-	var choice_index = deck_upgrade_selected_choice if deck_upgrade_mode else deck_delete_selected_choice
-	if deck_upgrade_mode:
-		if state.phase != "card_upgrade" or choice_index < 0:
-			return
-		_play_se("se_card_upgrade", -1.0, 0.02)
-	elif not deck_delete_mode or state.phase != "card_delete" or choice_index < 0:
-		return
-	else:
-		_play_se("se_card_remove", -1.0, 0.02)
-	deck_delete_selected_choice = -1
-	deck_upgrade_selected_choice = -1
-	if deck_upgrade_mode:
-		_execute_phase_command({"cmd": "upgrade_card", "arg": choice_index})
-	else:
-		_execute_phase_command({"cmd": "delete_card", "arg": choice_index})
-	director.save_run()
-	_hide_deck_overlay()
-	_refresh_ui()
+	deck_controller.confirm_deck_delete_selection()
 
 func _on_deck_preview_effect_gui_input(event: InputEvent) -> void:
-	var pressed = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or (event is InputEventScreenTouch and event.pressed)
-	if not pressed:
-		return
-	deck_preview_text_scroll_active = true
-	deck_preview_text_scroll_start_pointer = get_viewport().get_mouse_position()
-	deck_preview_text_scroll_start_value = deck_preview_visual["effect"].get_v_scroll_bar().value
-	deck_preview_visual["effect"].accept_event()
+	deck_controller.on_deck_preview_effect_gui_input(event)
 
 func _update_deck_preview_text_scroll(pointer_position: Vector2) -> void:
-	if deck_preview_visual.is_empty():
-		return
-	var effect = deck_preview_visual.get("effect")
-	if effect == null:
-		return
-	effect.get_v_scroll_bar().value = deck_preview_text_scroll_start_value + deck_preview_text_scroll_start_pointer.y - pointer_position.y
+	deck_controller.update_deck_preview_text_scroll(pointer_position)
 
 func _apply_title_responsive_layout() -> void:
 	title_screen_view.apply_responsive_layout(self)
@@ -1331,9 +1016,6 @@ func _attach_card_visual(button: Button, compact: bool) -> Dictionary:
 func _set_card_visual_rect(control: Control, left: float, top: float, right: float, bottom: float) -> void:
 	CardWidgets.set_card_visual_rect(control, left, top, right, bottom)
 
-func _style_day_action_icon_button(button: Button, disabled_state: bool, used_state: bool, environment_hotspot: bool = false) -> void:
-	UiStyles.style_day_action_icon_button(self, button, disabled_state, used_state, environment_hotspot)
-
 func _style_battle_enemy_button(button: Button, selected: bool, disabled_state: bool) -> void:
 	UiStyles.style_battle_enemy_button(self, button, selected, disabled_state)
 
@@ -1446,6 +1128,7 @@ func _hide_achievements_panel() -> void:
 		return
 	_play_se("se_ui_cancel", -4.0, 0.01)
 	achievements_overlay.visible = false
+	_refresh_title_overlay()
 
 func _refresh_achievements_panel() -> void:
 	var profile = _achievement_profile()
@@ -1599,7 +1282,9 @@ func _save_and_close_config() -> void:
 	config_panel.visible = false
 	config_overlay.visible = false
 	_play_se("se_save_complete", -3.0, 0.02)
-	if title_status_label != null:
+	if not session_active:
+		_refresh_title_overlay()
+	if title_status_label != null and not title_status_label.visible:
 		title_status_label.visible = true
 		title_status_label.text = "設定を保存しました。" if saved else "設定の保存に失敗しました。"
 
@@ -1615,18 +1300,32 @@ func _export_diagnostic_bundle() -> void:
 		config_status_label.text = "診断ZIPを作成できませんでした。（%s）" % str(result.get("error", "unknown"))
 		_play_se("se_ui_locked", -2.0, 0.02)
 
-func _show_skip_tutorial_new_game_confirm() -> void:
-	if config_tutorial_skip_confirm_panel == null:
+func _show_tutorial_change_confirm(replay: bool) -> void:
+	var slot_id = selected_slot if session_active else SaveManagerClass.DEFAULT_SLOT
+	if _blocked_by_newer_save(slot_id, true):
 		return
+	pending_tutorial_replay = replay
+	config_tutorial_confirm_button.text = "再プレイ" if replay else "OK"
+	if replay:
+		config_tutorial_skip_confirm_label.text = "チュートリアルを最初から始めますか？\n現在のランは上書きされます。周回数とED履歴は残ります。"
+	elif save_manager.slot_summary(slot_id).get("is_corrupt", false):
+		config_tutorial_skip_confirm_label.text = "破損した保存データを置き換えて、本番モードを最初から開始しますか？"
+	else:
+		config_tutorial_skip_confirm_label.text = "チュートリアルのロックを解除して、本番モードを最初から開始します。\nチュートリアルのストーリーを完走せずに進めてもよろしいですか？"
 	_play_se("se_ui_panel_open", -3.0, 0.02)
 	config_panel.visible = false
 	config_tutorial_skip_confirm_panel.visible = true
+	config_tutorial_cancel_button.grab_focus()
 
 func _cancel_skip_tutorial_new_game() -> void:
 	if config_tutorial_skip_confirm_panel != null:
 		config_tutorial_skip_confirm_panel.visible = false
 	if config_panel != null:
 		config_panel.visible = true
+		var source = config_tutorial_replay_button if pending_tutorial_replay else config_tutorial_skip_button
+		if source.is_visible_in_tree():
+			source.grab_focus()
+	pending_tutorial_replay = false
 
 func _blocked_by_newer_save(slot_id: int, from_config: bool = false) -> bool:
 	if not save_manager.has_newer_save(slot_id):
@@ -1643,7 +1342,9 @@ func _blocked_by_newer_save(slot_id: int, from_config: bool = false) -> bool:
 		title_status_label.visible = true
 	return true
 
-func _confirm_skip_tutorial_new_game() -> void:
+func _confirm_tutorial_change() -> void:
+	if not config_tutorial_skip_confirm_panel.is_visible_in_tree():
+		return
 	var slot_id = selected_slot if session_active else SaveManagerClass.DEFAULT_SLOT
 	if _blocked_by_newer_save(slot_id, true):
 		return
@@ -1651,38 +1352,16 @@ func _confirm_skip_tutorial_new_game() -> void:
 	settings_manager.save_settings(settings)
 	settings_manager.apply(settings)
 	_apply_accessibility_settings()
-	if config_tutorial_skip_confirm_panel != null:
-		config_tutorial_skip_confirm_panel.visible = false
-	config_panel.visible = false
-	config_overlay.visible = false
-	if session_active and director != null and state != null and director.current_slot() == slot_id:
-		director.unlock_tutorial()
-	else:
+	config_tutorial_skip_confirm_panel.hide()
+	if not session_active or director == null or state == null or director.current_slot() != slot_id:
 		state = RunState.new()
 		director = RunDirector.new()
 		director.setup(state, slot_id, save_manager.has_save(slot_id))
-		director.unlock_tutorial()
-	_enter_game_from_config(slot_id)
-
-func _replay_tutorial_from_config() -> void:
-	var slot_id = selected_slot if session_active else SaveManagerClass.DEFAULT_SLOT
-	if _blocked_by_newer_save(slot_id, true):
-		return
-	settings = _config_from_controls()
-	settings_manager.save_settings(settings)
-	settings_manager.apply(settings)
-	_apply_accessibility_settings()
-	if session_active and director != null and state != null and director.current_slot() == slot_id:
+	if pending_tutorial_replay:
 		director.begin_tutorial_replay()
 	else:
-		state = RunState.new()
-		director = RunDirector.new()
-		if save_manager.has_save(slot_id):
-			director.setup(state, slot_id, true)
-			director.begin_tutorial_replay()
-		else:
-			director.setup(state, slot_id, false)
-			director.begin_new_run(true)
+		director.unlock_tutorial()
+	pending_tutorial_replay = false
 	_enter_game_from_config(slot_id)
 
 func _tutorial_has_been_unlocked() -> bool:
@@ -1723,11 +1402,18 @@ func _apply_accessibility_settings() -> void:
 	if not has_meta("accessibility_default_font_size"):
 		set_meta("accessibility_default_font_size", theme.default_font_size if theme.default_font_size > 0 else 16)
 	var base_default_size = int(get_meta("accessibility_default_font_size", 16))
-	theme.default_font_size = maxi(1, int(round(float(base_default_size) * text_scale)))
+	# Theme writes invalidate every descendant, even when the value is unchanged.
+	var default_size = maxi(1, roundi(base_default_size * text_scale))
+	if theme.default_font_size != default_size:
+		theme.default_font_size = default_size
 	var high_contrast = bool(settings.get("high_contrast", false))
+	var outline_size = 2 if high_contrast else 0
+	var outline_color = Color("000000", 0.96)
 	for control_type in ["Label", "RichTextLabel", "Button", "OptionButton", "CheckBox", "LineEdit"]:
-		theme.set_constant("outline_size", control_type, 2 if high_contrast else 0)
-		theme.set_color("font_outline_color", control_type, Color("000000", 0.96))
+		if not theme.has_constant("outline_size", control_type) or theme.get_constant("outline_size", control_type) != outline_size:
+			theme.set_constant("outline_size", control_type, outline_size)
+		if not theme.has_color("font_outline_color", control_type) or theme.get_color("font_outline_color", control_type) != outline_color:
+			theme.set_color("font_outline_color", control_type, outline_color)
 	_apply_accessibility_to_node(self, text_scale)
 	if background_scrim != null:
 		if high_contrast:
@@ -1741,12 +1427,16 @@ func _apply_accessibility_to_node(node: Node, text_scale: float) -> void:
 	var control = node as Control
 	if control != null:
 		for font_key in ACCESSIBILITY_FONT_SIZE_KEYS:
-			var metadata_key = "accessibility_base_%s" % font_key
-			if control.has_theme_font_size_override(font_key) and not control.has_meta(metadata_key):
+			var metadata_key = ACCESSIBILITY_FONT_SIZE_KEYS[font_key]
+			var has_override = control.has_theme_font_size_override(font_key)
+			if not control.has_meta(metadata_key):
+				if not has_override:
+					continue
 				control.set_meta(metadata_key, control.get_theme_font_size(font_key))
-			if control.has_meta(metadata_key):
-				var base_size = int(control.get_meta(metadata_key, 0))
-				control.add_theme_font_size_override(font_key, maxi(1, int(round(float(base_size) * text_scale))))
+			var base_size = int(control.get_meta(metadata_key))
+			var scaled_size = maxi(1, roundi(base_size * text_scale))
+			if not has_override or control.get_theme_font_size(font_key) != scaled_size:
+				control.add_theme_font_size_override(font_key, scaled_size)
 	for child in node.get_children():
 		_apply_accessibility_to_node(child, text_scale)
 
@@ -1893,6 +1583,8 @@ func _current_energy_for_ui() -> int:
 	return maxi(0, int(state.energy))
 
 func _start_slot(slot_id: int, continue_existing: bool) -> void:
+	if _blocked_by_newer_save(slot_id):
+		return
 	if continue_existing:
 		var summary = save_manager.slot_summary(slot_id)
 		if bool(summary.get("is_corrupt", false)) or not bool(summary.get("has_save", false)):
@@ -1911,6 +1603,8 @@ func _start_single_new_game() -> void:
 
 func _show_run_mode_prompt(slot_id: int) -> void:
 	pending_run_mode_slot = slot_id
+	if _blocked_by_newer_save(slot_id):
+		return
 	if tutorial_prompt_panel != null:
 		tutorial_prompt_panel.visible = false
 	if delete_confirm_panel != null:
@@ -1919,7 +1613,12 @@ func _show_run_mode_prompt(slot_id: int) -> void:
 	if run_mode_prompt_panel == null:
 		_start_slot_with_tutorial(slot_id, false, null, "normal")
 		return
-	if save_manager.has_save(slot_id):
+	var summary = save_manager.slot_summary(slot_id)
+	if summary.get("is_corrupt", false):
+		run_mode_prompt_label.text = "モードを選ぶと破損した保存データを置き換えます。\n取り消す場合はキャンセルを選んでください。"
+	elif summary.get("from_backup", false):
+		run_mode_prompt_label.text = "バックアップの記録を引き継ぎ、ランを最初から始めます。\n現在の続きは失われます。"
+	elif summary.get("has_save", false):
 		run_mode_prompt_label.text = "ランを最初から始めます。現在の続きは消えますが、プロフィール記録は保持されます。\nプレイモードを選択してください。"
 	else:
 		run_mode_prompt_label.text = "新しく始めます。プレイモードを選択してください。"
@@ -2107,7 +1806,7 @@ func _refresh_ui() -> void:
 	game_root.visible = true
 	# Returning to the title is always available; Continue restores this exact autosave.
 	title_button.visible = true
-	_update_deck_button_state()
+	deck_controller.update_deck_button_state()
 	if debug_toggle_button != null:
 		debug_toggle_button.visible = state.phase != "battle"
 		debug_toggle_button.text = "DEBUG: %s" % ("ON" if debug_mode_enabled else "OFF")
@@ -2146,7 +1845,7 @@ func _refresh_ui() -> void:
 	if state.phase == "battle":
 		_set_header_resource_value("block", "B%d" % int(state.battle.get("player_block", 0)))
 	_refresh_header_relics()
-	_refresh_enemy_defeat_effect()
+	battle_feedback.refresh_enemy_defeat_effect()
 
 	_update_metric(hp_metric, state.hp, state.max_hp, "%d / %d" % [state.hp, state.max_hp])
 	var backflow_value_text = "%d / 100  %s" % [state.st, _backflow_cumulative_text()]
@@ -2168,7 +1867,7 @@ func _refresh_ui() -> void:
 	_refresh_battle_panel()
 	_apply_backflow_risk_presentation()
 	_refresh_event_choice_previews()
-	_refresh_backflow_effect()
+	battle_feedback.refresh_backflow_effect()
 	_refresh_book_completion_effect()
 	log_text.text = _visible_log_text()
 	footer_label.text = "Autosave: user://saves/slot_1.json"
@@ -2179,10 +1878,10 @@ func _refresh_ui() -> void:
 	_refresh_input_prompt()
 	call_deferred("_ensure_phase_focus")
 	_sync_bgm_context()
-	_refresh_enemy_attack_effect()
-	_refresh_block_absorb_effect()
-	_refresh_hp_damage_effect()
-	_sync_card_delete_overlay()
+	battle_feedback.refresh_enemy_attack_effect()
+	battle_feedback.refresh_block_absorb_effect()
+	battle_feedback.refresh_hp_damage_effect()
+	deck_controller.sync_card_delete_overlay()
 	_refresh_tutorial_overlay()
 	_try_schedule_seen_event_advance()
 
@@ -2379,16 +2078,6 @@ func _apply_backflow_risk_presentation() -> void:
 			battle_count_label.tooltip_text = tooltip
 			battle_count_label.add_theme_color_override("font_color", color)
 
-func _sync_card_delete_overlay() -> void:
-	if state != null and state.phase == "card_delete":
-		if not deck_delete_mode or deck_overlay == null or not deck_overlay.visible:
-			_show_card_delete_overlay()
-	elif state != null and state.phase == "card_upgrade":
-		if not deck_upgrade_mode or deck_overlay == null or not deck_overlay.visible:
-			_show_card_upgrade_overlay()
-	elif deck_delete_mode or deck_upgrade_mode:
-		_hide_deck_overlay()
-
 func _refresh_header_relics() -> void:
 	if header_relic_section == null or header_relic_flow == null or state == null or director == null:
 		return
@@ -2450,408 +2139,6 @@ func _refresh_header_relic_button_styles() -> void:
 		var relic_id = str(button.get_meta("relic_id", ""))
 		var rarity = str(button.get_meta("rarity", "common"))
 		_style_button(button, "event" if relic_id == header_selected_relic_id else _tone_for_rarity(rarity))
-
-func _refresh_backflow_effect() -> void:
-	if state == null:
-		return
-	if observed_backflow_serial < 0:
-		observed_backflow_serial = state.backflow_trigger_serial
-		return
-	if observed_backflow_serial == state.backflow_trigger_serial:
-		return
-	observed_backflow_serial = state.backflow_trigger_serial
-	if state.phase != "battle":
-		return
-	_play_se("se_backflow_trigger", -1.0)
-	backflow_alert_generation += 1
-	var generation = backflow_alert_generation
-	if backflow_alert_panel != null:
-		backflow_alert_label.text = "逆流発生\n%s" % state.last_backflow_result
-		backflow_alert_panel.modulate = Color.WHITE
-		backflow_alert_panel.visible = true
-	var speed = _animation_speed()
-	for panel in [battle_panel_node, mobile_battle_panel]:
-		if panel != null and panel.visible:
-			if _flash_effects_enabled():
-				panel.modulate = Color("d98cc6")
-				var flash_tween = create_tween()
-				flash_tween.tween_property(panel, "modulate", Color.WHITE, 0.45 / speed)
-			else:
-				panel.modulate = Color.WHITE
-	if not _motion_effects_enabled():
-		get_tree().create_timer(2.0).timeout.connect(_hide_backflow_alert.bind(generation))
-		return
-	var alert_tween = create_tween()
-	alert_tween.tween_interval(1.5 / speed)
-	alert_tween.tween_property(backflow_alert_panel, "modulate:a", 0.0, 0.35 / speed)
-	alert_tween.tween_callback(_hide_backflow_alert.bind(generation))
-
-func _refresh_block_absorb_effect() -> void:
-	if state == null or state.phase != "battle":
-		observed_block_absorb_serial = -1
-		return
-	var serial = int(state.battle.get("block_absorb_serial", 0))
-	if observed_block_absorb_serial < 0 or serial <= 0 or serial < observed_block_absorb_serial:
-		observed_block_absorb_serial = serial
-		return
-	if serial == observed_block_absorb_serial:
-		return
-	observed_block_absorb_serial = serial
-	var flash_target: CanvasItem = null
-	var block_broken = false
-	if str(state.battle.get("last_block_absorb_side", "")) == "enemy":
-		var enemy_index = int(state.battle.get("last_block_absorb_enemy_index", -1))
-		var enemies = _battle_enemies()
-		if enemy_index >= 0 and enemy_index < enemies.size():
-			block_broken = int(_ensure_dict(enemies[enemy_index]).get("block", 0)) <= 0
-			var slot_index = int(_ensure_dict(enemies[enemy_index]).get("slot_index", enemy_index))
-			if slot_index >= 0 and slot_index < mobile_battle_enemy_visuals.size():
-				var block_panel = _ensure_dict(mobile_battle_enemy_visuals[slot_index]).get("block_panel")
-				if block_panel != null and block_panel.visible:
-					flash_target = block_panel
-			if flash_target == null and not _pending_hp_damage_flash_matches("enemy", enemy_index):
-				flash_target = _enemy_flash_target(enemy_index)
-	else:
-		block_broken = int(state.battle.get("player_block", 0)) <= 0
-		if mobile_battle_player_block_panel != null and mobile_battle_player_block_panel.visible:
-			flash_target = mobile_battle_player_block_panel
-		elif not _pending_hp_damage_flash_matches("player", -1):
-			flash_target = _player_flash_target()
-	_flash_combat_item(flash_target, COMBAT_BLOCK_FLASH)
-	if block_broken:
-		_play_se("se_block_break", -2.0, 0.025)
-
-func _refresh_enemy_attack_effect() -> void:
-	if state == null or state.phase != "battle":
-		observed_enemy_attack_effect_serial = -1
-		return
-	var serial = int(state.battle.get("enemy_attack_effect_serial", 0))
-	var pending_now = _ensure_array(state.battle.get("pending_enemy_attack_effects", []))
-	if observed_enemy_attack_effect_serial < 0:
-		observed_enemy_attack_effect_serial = serial
-		if pending_now.is_empty():
-			return
-	elif serial < observed_enemy_attack_effect_serial:
-		observed_enemy_attack_effect_serial = serial
-		return
-	if serial == observed_enemy_attack_effect_serial:
-		if pending_now.is_empty():
-			return
-	else:
-		observed_enemy_attack_effect_serial = serial
-	var effect_queue = _ensure_array(state.battle.get("pending_enemy_attack_effects", [])).duplicate(true)
-	state.battle["pending_enemy_attack_effects"] = []
-	if effect_queue.is_empty():
-		return
-	# The queued sequence owns these impact flashes, so the legacy aggregate flash
-	# must not fire early and hide which enemy launched the attack.
-	observed_block_absorb_serial = int(state.battle.get("block_absorb_serial", 0))
-	observed_hp_damage_serial = int(state.battle.get("hp_damage_serial", 0))
-	_play_enemy_attack_sequence(effect_queue)
-
-func _play_enemy_attack_sequence(effect_queue: Array) -> void:
-	await get_tree().process_frame
-	for effect_variant in effect_queue:
-		await _play_enemy_attack_event(_ensure_dict(effect_variant))
-
-func _play_enemy_attack_event(effect_data: Dictionary) -> void:
-	var source = _enemy_attack_source_target(int(effect_data.get("source_slot_index", -1)))
-	var target = _player_attack_impact_target()
-	if target == null:
-		return
-	var hp_damage = int(effect_data.get("hp_damage", 0))
-	var speed = _animation_speed()
-	if not _motion_effects_enabled():
-		_play_se("se_enemy_attack", -2.0, 0.025)
-		if hp_damage > 0:
-			_play_se("se_hp_damage_player", -1.0, 0.025)
-		elif bool(effect_data.get("block_broken", false)):
-			_play_se("se_block_break", -2.0, 0.025)
-		return
-	if source != null:
-		_flash_combat_item(source, Color("ff9a63"))
-	_play_se("se_enemy_attack", -2.0, 0.025)
-	if source != null:
-		await _play_enemy_attack_lunge(source, target, speed)
-	else:
-		await get_tree().create_timer(ENEMY_ATTACK_ANTICIPATION_SECONDS / speed).timeout
-
-	var impact_color = COMBAT_ATTACK_FLASH if hp_damage > 0 else COMBAT_BLOCK_FLASH
-	_flash_combat_item(target, impact_color)
-	if hp_damage > 0:
-		_play_se("se_hp_damage_player", -1.0, 0.025)
-	elif bool(effect_data.get("block_broken", false)):
-		_play_se("se_block_break", -2.0, 0.025)
-	if source != null:
-		await _recover_enemy_attack_lunge(source, speed)
-	else:
-		await get_tree().create_timer(ENEMY_ATTACK_RECOVERY_SECONDS / speed).timeout
-
-func _play_enemy_attack_lunge(source: Control, target: Control, speed: float) -> void:
-	var origin = source.position
-	source.set_meta("enemy_attack_lunge_origin", origin)
-	var source_center = source.global_position + source.size * 0.5
-	var target_center = target.global_position + target.size * 0.5
-	var attack_direction = source_center.direction_to(target_center)
-	if attack_direction.is_zero_approx():
-		attack_direction = Vector2.DOWN
-	var windup_position = origin - attack_direction * ENEMY_ATTACK_WINDUP_DISTANCE
-	var lunge_position = origin + attack_direction * ENEMY_ATTACK_LUNGE_DISTANCE
-	var windup_seconds = ENEMY_ATTACK_ANTICIPATION_SECONDS * 0.34
-	var lunge_seconds = ENEMY_ATTACK_ANTICIPATION_SECONDS - windup_seconds
-	var lunge_tween = create_tween()
-	lunge_tween.tween_property(source, "position", windup_position, windup_seconds / speed) \
-		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	lunge_tween.tween_property(source, "position", lunge_position, lunge_seconds / speed) \
-		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_IN)
-	await lunge_tween.finished
-
-func _recover_enemy_attack_lunge(source: Control, speed: float) -> void:
-	var origin = source.get_meta("enemy_attack_lunge_origin", source.position) as Vector2
-	var recovery_tween = create_tween()
-	recovery_tween.tween_property(source, "position", origin, ENEMY_ATTACK_RECOVERY_SECONDS / speed) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await recovery_tween.finished
-	source.remove_meta("enemy_attack_lunge_origin")
-
-func _enemy_attack_source_target(slot_index: int) -> Control:
-	if slot_index >= 0 and slot_index < mobile_battle_enemy_buttons.size():
-		var mobile_source = mobile_battle_enemy_buttons[slot_index]
-		if mobile_source.visible:
-			return mobile_source
-	for desktop_button in battle_enemy_slots:
-		if int(desktop_button.get_meta("slot_index", -1)) == slot_index and desktop_button.visible:
-			return desktop_button
-	return null
-
-func _player_attack_impact_target() -> Control:
-	if mobile_battle_player_drop_zone != null and mobile_battle_player_drop_zone.visible:
-		return mobile_battle_player_drop_zone
-	if player_panel_node != null and player_panel_node.visible:
-		return player_panel_node
-	return _player_flash_target() as Control
-
-func _refresh_hp_damage_effect() -> void:
-	if state == null or state.phase != "battle":
-		observed_hp_damage_serial = -1
-		return
-	var serial = int(state.battle.get("hp_damage_serial", 0))
-	if observed_hp_damage_serial < 0 or serial <= 0 or serial < observed_hp_damage_serial:
-		observed_hp_damage_serial = serial
-		return
-	if serial == observed_hp_damage_serial:
-		return
-	observed_hp_damage_serial = serial
-	var damaged_side = str(state.battle.get("last_hp_damage_side", ""))
-	if damaged_side == "enemy":
-		_play_se("se_hp_damage_enemy", -1.0, 0.035)
-		var enemy_index = int(state.battle.get("last_hp_damage_enemy_index", -1))
-		_flash_combat_item(_enemy_flash_target(enemy_index), COMBAT_ATTACK_FLASH)
-	elif damaged_side == "player":
-		_play_se("se_hp_damage_player", -1.0, 0.025)
-		_flash_combat_item(_player_flash_target(), COMBAT_ATTACK_FLASH)
-
-func _refresh_enemy_defeat_effect() -> void:
-	if state == null:
-		return
-	var serial = int(state.enemy_defeat_effect_serial)
-	if observed_enemy_defeat_effect_serial < 0 or serial < observed_enemy_defeat_effect_serial:
-		observed_enemy_defeat_effect_serial = serial
-		return
-	if serial == observed_enemy_defeat_effect_serial:
-		return
-	observed_enemy_defeat_effect_serial = serial
-	var effect_queue = _ensure_array(state.pending_enemy_defeat_effects).duplicate(true)
-	state.pending_enemy_defeat_effects.clear()
-	if effect_queue.is_empty():
-		effect_queue.append(state.last_enemy_defeat_effect)
-	for effect_variant in effect_queue:
-		_play_enemy_defeat_effect(_ensure_dict(effect_variant))
-
-func _play_enemy_defeat_effect(effect_data: Dictionary) -> void:
-	if effect_data.is_empty():
-		return
-	_play_se("se_enemy_defeat", -1.0, 0.035)
-	if not _motion_effects_enabled():
-		return
-	var effect_kind = str(effect_data.get("effect_kind", "common"))
-	var effect_color = Color("a7efff")
-	if effect_kind == "elite":
-		effect_color = Color("b98cff")
-	elif effect_kind == "boss":
-		effect_color = Color("ffd66b")
-	var slot_index = int(effect_data.get("slot_index", 1))
-	var source_control: Control = null
-	if (_is_portrait_mock_view() or _use_landscape_pixel_battle()) and slot_index >= 0 and slot_index < mobile_battle_enemy_buttons.size():
-		source_control = mobile_battle_enemy_buttons[slot_index]
-	else:
-		for desktop_button in battle_enemy_slots:
-			if int(desktop_button.get_meta("slot_index", -1)) == slot_index:
-				source_control = desktop_button
-				break
-	var effect_rect = Rect2((get_viewport_rect().size - Vector2(220, 230)) * 0.5, Vector2(220, 230))
-	if source_control != null:
-		effect_rect = Rect2(source_control.get_screen_position(), source_control.size)
-	var effect_root = Control.new()
-	effect_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	effect_root.z_index = 1200
-	effect_root.size = effect_rect.size
-	effect_root.pivot_offset = effect_rect.size * 0.5
-	add_child(effect_root)
-	effect_root.global_position = effect_rect.position
-
-	var card_panel = Panel.new()
-	card_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	card_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var card_style = StyleBoxFlat.new()
-	card_style.bg_color = Color("101b29", 0.94)
-	card_style.border_color = effect_color
-	card_style.set_border_width_all(2)
-	card_style.set_corner_radius_all(14)
-	card_panel.add_theme_stylebox_override("panel", card_style)
-	effect_root.add_child(card_panel)
-
-	var enemy_image = TextureRect.new()
-	enemy_image.position = Vector2(10, 8)
-	enemy_image.size = effect_rect.size - Vector2(20, 16)
-	enemy_image.texture = _load_image_texture(_enemy_image_path(_ensure_dict(effect_data.get("enemy", {}))))
-	enemy_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	enemy_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	enemy_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	effect_root.add_child(enemy_image)
-
-	var white_flash = Panel.new()
-	white_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	white_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var flash_style = StyleBoxFlat.new()
-	flash_style.bg_color = Color(1, 1, 1, 0.72)
-	flash_style.border_color = Color.WHITE
-	flash_style.set_border_width_all(3)
-	flash_style.set_corner_radius_all(14)
-	white_flash.add_theme_stylebox_override("panel", flash_style)
-	effect_root.add_child(white_flash)
-
-	_spawn_enemy_defeat_fragments(effect_rect, effect_color)
-	var speed = maxf(0.01, _animation_speed())
-	var flash_tween = create_tween()
-	flash_tween.tween_property(white_flash, "modulate:a", 0.0, 0.12 / speed)
-	var dissolve_tween = create_tween()
-	dissolve_tween.set_parallel(true)
-	dissolve_tween.tween_property(enemy_image, "modulate", effect_color, 0.22 / speed)
-	dissolve_tween.tween_property(effect_root, "scale", Vector2(0.88, 0.88), 0.52 / speed)
-	dissolve_tween.tween_property(effect_root, "position:y", effect_root.position.y - 18.0, 0.52 / speed)
-	dissolve_tween.tween_property(effect_root, "modulate:a", 0.0, 0.52 / speed).set_delay(0.10 / speed)
-	dissolve_tween.chain().tween_callback(effect_root.queue_free)
-	if effect_kind == "boss":
-		_play_boss_defeat_shake()
-
-func _spawn_enemy_defeat_fragments(effect_rect: Rect2, color: Color) -> void:
-	var offsets = [
-		Vector2(-54, -38), Vector2(-28, -58), Vector2(6, -64), Vector2(42, -48),
-		Vector2(-62, -8), Vector2(-22, -28), Vector2(24, -34), Vector2(58, -14)
-	]
-	var center = effect_rect.position + effect_rect.size * 0.5
-	for offset in offsets:
-		var fragment = ColorRect.new()
-		fragment.color = color
-		fragment.size = Vector2(5, 5)
-		fragment.position = center - fragment.size * 0.5
-		fragment.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fragment.z_index = 1201
-		add_child(fragment)
-		var fragment_tween = create_tween()
-		fragment_tween.set_parallel(true)
-		fragment_tween.tween_property(fragment, "position", fragment.position + offset, 0.46 / maxf(0.01, _animation_speed()))
-		fragment_tween.tween_property(fragment, "modulate:a", 0.0, 0.38 / maxf(0.01, _animation_speed())).set_delay(0.08 / maxf(0.01, _animation_speed()))
-		fragment_tween.chain().tween_callback(fragment.queue_free)
-
-func _play_boss_defeat_shake() -> void:
-	if game_root == null or not _motion_effects_enabled():
-		return
-	var origin = game_root.position
-	var duration = 0.035 / _animation_speed()
-	var shake_tween = create_tween()
-	shake_tween.tween_property(game_root, "position", origin + Vector2(6, -3), duration)
-	shake_tween.tween_property(game_root, "position", origin + Vector2(-6, 3), duration)
-	shake_tween.tween_property(game_root, "position", origin + Vector2(4, 2), duration)
-	shake_tween.tween_property(game_root, "position", origin + Vector2(-3, -2), duration)
-	shake_tween.tween_property(game_root, "position", origin, duration)
-
-func _pending_hp_damage_flash_matches(side: String, enemy_index: int) -> bool:
-	if state == null or int(state.battle.get("hp_damage_serial", 0)) <= observed_hp_damage_serial:
-		return false
-	if str(state.battle.get("last_hp_damage_side", "")) != side:
-		return false
-	return side != "enemy" or int(state.battle.get("last_hp_damage_enemy_index", -1)) == enemy_index
-
-func _enemy_flash_target(enemy_index: int) -> CanvasItem:
-	var enemies = _battle_enemies()
-	if enemy_index < 0 or enemy_index >= enemies.size():
-		return null
-	var slot_index = int(_ensure_dict(enemies[enemy_index]).get("slot_index", enemy_index))
-	if slot_index >= 0 and slot_index < mobile_battle_enemy_buttons.size():
-		var mobile_button = mobile_battle_enemy_buttons[slot_index]
-		if mobile_button.visible:
-			return mobile_button
-	for desktop_button in battle_enemy_slots:
-		if int(desktop_button.get_meta("slot_index", -1)) == slot_index and desktop_button.visible:
-			return desktop_button
-	return battle_stage_box if battle_stage_box != null and battle_stage_box.visible else null
-
-func _player_flash_target() -> CanvasItem:
-	if mobile_battle_player_hp_bar != null and mobile_battle_player_hp_bar.visible:
-		return mobile_battle_player_hp_bar
-	var hp_metric_ui = _ensure_dict(header_resource_values.get("hp", {}))
-	var hp_panel = hp_metric_ui.get("panel")
-	if hp_panel != null and hp_panel.visible:
-		return hp_panel
-	return player_panel_node if player_panel_node != null and player_panel_node.visible else null
-
-func _player_block_flash_target() -> CanvasItem:
-	if mobile_battle_player_drop_zone != null and mobile_battle_player_drop_zone.visible:
-		return mobile_battle_player_drop_zone
-	if player_panel_node != null and player_panel_node.visible:
-		return player_panel_node
-	var block_metric_ui = _ensure_dict(header_resource_values.get("block", {}))
-	var block_panel = block_metric_ui.get("panel")
-	if block_panel != null and block_panel.visible:
-		return block_panel
-	return _player_flash_target()
-
-func _flash_combat_item(target: CanvasItem, flash_color: Color) -> void:
-	if target == null or not target.visible:
-		return
-	var speed = _animation_speed()
-	if not _flash_effects_enabled():
-		target.modulate = Color.WHITE
-		return
-	var target_control = target as Control
-	if target_control == null:
-		target.modulate = flash_color
-		var fallback_tween = create_tween()
-		fallback_tween.tween_property(target, "modulate", Color.WHITE, 0.38 / speed)
-		return
-	var glow = Panel.new()
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.z_index = 500
-	target_control.add_child(glow)
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var glow_style = StyleBoxFlat.new()
-	glow_style.bg_color = Color(flash_color.r, flash_color.g, flash_color.b, 0.52)
-	glow_style.border_color = Color(flash_color.r, flash_color.g, flash_color.b, 0.96)
-	glow_style.set_border_width_all(4)
-	glow_style.set_corner_radius_all(10)
-	glow.add_theme_stylebox_override("panel", glow_style)
-	var flash_tween = create_tween()
-	flash_tween.tween_interval(0.08 / speed)
-	flash_tween.tween_property(glow, "modulate:a", 0.0, 0.52 / speed)
-	flash_tween.tween_callback(glow.queue_free)
-
-func _hide_backflow_alert(generation: int) -> void:
-	if generation != backflow_alert_generation or backflow_alert_panel == null:
-		return
-	backflow_alert_panel.visible = false
-	backflow_alert_panel.modulate = Color.WHITE
 
 func _refresh_book_completion_effect() -> void:
 	if state == null:
@@ -3916,9 +3203,9 @@ func _refresh_battle_hand_hud() -> void:
 		return
 	var energy = int(state.battle.get("energy", 0))
 	var max_energy = maxi(1, int(state.battle.get("max_energy", state.energy)))
-	var draw_count = _battle_pile_cards("draw").size()
-	var discard_count = _battle_pile_cards("discard").size()
-	var exhaust_count = _battle_pile_cards("exhaust").size()
+	var draw_count = deck_controller.battle_pile_cards("draw").size()
+	var discard_count = deck_controller.battle_pile_cards("discard").size()
+	var exhaust_count = deck_controller.battle_pile_cards("exhaust").size()
 	if battle_energy_label != null:
 		battle_energy_label.text = "%d/%d" % [energy, max_energy]
 	if battle_draw_pile_button != null:
@@ -4140,92 +3427,7 @@ func _render_mobile_day_actions() -> void:
 	day_screen_view.render(self)
 
 func _layout_mobile_day_actions() -> void:
-	if _use_landscape_pixel_day():
-		var panel_width = mobile_day_panel.size.x
-		var panel_height = mobile_day_panel.size.y
-		if panel_width <= 0.0:
-			panel_width = maxf(960.0, get_viewport_rect().size.x - 16.0)
-		if panel_height <= 0.0:
-			panel_height = maxf(560.0, get_viewport_rect().size.y - 16.0)
-		for map_rect in [mobile_day_home_map_rect, mobile_day_map_rect]:
-			if map_rect != null:
-				map_rect.anchor_right = 0.0
-				map_rect.position = Vector2(8, 62)
-				map_rect.size = Vector2(panel_width - 16.0, panel_height - 220.0)
-				map_rect.modulate = Color(0.90, 0.94, 0.96, 0.92)
-		var map_position = Vector2(8, 62)
-		map_position = Vector2(8, 100)
-		var map_size = Vector2(panel_width - 16.0, panel_height - 258.0)
-		# Each invisible button follows a landmark painted directly into the scene.
-		# Loop 1: entrance, bed, kitchen/laundry, journal desk, bookshelf.
-		# Loop 2+: corridor, bed, service cart, records desk, bookshelf.
-		var hotspot_rects = [
-			Rect2(0.01, 0.05, 0.19, 0.60),
-			Rect2(0.20, 0.06, 0.20, 0.64),
-			Rect2(0.41, 0.08, 0.22, 0.62),
-			Rect2(0.65, 0.08, 0.17, 0.54),
-			Rect2(0.82, 0.05, 0.17, 0.63)
-		] if not _is_loop2_plus() else [
-			Rect2(0.01, 0.05, 0.18, 0.52),
-			Rect2(0.19, 0.06, 0.18, 0.51),
-			Rect2(0.40, 0.17, 0.17, 0.40),
-			Rect2(0.63, 0.17, 0.17, 0.40),
-			Rect2(0.82, 0.05, 0.17, 0.52)
-		]
-		for i in range(mini(mobile_day_buttons.size(), hotspot_rects.size())):
-			var hotspot: Rect2 = hotspot_rects[i]
-			var button = mobile_day_buttons[i]
-			button.custom_minimum_size = Vector2.ZERO
-			button.position = map_position + hotspot.position * map_size
-			button.size = hotspot.size * map_size
-		if mobile_day_message_panel != null:
-			mobile_day_message_panel.anchor_right = 0.0
-			mobile_day_message_panel.position = Vector2(8, panel_height - 150.0)
-			mobile_day_message_panel.size = Vector2(panel_width - 16.0, 142.0)
-			_apply_panel_style(mobile_day_message_panel, Color("081923", 0.96), Color("18d8e6"), 0)
-		var hud_panel = landscape_day_hud.get("panel")
-		if hud_panel != null:
-			hud_panel.position = Vector2(8, 8)
-			hud_panel.size = Vector2(panel_width - 16.0, 84.0)
-		return
-	for map_rect in [mobile_day_home_map_rect, mobile_day_map_rect]:
-		if map_rect != null:
-			map_rect.anchor_right = 1.0
-			map_rect.offset_left = 0.0
-			map_rect.offset_right = 0.0
-			map_rect.offset_top = 0.0
-			map_rect.offset_bottom = 790.0
-	if mobile_day_message_panel != null:
-		mobile_day_message_panel.anchor_right = 1.0
-		mobile_day_message_panel.offset_left = 0.0
-		mobile_day_message_panel.offset_right = 0.0
-		mobile_day_message_panel.offset_top = 792.0
-		mobile_day_message_panel.offset_bottom = 1000.0
-	var positions = [
-		Vector2(170, 82),
-		Vector2(500, 178),
-		Vector2(92, 306),
-		Vector2(58, 520),
-		Vector2(486, 526)
-	]
-	if _is_loop2_plus():
-		# walk: corridor, nap: patient room, chores: linen room,
-		# notes: lounge, book: library/reading room.
-		positions = [
-			Vector2(682, 238),
-			Vector2(478, 72),
-			Vector2(94, 382),
-			Vector2(126, 606),
-			Vector2(694, 522)
-		]
-	for i in range(mini(mobile_day_buttons.size(), positions.size())):
-		var button = mobile_day_buttons[i]
-		var panel_width = mobile_day_panel.size.x
-		if panel_width <= 0.0:
-			panel_width = maxf(320.0, get_viewport_rect().size.x - 28.0)
-		var button_width = maxf(button.size.x, button.custom_minimum_size.x)
-		var safe_x = clampf(positions[i].x, 8.0, maxf(8.0, panel_width - button_width - 8.0))
-		button.position = Vector2(safe_x, positions[i].y)
+	day_screen_view.layout(self)
 
 func _mobile_day_message() -> String:
 	if state == null:
@@ -4234,7 +3436,9 @@ func _mobile_day_message() -> String:
 		"残り行動 %d" % state.day_actions_left,
 		state.last_message
 	]
-	if _is_tutorial_loop():
+	if state.day == 1 and state.day_actions_used.is_empty():
+		lines.insert(1, "◆ の場所を選びましょう。昼は別々の場所で2回行動できます。")
+	elif _is_tutorial_loop():
 		lines.append("1周目は本棚や記録ノートが日付で解放されます。")
 	return "\n".join(lines)
 

@@ -102,8 +102,15 @@ func slot_summary(slot_id: int) -> Dictionary:
 			"label": "Empty",
 			"updated_at_unix": 0
 		}
-	var payload = load_game(resolved_slot)
-	if payload.is_empty():
+	var primary = _read_save_dictionary(_slot_path(resolved_slot))
+	var backup = _read_save_dictionary(_backup_slot_path(resolved_slot))
+	if _has_future_version(primary) or _has_future_version(backup):
+		return {
+			"slot_id": resolved_slot, "has_files": true, "has_save": false,
+			"has_newer_save": true, "is_corrupt": false, "label": "Newer"
+		}
+	var recover = not _is_semantically_valid_save(primary)
+	if recover and not _is_semantically_valid_save(backup):
 		return {
 			"slot_id": resolved_slot,
 			"has_save": false,
@@ -112,9 +119,11 @@ func slot_summary(slot_id: int) -> Dictionary:
 			"label": "Corrupt",
 			"updated_at_unix": 0
 		}
+	var payload = normalize_payload(backup if recover else primary, resolved_slot)
 	var meta = _ensure_dict(payload.get("meta", {}))
 	return {
 		"slot_id": resolved_slot,
+		"from_backup": recover,
 		"has_save": true,
 		"has_files": true,
 		"is_corrupt": false,
