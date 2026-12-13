@@ -254,6 +254,8 @@ for pixel in 0 1; do
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_EVENT_FORECAST_DIR="${OUTPUT_DIR}/previews"
   script_check "deck_navigation_${pixel}" res://scripts/dev/deck_navigation_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=card_reward COGAME_DECK_NAV_DIR="${OUTPUT_DIR}/previews"
+  script_check "deck_preview_layout_${pixel}" res://scripts/dev/deck_preview_layout_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=card_reward COGAME_DECK_PREVIEW_DIR="${OUTPUT_DIR}/previews"
   script_check "rest_preview_${pixel}" res://scripts/dev/rest_preview_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=rest COGAME_REST_PREVIEW_DIR="${OUTPUT_DIR}/previews"
   script_check "relic_preview_${pixel}" res://scripts/dev/relic_preview_check.gd \

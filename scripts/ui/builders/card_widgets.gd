@@ -178,6 +178,33 @@ static func attach_card_visual(button: Button, compact: bool) -> Dictionary:
 		"pixel_selection": pixel_selection
 	}
 
+static func attach_preview_visual(button: Button) -> Dictionary:
+	var visual = attach_card_visual(button, true)
+	# The non-interactive side of an upgrade must not require scrolling.
+	# Allow longer effects to use the lower part of the artwork.
+	var panel = PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	set_card_visual_rect(panel, 0.06, 0.61, 0.94, 0.94)
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color("0e192af5")
+	style.set_corner_radius_all(5)
+	style.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", style)
+	visual.root.add_child(panel)
+	var copy = VBoxContainer.new()
+	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(copy)
+	visual.type.reparent(copy, false)
+	visual.type.add_theme_color_override("font_color", Color("ffcf76"))
+	visual.effect.reparent(copy, false)
+	visual.effect.fit_content = true
+	visual.effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	visual.preview_cost = make_card_visual_label(copy, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	visual.preview_cost.add_theme_color_override("font_color", Color("efbef8"))
+	visual.preview_cost.hide()
+	return visual
+
 static func make_card_visual_label(parent: Control, font_size: int, alignment: HorizontalAlignment) -> Label:
 	var label = Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

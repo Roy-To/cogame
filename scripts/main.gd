@@ -4115,6 +4115,10 @@ func _render_card_visual(visual: Dictionary, card: Dictionary, disabled: bool, s
 		shop_price.text = "MP %d" % shop_price_mp if shop_price_mp >= 0 else ""
 
 func _set_card_aftermath_label(visual: Dictionary, text: String) -> void:
+	if visual.has("preview_cost"):
+		visual.preview_cost.text = text
+		visual.preview_cost.visible = not text.is_empty()
+		return
 	var badge = visual.get("aftermath")
 	if text.is_empty():
 		if badge != null and badge.visible:
