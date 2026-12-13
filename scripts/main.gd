@@ -13,6 +13,7 @@ const UiWidgets = preload("res://scripts/ui/builders/ui_widgets.gd")
 const UiStyles = preload("res://scripts/ui/builders/ui_styles.gd")
 const RunState = preload("res://scripts/core/run_state.gd")
 const RunDirector = preload("res://scripts/core/run_director.gd")
+const TurnForecastClass = preload("res://scripts/core/turn_forecast.gd")
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const SettingsManagerClass = preload("res://scripts/core/settings_manager.gd")
 const SePlayerClass = preload("res://scripts/core/se_player.gd")
@@ -204,6 +205,9 @@ var desktop_battle_renderer = DesktopBattleRendererClass.new()
 var deck_controller = DeckControllerClass.new(self)
 var battle_feedback = BattleFeedbackClass.new(self)
 var mobile_battle_renderer = MobileBattleRendererClass.new()
+var turn_forecast: Dictionary = {}
+var turn_forecast_bar
+var pixel_turn_forecast_bar
 var diagnostic_recorder = DiagnosticRecorderClass.new()
 var runtime_diagnostics = null
 
@@ -651,6 +655,8 @@ func _notification(what: int) -> void:
 		_apply_screen_layout()
 		if state != null and state.phase == "day":
 			_render_mobile_day_actions()
+		elif state != null and state.phase == "battle" and director != null:
+			_render_mobile_battle()
 		_apply_title_responsive_layout()
 
 func _process(delta: float) -> void:
@@ -1796,6 +1802,7 @@ func _animate_reveal() -> void:
 		tween.tween_property(node, "position:y", node.position.y - 12.0, duration)
 
 func _refresh_ui() -> void:
+	turn_forecast = TurnForecastClass.predict(director) if session_active else {}
 	if not session_active or director == null or state == null:
 		game_root.visible = false
 		_refresh_background_image()

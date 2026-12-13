@@ -6,6 +6,9 @@ func surface_id() -> String:
 func render(host) -> void:
 	if host.mobile_battle_panel == null:
 		return
+	host.turn_forecast_bar.set_portrait(host._is_portrait_mock_view(), float(host.settings.get("text_scale", 1.0)))
+	host.pixel_turn_forecast_bar.refresh(host.turn_forecast)
+	host.mobile_battle_end_turn_button.tooltip_text = host.pixel_turn_forecast_bar.tooltip_text
 	var active = (host._is_portrait_mock_view() or host._use_landscape_pixel_battle()) and host.state != null and host.state.phase == "battle"
 	if not active:
 		if host.landscape_battle_top_bar != null:

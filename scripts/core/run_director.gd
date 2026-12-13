@@ -25,8 +25,8 @@ const RUN_MODE_NORMAL = "normal"
 const RUN_MODE_HARD = "hard"
 
 var state
-var data = DataStoreClass.new()
-var save_manager = SaveManagerClass.new()
+var data
+var save_manager
 var rng = RandomNumberGenerator.new()
 var battle_engine = BattleEngineClass.new()
 var night_route_planner = NightRoutePlannerClass.new()
@@ -49,7 +49,10 @@ var run_history = []
 var statistics = {}
 var loop_index = 1
 
-func _init() -> void:
+func _init(catalog = null, with_storage: bool = true) -> void:
+	data = catalog if catalog != null else DataStoreClass.new()
+	if with_storage:
+		save_manager = SaveManagerClass.new()
 	rng.randomize()
 	shop_service.bind(self)
 	reward_service.bind(self)

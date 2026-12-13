@@ -31,6 +31,7 @@ PHASES=(
 )
 
 BATTLE_CASES=(
+  turn_danger
   hand1_enemy1
   hand5_enemy3
   hand10_enemy5
@@ -200,6 +201,7 @@ capture phases history_ended ended COGAME_CAPTURE_HISTORY_SAMPLE=1
 capture phases backflow_14 day COGAME_CAPTURE_BACKFLOW_TOTAL=14
 capture phases backflow_15 battle COGAME_CAPTURE_BACKFLOW_TOTAL=15
 
+capture battle turn_danger battle COGAME_CAPTURE_TURN_DANGER=1
 capture battle hand1_enemy1 battle \
   COGAME_CAPTURE_HAND_SIZE=1 COGAME_CAPTURE_ENEMY_COUNT=1
 capture battle hand5_enemy3 battle \
@@ -231,6 +233,11 @@ regression_capture normal_battle battle 1280 720
 regression_capture portrait_title title 540 900
 regression_capture portrait_day day 540 900
 regression_capture portrait_battle battle 540 900
+
+for pixel in 0 1; do
+  script_check "turn_forecast_${pixel}" res://scripts/dev/turn_forecast_ui_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel"
+done
 
 # The portrait focus check runs first. The landscape interaction check resets and
 # removes the same reserved QA slot, so no test save is left behind.

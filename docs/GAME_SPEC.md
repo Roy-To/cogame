@@ -44,6 +44,12 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 - When every front-row enemy is defeated, all surviving back-row enemies immediately advance and become front-row enemies.
 - One promoted enemy takes the center front slot. Two promoted enemies take the left and right front slots.
 
+## Turn forecast
+
+- The battle header projects incoming attacks, damage absorbed by player Block, remaining HP, Block gained by enemies and backflow pressure if the player ends the turn now.
+- The forecast includes modifiers, multi-hit attacks and end-of-hand effects. It stops at victory, defeat or the end of enemy actions, before the next player turn. Individual enemy intent labels show base actions.
+- `危険` indicates projected HP depletion. `目安` indicates uncertainty. The forecast counts backflow triggers without resolving their random effects. The tooltip explains how unused and carried EN affect pressure.
+
 ## Decaying Battle Buffs
 
 - `攻勢 X` (`offense`) adds X damage to every hit of an Attack. A `3 damage x2` Attack becomes `5 damage x2` at 攻勢2.

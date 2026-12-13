@@ -4,6 +4,8 @@ func surface_id() -> String:
 	return "desktop"
 
 func render_panel(host) -> void:
+	host.turn_forecast_bar.refresh(host.turn_forecast)
+	host.battle_end_turn_button.tooltip_text = host.turn_forecast_bar.tooltip_text
 	host._refresh_battle_visual()
 	if host.state.phase == "battle":
 		host.battle_title_label.text = "Battle Details: %s" % host._battle_enemy_group_label()
