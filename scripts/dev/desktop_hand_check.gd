@@ -10,6 +10,9 @@ func _init() -> void:
 func _run() -> void:
 	scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
+	# A focused CI window records playtime every frame. Keep the full-state
+	# comparison deterministic while still dispatching real pointer input.
+	scene.set_process(false)
 	await _resize(Vector2i(1280, 720))
 	scene.settings.reduced_motion = true
 	_expect(not scene._use_landscape_pixel_battle(), "Expected regular desktop layout")
