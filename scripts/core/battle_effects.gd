@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CardText = preload("res://scripts/core/card_text.gd")
+
 var _host_ref: WeakRef
 var host:
 	get:
@@ -83,7 +85,7 @@ func _apply_effect_to_all_enemies(effect: Dictionary, actor_side: String, defaul
 	var single = effect.duplicate(true)
 	single["target"] = "target"
 	if actor_side == "player":
-		host.state.log_event("対象ルール all_enemies: %s" % host._enemy_names_for_indices(host._living_enemy_indices()))
+		host.state.log_event("敵全体　%s" % host._enemy_names_for_indices(host._living_enemy_indices()))
 	for index_variant in host._living_enemy_indices():
 		if host.state.phase != "battle":
 			return
@@ -97,7 +99,7 @@ func _apply_effect_to_random_enemies(effect: Dictionary, actor_side: String, def
 	single["target"] = "target"
 	single["times"] = 1
 	if actor_side == "player":
-		host.state.log_event("対象ルール random_enemy: %d回" % times)
+		host.state.log_event("ランダムな敵に%d回。" % times)
 	for _i in range(times):
 		var living = host._living_enemy_indices()
 		if living.is_empty() or host.state.phase != "battle":
@@ -281,8 +283,12 @@ func add_status(side: String, status_id: String, amount: int) -> void:
 	if side == "enemy" and status_id == "vulnerable":
 		amount += host.battle_traits.power_vulnerable_duration_add()
 	var statuses = status_map(side)
-	statuses[status_id] = int(statuses.get(status_id, 0)) + amount
+	var previous = int(statuses.get(status_id, 0))
+	statuses[status_id] = previous + amount
 	set_status_map(side, statuses)
+	if side == "enemy" and status_id in ["weak", "vulnerable"] and amount != 0:
+		var recipient = host._enemy_display_name(host._current_enemy_state())
+		host.state.log_event("%sの%s %d→%d。" % [recipient, host.run_text.status_label_for_ui(status_id), previous, statuses[status_id]])
 
 func remove_status(side: String, status_id: String, amount: int = -1) -> void:
 	if status_id == "debuff":
@@ -372,7 +378,7 @@ func _apply_effect_to_enemy_group(effect: Dictionary, actor_side: String, defaul
 	if indices.is_empty():
 		return
 	if actor_side == "player":
-		host.state.log_event("対象ルール %s: %s" % [str(effect.get("target", "")), host._enemy_names_for_indices(indices)])
+		host.state.log_event("%s　%s" % [CardText.target_label(effect.target), host._enemy_names_for_indices(indices)])
 	var single = effect.duplicate(true)
 	single["target"] = "target"
 	for index_variant in indices:

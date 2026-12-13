@@ -13,6 +13,8 @@ func _init(scene) -> void:
 	host = scene
 
 func bind_buttons() -> void:
+	host.mobile_battle_panel.resized.connect(_layout_markers)
+	host.landscape_battle_top_bar.resized.connect(_layout_markers)
 	for buttons in [host.action_buttons, host.mobile_battle_card_buttons]:
 		for button in buttons:
 			button.focus_entered.connect(_focus_changed)
@@ -96,11 +98,11 @@ func refresh() -> void:
 	var card = {} if result.is_empty() else host.state.battle.hand[index]
 	if not _mobile():
 		host.desktop_battle_renderer.show_hand_detail(host, card)
-	_show_enemy_changes(card, result)
 	if result.is_empty():
 		bar.clear_card()
-		return
-	bar.show_card(card, _target_label(card, enemy), result, host.turn_forecast)
+	else:
+		bar.show_card(card, _target_label(card, enemy), result, host.turn_forecast)
+	_show_enemy_changes(card, result)
 
 func _target_label(card: Dictionary, index: int) -> String:
 	if CardText.enemy_target(card) == "back_enemy" and host.director._living_enemy_indices_in_row("back").is_empty():
@@ -117,28 +119,59 @@ func _target_label(card: Dictionary, index: int) -> String:
 			return row
 	return host._card_target_badge(card).trim_prefix("対象:")
 
+func _layout_markers() -> void:
+	if not _active() or not _mobile():
+		return
+	# All positions are local to the battle panel. Leave the card and HUD clear.
+	var top = 0.0 if host._is_portrait_mock_view() else host.landscape_battle_top_bar.get_rect().end.y
+	var bottom = 0.0
+	for button in host.mobile_battle_enemy_buttons:
+		if button.visible:
+			bottom = maxf(bottom, button.position.y + button.size.y * button.scale.y)
+	var index = host.mobile_battle_selected_card_index
+	if index >= 0 and not host.mobile_battle_drag_active:
+		bottom = minf(bottom, host.mobile_battle_card_buttons[index].position.y)
+	var front = Vector2(top + 6.0, bottom - 6.0)
+	var back = front
+	if not host.director._living_enemy_indices_in_row("back").is_empty():
+		var middle = (top + bottom) * 0.5
+		front.x = middle + 3.0
+		back.y = middle - 3.0
+	for slot in range(host.mobile_battle_enemy_visuals.size()):
+		var badge = host.mobile_battle_enemy_visuals[slot].forecast
+		if badge.visible:
+			badge.place(host._is_portrait_mock_view(), front if slot < 3 else back)
+
 func _show_enemy_changes(card: Dictionary, result: Dictionary) -> void:
 	for visual in host.mobile_battle_enemy_visuals:
 		visual.forecast.clear()
-	var lines = []
+	var front = []
+	var back = []
 	var outcomes = result.get("enemies", [])
 	var mobile = _mobile()
 	var random_target = card.get("target") == "random_enemy" and result.get("immediate_uncertain", false)
 	if random_target:
-		lines.append("攻撃対象はランダム。与ダメージは目安です。")
+		front.append("攻撃対象はランダム。与ダメージは目安です。")
 	else:
 		for i in range(outcomes.size()):
 			var enemy = host.state.battle.enemies[i]
 			var after = outcomes[i]
 			var block = int(enemy.get("block", 0))
-			if enemy.hp == after.hp and block == after.block:
-				continue
 			var slot = int(enemy.get("slot_index", i))
 			var changes = []
 			if after.hp != enemy.hp:
 				changes.append("HP %d→%d" % [enemy.hp, after.hp])
 			if after.block != block:
 				changes.append("防御 %d→%d" % [block, after.block])
+			if after.hp > 0:
+				var statuses = host._ensure_dict(enemy.get("statuses", {}))
+				for key in ["weak", "vulnerable"]:
+					var previous = int(statuses.get(key, 0))
+					var current = int(after.statuses.get(key, 0))
+					if current != previous:
+						changes.append("%s %d→%d" % [host.director.run_text.status_label_for_ui(key), previous, current])
+			if changes.is_empty():
+				continue
 			if after.hp == 0 and enemy.hp > 0:
 				changes[0] += " 撃破"
 			if result.immediate_uncertain:
@@ -146,10 +179,15 @@ func _show_enemy_changes(card: Dictionary, result: Dictionary) -> void:
 			if slot < 0 or slot >= SLOT_LABELS.size():
 				continue
 			if mobile:
-				host.mobile_battle_enemy_visuals[slot].forecast.show_change(enemy, after, "\n".join(changes), host._is_portrait_mock_view())
+				host.mobile_battle_enemy_visuals[slot].forecast.show_change(enemy, after, "\n".join(changes))
 			else:
-				lines.append("%s %s" % [SLOT_LABELS[slot], " ".join(changes)])
-	var hint = "" if mobile else "　／　".join(lines)
+				var row = front if slot < 3 else back
+				row.append("%s %s" % [SLOT_LABELS[slot], " ".join(changes)])
+	if mobile and not outcomes.is_empty():
+		_layout_markers()
+	var hint = "" if mobile else "　／　".join(front + back)
+	if front.size() + back.size() > 3:
+		hint = "　／　".join(front) + "\n" + "　／　".join(back)
 	if hint != enemy_hint:
 		enemy_hint = hint
 		host._refresh_input_prompt()

@@ -2427,22 +2427,13 @@ func _enemy_attack_estimate(enemy: Dictionary) -> int:
 			best = maxi(best, total)
 	return best
 
-func _card_target_debug_text(card: Dictionary) -> String:
-	var rules = []
-	for effect_variant in _ensure_array(card.get("effects", [])):
-		var effect = _ensure_dict(effect_variant)
-		var target = str(effect.get("target", card.get("target", "")))
-		if target == "":
-			continue
-		if not rules.has(target):
-			rules.append(target)
-	var selected = _current_enemy_state()
-	var selected_text = _enemy_display_name(selected) if not selected.is_empty() else "なし"
-	return "target=%s role=%s selected=%s" % [
-		"/".join(rules) if not rules.is_empty() else str(card.get("target", "none")),
-		str(card.get("role", "none")),
-		selected_text
-	]
+func _card_target_text(card: Dictionary) -> String:
+	var target = CardText.enemy_target(card)
+	if target == "target":
+		return "対象　" + _enemy_display_name(_current_enemy_state())
+	if target == "same_row":
+		return "対象　" + encounter_builder.enemy_row_label(str(_current_enemy_state().get("row", "")))
+	return "" if target in ["actor", "none"] else "対象　" + CardText.target_label(target)
 
 func _enemy_names_for_indices(indices: Array) -> String:
 	var enemies = _ensure_array(_battle().get("enemies", []))
