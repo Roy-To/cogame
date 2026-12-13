@@ -48,7 +48,7 @@ func _run() -> void:
 	await _tap(new_game)
 	var desktop = modes[0].get_global_rect()
 	await _key(KEY_ESCAPE)
-	for size in [Vector2i(320, 480), Vector2i(320, 568), Vector2i(390, 844), Vector2i(540, 900), Vector2i(900, 1017)]:
+	for size in [Vector2i(568, 270), Vector2i(667, 321), Vector2i(844, 390), Vector2i(1024, 600), Vector2i(320, 480), Vector2i(320, 568), Vector2i(390, 844), Vector2i(540, 900), Vector2i(900, 1017)]:
 		await _resize(size)
 		pixels = float(size.x) / scene.get_viewport_rect().size.x
 		for scale in [1.0, 1.3]:
@@ -146,6 +146,7 @@ func _check_options(panel: Control, count: int, scale: float, label: Label = nul
 	var controls = panel.find_children("*", "Button", true, false)
 	_expect(controls.size() == count and scene.get_viewport_rect().encloses(panel.get_global_rect()), "Panel outside viewport: " + context)
 	var bottom = panel.global_position.y
+	var right = panel.global_position.x
 	if label != null:
 		_expect(label.get_theme_font_size("font_size") * pixels >= 12 * scale, "Tiny prompt: " + context)
 		_expect(panel.get_global_rect().encloses(label.get_global_rect()), "Prompt outside panel: " + context)
@@ -154,7 +155,11 @@ func _check_options(panel: Control, count: int, scale: float, label: Label = nul
 		var rect = button.get_global_rect()
 		_expect(button.is_visible_in_tree() and panel.get_global_rect().encloses(rect) and rect.position.y >= bottom, "Invalid row: " + context)
 		_expect(rect.size.y * pixels >= 43.9 and button.get_theme_font_size("font_size") * pixels >= 12 * scale, "Tiny action: " + context)
-		bottom = rect.end.y
+		if root.size.x > root.size.y:
+			_expect(rect.position.x >= right, "Overlapping buttons: " + context)
+			right = rect.end.x
+		else:
+			bottom = rect.end.y
 
 func _protect(modes: Array, desktop: Rect2) -> void:
 	scene.title_quick_new_button.grab_focus()
@@ -174,7 +179,7 @@ func _protect(modes: Array, desktop: Rect2) -> void:
 
 func _capture(prefix: String) -> void:
 	var folder = OS.get_environment("COGAME_TITLE_QA_DIR")
-	if not folder.is_empty() and root.size in [Vector2i(320, 568), Vector2i(390, 844)]:
+	if not folder.is_empty() and root.size in [Vector2i(568, 270), Vector2i(844, 390), Vector2i(320, 568), Vector2i(390, 844)]:
 		var name = "menu-%s-%s-%d-%s.png" % [prefix, OS.get_environment("COGAME_PIXEL_ART_PROTOTYPE"), root.size.x, scene.settings.text_scale]
 		_expect(root.get_texture().get_image().save_png(folder.path_join(name)) == OK, "Capture failed")
 

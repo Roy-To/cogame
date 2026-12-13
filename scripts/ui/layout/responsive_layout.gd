@@ -258,6 +258,12 @@ static func available_size(host) -> Vector2:
 	var window_size = DisplayServer.window_get_size()
 	return Vector2(minf(viewport_size.x, window_size.x), minf(viewport_size.y, window_size.y))
 
+# The 1280×720 canvas shrinks uniformly on a phone held sideways.
+# Use the visible window, not the expanded logical canvas, for tap targets.
+static func small_landscape(host) -> bool:
+	var size = host.get_window().size
+	return size.x > size.y and (size.x < 1100 or size.y < 560)
+
 static func is_compact(bounds: Vector2) -> bool:
 	return bounds.x < 1500.0 or bounds.y < 950.0
 

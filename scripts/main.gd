@@ -1736,7 +1736,7 @@ func _show_run_mode_prompt(slot_id: int) -> void:
 	elif summary.get("from_backup", false):
 		run_mode_prompt_label.text = "バックアップの記録を引き継ぎ、ランを最初から始めます。\n現在の続きは失われます。"
 	elif summary.get("has_save", false):
-		run_mode_prompt_label.text = "ランを最初から始めます。現在の続きは消えますが、プロフィール記録は保持されます。\nプレイモードを選択してください。"
+		run_mode_prompt_label.text = "モードを選ぶと現在の続きは消えます。\nプロフィール記録は残ります。"
 	else:
 		run_mode_prompt_label.text = "新しく始めます。\nプレイモードを選択してください。"
 	menu_navigation.replacing_run = summary.get("has_save", false) or summary.get("is_corrupt", false)
@@ -2088,13 +2088,13 @@ func _current_tutorial_hint() -> Dictionary:
 				return {
 					"id": "battle_basic",
 					"kicker": "TUTORIAL  3/4 ・ 戦闘の基本",
-					"text": "敵の攻撃予告を確認しましょう。攻撃カードは敵へ、防御カードは自分へドラッグします。敵の攻撃が8なら、ブロック5で受けるダメージは3です。\n\nカードは左上の数だけENを使います。「ターン終了」で余ったENを失うと、逆流値が「失ったEN × 日数」増えます。100に達するとその戦闘中にMP減少などが起きます。"
+					"text": "攻撃は敵を選んでから手札のカードを押します。防御はカードを押すだけです。敵の攻撃が8なら、ブロック5で受けるダメージは3です。\n\nカードは左上の数だけENを使います。「ターン終了」で余ったENを失うと、逆流値が「失ったEN × 日数」増えます。100に達するとその戦闘中にMP減少などが起きます。"
 				}
 			if step == 2:
 				return {
 					"id": "battle_formation",
 					"kicker": "TUTORIAL  4/4 ・ 前列と後列",
-					"text": "前列に敵がいると、普通の単体攻撃は後列に届きません。\n「列を切る」を後列の敵に重ねてみましょう。同じ列の全員に当たります。",
+					"text": "前列に敵がいると、普通の単体攻撃は後列に届きません。\n後列の敵を選び「列を切る」を押すと、後列全員を攻撃できます。",
 					"button": "OK"
 				}
 	return {}

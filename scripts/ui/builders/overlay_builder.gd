@@ -50,22 +50,28 @@ static func build_tutorial_overlay(host) -> void:
 	UiStyles.apply_panel_style(host, host.tutorial_guide_panel, Color("101c2d"), host.GOLD, 22)
 	guide_area.add_child(host.tutorial_guide_panel)
 
-	var guide_box = VBoxContainer.new()
+	var guide_box = BoxContainer.new()
+	guide_box.vertical = true
 	guide_box.add_theme_constant_override("separation", 12)
 	host.tutorial_guide_panel.add_child(guide_box)
+
+	var copy = VBoxContainer.new()
+	copy.add_theme_constant_override("separation", 12)
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guide_box.add_child(copy)
 
 	host.tutorial_guide_kicker = Label.new()
 	host.tutorial_guide_kicker.text = "TUTORIAL"
 	host.tutorial_guide_kicker.modulate = host.GOLD
 	host.tutorial_guide_kicker.add_theme_font_size_override("font_size", 14)
-	guide_box.add_child(host.tutorial_guide_kicker)
+	copy.add_child(host.tutorial_guide_kicker)
 
 	host.tutorial_guide_label = Label.new()
 	host.tutorial_guide_label.modulate = host.TEXT_MAIN
 	host.tutorial_guide_label.add_theme_font_size_override("font_size", 19)
 	host.tutorial_guide_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host.tutorial_guide_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	guide_box.add_child(host.tutorial_guide_label)
+	copy.add_child(host.tutorial_guide_label)
 
 	host.tutorial_guide_button = Button.new()
 	host.tutorial_guide_button.text = "OK"

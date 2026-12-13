@@ -120,8 +120,13 @@ async function checkPhone(browser, origin, timeout, screenshotPath, report) {
       for (let frame = 0; frame < 3; frame++) await new Promise(resolve => requestAnimationFrame(resolve));
     });
     report.phone.frames.push(expected);
+    if (width > height) await checkTitleTouch(page, screenshotPath, report, true);
   }
 
+  await checkTitleTouch(page, screenshotPath, report, false);
+}
+
+async function checkTitleTouch(page, screenshotPath, report, landscape) {
   const { default: sharp } = await import("sharp");
   const rect = await page.locator("canvas").boundingBox();
   const capture = async (name) => {
@@ -132,16 +137,24 @@ async function checkPhone(browser, origin, timeout, screenshotPath, report) {
       width: Math.floor(rect.width * 0.8), height: Math.floor(rect.height * 0.4)
     }).removeAlpha().resize(48, 48).raw().toBuffer();
   };
-  const before = await capture("portrait");
-  await page.touchscreen.tap(Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height * 0.39 + 24));
+  const orientation = landscape ? "landscape" : "portrait";
+  const metric = landscape ? "landscape_menu_change" : "menu_change";
+  const before = await capture(orientation);
+  // New Game moves from the leftmost button to the top of the stack.
+  const x = rect.x + rect.width * (landscape ? 0.15 : 0.5);
+  const y = rect.y + rect.height * (landscape ? 0.76 : 0.39) + 24;
+  await page.touchscreen.tap(Math.round(x), Math.round(y));
   // A menu transition should change a broad region, even with animated scenery.
   for (let attempt = 0; attempt < 5; attempt++) {
-    const after = await capture("mode");
+    const after = await capture(orientation + "-mode");
     const changed = before.reduce((count, value, i) => count + (Math.abs(value - after[i]) > 15 ? 1 : 0), 0);
-    report.phone.menu_change = Number((changed / before.length).toFixed(3));
-    if (report.phone.menu_change >= 0.12) return;
+    report.phone[metric] = Number((changed / before.length).toFixed(3));
+    if (report.phone[metric] >= 0.12) {
+      if (landscape) await page.keyboard.press("Escape");
+      return;
+    }
   }
-  throw new Error("The portrait title did not respond to touch");
+  throw new Error("The " + orientation + " title did not respond to touch");
 }
 
 async function runSmoke() {
