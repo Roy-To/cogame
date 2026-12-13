@@ -42,7 +42,6 @@ verify_release_manifest() {
     assets/fonts/x12y16pxMaruMonica_LICENSE.txt \
     assets/audio/se/battle/se_card_attack.mp3.import \
     data/cards.json \
-    docs/ED_SECRET_MARGIN.txt \
     assets/generated/pixel_prototype/title_background_pixel_v1.png.import \
     assets/generated/pixel_prototype/battle_common_pixel_v1.png.import \
     assets/generated/pixel_runtime/images/backgrounds/day_room.png.import \
@@ -82,7 +81,7 @@ require_setting export_presets.cfg 'custom_features="pixel_art_prototype"'
 require_setting export_presets.cfg 'export_path="build/windows/CoGame.exe"'
 require_setting export_presets.cfg 'binary_format/embed_pck=true'
 require_setting export_presets.cfg 'binary_format/architecture="x86_64"'
-require_setting export_presets.cfg 'include_filter="docs/*.txt,assets/fonts/*.txt,assets/generated/pixel_prototype/*.png,THIRD_PARTY_NOTICES.txt"'
+require_setting export_presets.cfg 'include_filter="docs/*.txt,assets/fonts/*.txt,assets/generated/pixel_prototype/*.png,assets/audio/se/SOURCE.md,THIRD_PARTY_NOTICES.txt"'
 require_setting export_presets.cfg 'exclude_filter="artifacts/*,assets/icons/*,assets/images/*,assets/marketing/*,assets_web/*,assets/generated/pixel_runtime/images/ui/day/hospital_ward_interactive_v1.png,assets/generated/pixel_runtime/images/ui/night/night_route_map_pixel_v1.png,build/*,node_modules/*,outputs/*,scripts/dev/*,tmp/*"'
 
 echo "== Runtime path portability =="
@@ -136,7 +135,7 @@ pack_path="${pack_dir}/CoGame.pck"
 "$GODOT_BIN" --headless --path "$ROOT_DIR" --export-pack "$PRESET_NAME" "$pack_path" >/dev/null
 [[ -s "$pack_path" ]] || fail "Godot did not create the release PCK"
 pack_manifest="${pack_dir}/manifest.tsv"
-python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "$pack_path" >"$pack_manifest"
+python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "$pack_path" --verify-texts "$ROOT_DIR" >"$pack_manifest"
 verify_release_manifest "$pack_manifest" "Release PCK"
 pack_bytes="$(wc -c < "$pack_path" | tr -d '[:space:]')"
 [[ "$pack_bytes" -le "${COGAME_WINDOWS_MAX_PCK_BYTES:-40000000}" ]] || fail "release PCK is unexpectedly large: ${pack_bytes} bytes"
@@ -169,7 +168,7 @@ magic="$(od -An -tx1 -N2 "$EXPORT_PATH" | tr -d '[:space:]')"
 export_bytes="$(wc -c < "$EXPORT_PATH" | tr -d '[:space:]')"
 [[ "$export_bytes" -le "${COGAME_WINDOWS_MAX_BYTES:-180000000}" ]] || fail "Windows executable is unexpectedly large: ${export_bytes} bytes"
 export_manifest="${pack_dir}/windows-exe-manifest.tsv"
-python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "$EXPORT_PATH" >"$export_manifest"
+python3 "${ROOT_DIR}/scripts/dev/pck_manifest_audit.py" "$EXPORT_PATH" --verify-texts "$ROOT_DIR" >"$export_manifest"
 verify_release_manifest "$export_manifest" "Windows executable"
 if [[ "${COGAME_WINDOWS_REQUIRE_CERTIFICATE_TABLE:-0}" == "1" ]]; then
   signature_status="$(python3 "${ROOT_DIR}/scripts/dev/windows_signature_check.py" "$EXPORT_PATH" --require-certificate-table)"

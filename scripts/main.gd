@@ -2534,8 +2534,8 @@ func _refresh_collection_panel() -> void:
 	var relic_icons = []
 	for relic_id_variant in state.relics:
 		var relic = director.data.get_relic(str(relic_id_variant))
-		var image_path = _relic_image_path(relic)
-		if _image_asset_exists(image_path):
+		var image_path = _runtime_image_path(_relic_image_path(relic))
+		if not image_path.is_empty() and ResourceLoader.exists(image_path, "Texture2D"):
 			relic_icons.append("[img=32x32]%s[/img]" % image_path)
 	var relic_text = "Relics\n%s\n%s" % [" ".join(relic_icons), director.data.relic_summary(state.relics)] if not state.relics.is_empty() else "Relics\nなし"
 	relics_text.text = relic_text

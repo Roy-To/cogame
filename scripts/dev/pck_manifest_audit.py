@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import signal
 import struct
 from pathlib import Path
 
 
 PCK_MAGIC = b"GDPC"
+PACK_REL_FILEBASE = 2
 MAX_PATH_BYTES = 1024 * 1024
 signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 
@@ -29,7 +31,33 @@ def read_u64(handle) -> int:
     return struct.unpack("<Q", read_exact(handle, 8))[0]
 
 
-def entries(path: Path):
+def release_texts(root: Path) -> dict[str, bytes]:
+    catalog = "data/ending_texts.json"
+    texts = {catalog: (root / catalog).read_bytes()}
+    endings = json.loads(texts[catalog])
+    if not isinstance(endings, dict) or not endings:
+        raise ValueError(f"missing endings in {catalog}")
+    paths = {
+        "THIRD_PARTY_NOTICES.txt",
+        "assets/fonts/OFL-NotoSansJP.txt",
+        "assets/fonts/x12y16pxMaruMonica_LICENSE.txt",
+        "assets/audio/se/SOURCE.md",
+    }
+    for ending_id, info in endings.items():
+        ref = info.get("text_file") if isinstance(info, dict) else None
+        if not isinstance(ref, str) or not ref.startswith("res://docs/") or ".." in Path(ref).parts:
+            raise ValueError(f"invalid text_file for {ending_id} in {catalog}")
+        paths.add(ref.removeprefix("res://"))
+    for name in sorted(paths):
+        text = (root / name).read_bytes()
+        if not text.decode("utf-8-sig").strip():
+            raise ValueError(f"empty release text: {name}")
+        texts[name] = text
+    return texts
+
+
+def entries(path: Path, expected: dict[str, bytes] | None = None):
+    pending = set(expected or {})
     with path.open("rb") as handle:
         pack_start = 0
         if read_exact(handle, 4) != PCK_MAGIC:
@@ -46,8 +74,11 @@ def entries(path: Path):
         pack_format = read_u32(handle)
         if pack_format != 3:
             raise ValueError(f"unsupported Godot PCK format: {pack_format}")
-        read_exact(handle, 16)  # engine version and flags
-        read_u64(handle)  # file base
+        read_exact(handle, 12)  # engine version
+        pack_flags = read_u32(handle)
+        file_base = read_u64(handle)
+        if pack_flags & PACK_REL_FILEBASE:
+            file_base += pack_start
         directory_offset = read_u64(handle)
         if directory_offset <= 0 or directory_offset >= path.stat().st_size:
             raise ValueError("invalid PCK directory offset")
@@ -62,15 +93,31 @@ def entries(path: Path):
             size = read_u64(handle)
             read_exact(handle, 16)  # MD5 digest
             flags = read_u32(handle)
+            if expected and packed_path in expected:
+                if flags:
+                    raise ValueError(f"release text must be a regular packed file: {packed_path}")
+                if packed_path not in pending:
+                    raise ValueError(f"duplicate packed text: {packed_path}")
+                pending.remove(packed_path)
+                source = expected[packed_path]
+                next_entry = handle.tell()
+                handle.seek(file_base + offset)
+                if size != len(source) or read_exact(handle, size) != source:
+                    raise ValueError(f"packed text differs from source: {packed_path}")
+                handle.seek(next_entry)
             yield packed_path, size, flags, offset
+        if pending:
+            raise ValueError("missing packed text: " + ", ".join(sorted(pending)))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pck", type=Path)
+    parser.add_argument("--verify-texts", type=Path, metavar="PROJECT", help="compare endings and credits to source")
     args = parser.parse_args()
     try:
-        for packed_path, size, flags, _offset in entries(args.pck):
+        expected = release_texts(args.verify_texts) if args.verify_texts else None
+        for packed_path, size, flags, _offset in entries(args.pck, expected):
             print(f"{packed_path}\t{size}\t{flags}")
     except (OSError, UnicodeDecodeError, ValueError) as error:
         parser.error(str(error))
