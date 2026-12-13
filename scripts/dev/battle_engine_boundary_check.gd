@@ -21,6 +21,9 @@ func _init() -> void:
 	if director_source.find("hand.remove_at(index)") >= 0:
 		failures.append("card execution leaked back into director")
 	_check_card_availability(failures)
+	_check_retained_target(failures)
+	_check_pursuit_source(failures)
+	_check_lock_source(failures)
 	_check_relic_victory(failures)
 	if failures.is_empty():
 		print("Battle engine boundary checks: ok")
@@ -82,6 +85,126 @@ func _check_card_availability(failures: Array) -> void:
 	if state.battle.get("player_block") != 5 or state.battle.get("energy") != 2:
 		failures.append("guard should be playable with a protected enemy selected")
 	scene.free()
+
+func _encounter(id: String):
+	var director = preload("res://scripts/core/run_director.gd").new()
+	director.setup(preload("res://scripts/core/run_state.gd").new(), 98, false)
+	director.rng.seed = 420
+	director.state.reset(director.data.run_config, director.data.starting_deck(), 2, {}, false, "hard")
+	director.state.day = 6
+	director.debug_start_encounter_template(id)
+	return director
+
+func _check_retained_target(failures: Array) -> void:
+	# Warps visit the back row last. Only the player's aim returns to the
+	# primary enemy after all start-of-battle effects have been resolved.
+	var warped = _encounter("common_front_back")
+	warped.state.relics = ["elite_eternal_hourglass"]
+	warped.backflow_service.queue_pending_enemy_warp({"block": 8, "fury": 1})
+	warped.debug_start_encounter_template("common_front_back")
+	if warped.state.battle.selected_enemy_index != 0 or not warped.enemy_target_blocked_reason(warped._current_enemy_index()).is_empty():
+		failures.append("applying a warp left the initial target behind the front row")
+	for index in range(2):
+		var enemy = warped.state.battle.enemies[index]
+		if enemy.block != (8 if index == 0 else 5) or int(enemy.statuses.get("fury", 0)) < 1:
+			failures.append("restoring the initial target changed a warp or the opening relic hit")
+	for index in [1, 3]:
+		var director = _encounter("common_full_future_five")
+		var battle = director.state.battle
+		director.select_enemy_target(index)
+		director.end_battle_turn()
+		if battle.selected_enemy_index != index or battle.enemy_hp != battle.enemies[index].hp or battle.enemy_block != battle.enemies[index].block:
+			failures.append("enemy actions replaced target %d or its displayed stats" % index)
+		var blocked = director.battle_card_unavailable_reason(director.data.get_card("atk_strike"))
+		if (index == 1) != blocked.is_empty():
+			failures.append("target restoration changed front-row protection")
+		for id in ["atk_scratch_all", "atk_row_echo"]:
+			director.select_enemy_target(index)
+			battle.hand = [director.data.get_card(id)]
+			battle.energy = 3
+			director.play_battle_card(0)
+			if not battle.hand.is_empty() or battle.selected_enemy_index != index:
+				failures.append("%s changed selected target %d" % [id, index])
+	var taunt = _encounter("elite_cart_support")
+	taunt.select_enemy_target(1)
+	taunt.end_battle_turn()
+	if taunt.state.battle.selected_enemy_index != 1 or not taunt.battle_card_unavailable_reason(taunt.data.get_card("atk_strike")).contains("挑発"):
+		failures.append("restoring an explicit target must not bypass taunt")
+	var hourglass = _encounter("common_front_pair")
+	var pair = []
+	for side in ["left", "right"]:
+		pair.append(hourglass._make_enemy_state({"name": side, "pattern": []}, 20, 0, "front", side))
+	hourglass._start_battle_with_enemies("common", pair)
+	hourglass.state.relics = ["elite_eternal_hourglass"]
+	hourglass.select_enemy_target(0)
+	hourglass.end_battle_turn()
+	var after = hourglass.state.battle
+	if after.selected_enemy_index != 0 or after.enemies[0].hp != 20 or after.enemies[1].hp != 17:
+		failures.append("restoration must occur after the original start-of-turn relic hit")
+	var automatic = _encounter("common_full_future_five")
+	automatic.select_enemy_target(1)
+	automatic.state.battle.hand = [{"end_turn_effects": [{"op": "hp_damage", "target": "all_enemies", "amount": 1}]}]
+	automatic.end_battle_turn()
+	if automatic.state.battle.selected_enemy_index != 1:
+		failures.append("end-of-turn hand effects replaced the player's target")
+	var defeated = _encounter("common_front_pair")
+	defeated.select_enemy_target(0)
+	var battle = defeated.state.battle
+	battle.hand = [{"name": "Test", "cost": 0, "effects": [{"op": "hp_damage", "target": "target", "amount": 999}]}]
+	defeated.play_battle_card(0)
+	if battle.selected_enemy_index != 1 or battle.enemies[0].alive:
+		failures.append("a defeated target must not be restored")
+	# Enemy array order is not a guarantee of reachability after a defeat.
+	var group = []
+	for row in ["front", "back", "front"]:
+		group.append(defeated._make_enemy_state({"name": row, "pattern": []}, 20, group.size(), row, "center"))
+	defeated._start_battle_with_enemies("common", group)
+	battle = defeated.state.battle
+	battle.hand = [defeated.data.get_card("atk_strike")]
+	battle.enemies[0].hp = 1
+	defeated._sync_enemy_mirror_from_current()
+	defeated.play_battle_card(0)
+	if battle.selected_enemy_index != 2 or battle.enemies[0].alive or battle.enemy_hp != battle.enemies[2].hp:
+		failures.append("a defeated target should give way to a reachable enemy")
+
+func _check_pursuit_source(failures: Array) -> void:
+	var director = _encounter("boss_day6_keyring_formation")
+	var battle = director.state.battle
+	director.select_enemy_target(0)
+	battle.played_this_turn = 3
+	director._handle_player_end_turn_specials()
+	if battle.enemies[2].statuses.has("pursuit"):
+		failures.append("pursuit triggered before the fourth card")
+	battle.hand = [director.data.get_card("atk_scratch_all")]
+	director.play_battle_card(0)
+	director._handle_player_end_turn_specials()
+	if battle.selected_enemy_index != 0 or battle.enemies[2].statuses.get("pursuit") != 1 or battle.enemies[0].statuses.has("pursuit"):
+		failures.append("pursuit must belong to the watcher regardless of the player's target")
+
+func _check_lock_source(failures: Array) -> void:
+	var director = _encounter("boss_day6_keyring_formation")
+	# The keyring acts last once the rear guard has been defeated.
+	director._apply_battle_effect({"op": "hp_damage", "amount": 999, "target": "back_enemy"}, "player", "enemy")
+	director.select_enemy_target(0)
+	director.state.battle.turn = 2
+	var preview = preload("res://scripts/core/turn_forecast.gd").predict(director)
+	director.end_battle_turn()
+	var battle = director.state.battle
+	var locked = func(card): return card.get("locked", false)
+	if battle.selected_enemy_index != 0 or not str(preview.enemy_actions[1].text).contains("封鎖") or battle.hand.filter(locked).size() != 1:
+		failures.append("target restoration changed the keyring lock or its forecast")
+	director.select_enemy_target(0)
+	var saved = director.state.to_dict()
+	for legacy in [false, true]:
+		if legacy:
+			saved.battle.erase("lock_rule")
+		director.state.from_dict(saved)
+		director.battle_effects.change_block("player", 9)
+		if director.state.battle.hand.filter(locked).size() != 1:
+			failures.append("the lock released before reaching ten block")
+		director.battle_effects.change_block("player", 1)
+		if not director.state.battle.hand.filter(locked).is_empty() or director.state.battle.selected_enemy_index != 0:
+			failures.append("lock release failed after retargeting and resuming (legacy=%s)" % legacy)
 
 func _check_relic_victory(failures: Array) -> void:
 	for trigger in ["power", "turn_start"]:

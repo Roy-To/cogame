@@ -1238,12 +1238,15 @@ func _current_enemy_action_data(action_id: String) -> Dictionary:
 func _active_enemy_specials() -> Array:
 	_sync_enemy_mirror_from_current()
 	var enemy = _ensure_dict(_battle().get("enemy", {}))
+	return _enemy_specials(enemy, int(_battle().get("enemy_phase_index", 0)))
+
+func _enemy_specials(enemy: Dictionary, phase: int) -> Array:
 	var result = []
 	for special in _ensure_array(enemy.get("specials", [])):
 		result.append(_ensure_dict(special).duplicate(true))
 	var phases = _ensure_array(enemy.get("phases", []))
 	if not phases.is_empty():
-		var phase_index = clampi(int(_battle().get("enemy_phase_index", 0)), 0, phases.size() - 1)
+		var phase_index = clampi(phase, 0, phases.size() - 1)
 		for special in _ensure_array(_ensure_dict(phases[phase_index]).get("specials", [])):
 			result.append(_ensure_dict(special).duplicate(true))
 	return result
