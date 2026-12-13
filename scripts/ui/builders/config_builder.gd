@@ -19,12 +19,16 @@ static func build_config_panel(host) -> void:
 	UiStyles.apply_panel_style(host, host.config_panel, Color("0d1928"), host.TEAL, 18)
 	host.config_overlay.add_child(host.config_panel)
 
+	var frame = VBoxContainer.new()
+	frame.add_theme_constant_override("separation", 16)
+	host.config_panel.add_child(frame)
 	var config_scroll = ScrollContainer.new()
+	config_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	config_scroll.follow_focus = true
 	host.menu_navigation.config_scroll = config_scroll
 	config_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	config_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	host.config_panel.add_child(config_scroll)
+	frame.add_child(config_scroll)
 
 	var margin = MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -61,9 +65,11 @@ static func build_config_panel(host) -> void:
 	host.config_status_label.text = "設定は user://settings.json に保存されます。"
 	box.add_child(host.config_status_label)
 
-	var button_row = HBoxContainer.new()
-	button_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	button_row.add_theme_constant_override("separation", 12)
+	var button_row = GridContainer.new()
+	button_row.columns = 3
+	button_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button_row.add_theme_constant_override("h_separation", 12)
+	button_row.add_theme_constant_override("v_separation", 12)
 	box.add_child(button_row)
 
 	var reset_button = Button.new()
@@ -87,6 +93,14 @@ static func build_config_panel(host) -> void:
 	UiStyles.style_button(host, diagnostic_button, "neutral")
 	diagnostic_button.pressed.connect(host._export_diagnostic_bundle)
 	button_row.add_child(diagnostic_button)
+
+	var discard = Button.new()
+	discard.text = "保存せず戻る"
+	discard.visible = false
+	UiStyles.style_button(host, discard, "neutral")
+	discard.pressed.connect(host.menu_navigation.cancel_config)
+	button_row.add_child(discard)
+	host.config_screen_view.bind(host, frame, box, button_row, discard)
 
 static func make_config_slider_row(host, parent: VBoxContainer, label_text: String, default_value: float) -> Dictionary:
 	var row = HBoxContainer.new()
@@ -114,7 +128,7 @@ static func make_config_slider_row(host, parent: VBoxContainer, label_text: Stri
 	return {"slider": slider, "value": value_label}
 
 static func make_config_option_row(host, parent: VBoxContainer, label_text: String, items: Array) -> OptionButton:
-	var row = HBoxContainer.new()
+	var row = BoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	parent.add_child(row)
 	var label = Label.new()

@@ -123,14 +123,17 @@ func route(panel: Control, event: InputEvent, side: int) -> bool:
 	controls[clampi(index, 0, controls.size() - 1)].grab_focus()
 	return true
 
+func cancel_config() -> void:
+	host.config_panel.hide()
+	host.config_overlay.hide()
+	if host.title_overlay.is_visible_in_tree():
+		host._refresh_title_overlay()
+
 func _cancel(panel: Control) -> void:
 	if panel == host.config_tutorial_skip_confirm_panel:
 		host._cancel_skip_tutorial_new_game()
 	elif panel == host.config_panel:
-		host.config_panel.hide()
-		host.config_overlay.hide()
-		if host.title_overlay.is_visible_in_tree():
-			host._refresh_title_overlay()
+		cancel_config()
 	elif panel == host.achievements_overlay:
 		host._hide_achievements_panel()
 	elif panel == host.run_mode_prompt_panel:

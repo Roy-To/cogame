@@ -901,6 +901,7 @@ func _update_deck_preview_text_scroll(pointer_position: Vector2) -> void:
 
 func _apply_title_responsive_layout() -> void:
 	title_screen_view.apply_responsive_layout(self)
+	config_screen_view.apply_layout(self)
 
 func _configure_choice_rows(buttons: Array, rows: Array, choice_count: int) -> void:
 	if rows.is_empty():
@@ -1356,6 +1357,7 @@ func _refresh_config_labels() -> void:
 
 func _config_from_controls() -> Dictionary:
 	return settings_manager.normalize({
+		"version": SettingsManagerClass.SETTINGS_VERSION,
 		"master_volume": config_master_slider.value,
 		"bgm_volume": config_bgm_slider.value,
 		"se_volume": config_se_slider.value,
