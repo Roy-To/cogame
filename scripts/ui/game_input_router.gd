@@ -343,8 +343,12 @@ static func restore_choice_focus(host, previous: Control) -> void:
 			break
 	if index < 0:
 		return
+	# The day map and its list can both be visible as the address bar moves.
+	if previous.is_visible_in_tree() and previous.focus_mode != Control.FOCUS_NONE and not previous.disabled:
+		previous.grab_focus()
+		return
 	for group in groups:
-		if index < group.size() and group[index].is_visible_in_tree() and not group[index].disabled:
+		if index < group.size() and group[index].is_visible_in_tree() and group[index].focus_mode != Control.FOCUS_NONE and not group[index].disabled:
 			group[index].grab_focus()
 			return
 

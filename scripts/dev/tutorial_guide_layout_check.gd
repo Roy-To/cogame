@@ -26,7 +26,7 @@ func _run() -> void:
 	scene.director = GuideDirector.new()
 	scene.director.setup(scene.state, 99, false)
 	scene.settings.reduced_motion = true
-	for bounds in [Vector2i(1280, 720), Vector2i(540, 960), Vector2i(796, 900), Vector2i(390, 844)]:
+	for bounds in [Vector2i(1280, 720), Vector2i(540, 960), Vector2i(796, 900), Vector2i(390, 844), Vector2i(390, 658), Vector2i(320, 568)]:
 		root.size = bounds
 		DisplayServer.window_set_size(bounds)
 		await process_frame
@@ -79,7 +79,13 @@ func _guide(id: String) -> void:
 		failures.append(context + " small OK touch target")
 	if not panel.encloses(body.get_global_rect()) or body.get_line_count() != body.get_visible_line_count():
 		failures.append(context + " clipped instructions")
-	if body.get_theme_font_size("font_size") != roundi(19 * scene.settings.text_scale):
+	if scene._is_portrait_mock_view():
+		var pixels = root.size.x / screen.size.x
+		if body.get_global_transform().get_scale() != Vector2.ONE:
+			failures.append(context + " magnified low-resolution guide")
+		if body.get_theme_font_size("font_size") * pixels < 12.5 * scene.settings.text_scale:
+			failures.append(context + " too small for a phone")
+	elif body.get_theme_font_size("font_size") != roundi(19 * scene.settings.text_scale):
 		failures.append(context + " lost text scaling")
 	var ring = scene.tutorial_focus_ring
 	if id == "night_map" and root.size == Vector2i(1280, 720) and scene.settings.text_scale == 1.3:
@@ -96,7 +102,7 @@ func _guide(id: String) -> void:
 	if ring.is_visible_in_tree() and panel.intersects(ring.get_global_rect()):
 		failures.append(context + " covered the highlighted area")
 	var output = OS.get_environment("COGAME_GUIDE_DIR")
-	if output != "" and scene.settings.text_scale == 1.3 and root.size.x in [1280, 540]:
+	if output != "" and scene.settings.text_scale == 1.3 and (root.size.x in [1280, 540, 320] or root.size == Vector2i(390, 844)):
 		var path = output.path_join("guide-%s-%d-%s.png" % [OS.get_environment("COGAME_PIXEL_ART_PROTOTYPE"), root.size.x, id])
 		if root.get_texture().get_image().save_png(path) != OK:
 			failures.append(context + " capture failed")

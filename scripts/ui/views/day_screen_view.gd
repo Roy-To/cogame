@@ -19,6 +19,7 @@ func render(host) -> void:
 		host._update_landscape_pixel_hud(host.landscape_day_hud, "DAY // 自宅内行動" if host._is_tutorial_loop() else "DAY // 病棟内行動")
 	else:
 		host._hide_landscape_pixel_hud(host.landscape_day_hud)
+	host.mobile_day_message_panel.visible = landscape_pixel
 	host._layout_mobile_day_actions()
 	for i in range(host.mobile_day_buttons.size()):
 		var button = host.mobile_day_buttons[i]
@@ -27,15 +28,18 @@ func render(host) -> void:
 			continue
 		var item = host._ensure_dict(host.current_actions[i])
 		var title = str(item.get("label", "行動")).get_slice("\n", 0)
+		if not landscape_pixel and host._is_loop2_plus():
+			# The row under the picture has the full place name.
+			title = {"walk": "散策", "chores": "手伝い", "shop": "ノート", "book": "本棚"}.get(item.arg, title)
 		button.tooltip_text = str(item.get("tooltip", ""))
 		button.disabled = bool(item.get("disabled", false))
 		button.visible = true
 		if host.state.day_actions_used.has(str(item.get("arg", ""))):
-			button.text = "%s\n選択済み" % title
+			button.text = "%s\n選択済み" % title if landscape_pixel else "%s\n選択済" % title
 		elif button.disabled:
 			button.text = "%s\n未解放" % title
 		else:
-			button.text = "◆ %s" % title
+			button.text = "◆ %s" % title if landscape_pixel else title
 	if host.mobile_day_message_text != null:
 		host.mobile_day_message_text.text = host._mobile_day_message()
 
@@ -67,9 +71,14 @@ func layout(host) -> void:
 	host.mobile_day_message_panel.position = message_bounds.position
 	host.mobile_day_message_panel.size = message_bounds.size
 	var edges = WARD_EDGES if host._is_loop2_plus() else HOME_EDGES
+	var pixels = maxf(0.25, float(host.get_window().size.x) / host.get_viewport_rect().size.x)
+	var scale = float(host.settings.get("text_scale", 1.0))
 	for i in range(host.mobile_day_buttons.size()):
 		var button = host.mobile_day_buttons[i]
 		var left = map_bounds.size.x * edges[i] / 320.0
 		var right = map_bounds.size.x * edges[i + 1] / 320.0
 		button.position = map_bounds.position + Vector2(left + 2, map_bounds.size.y * 0.12)
 		button.size = Vector2(maxf(0, right - left - 4), map_bounds.size.y * 0.76)
+		# Keep the longest line (three glyphs) together on the narrow desk.
+		var fit = floorf((button.size.x - 10) / (3 * scale))
+		host._set_ui_font(button, 22 if landscape else minf(fit, 13 / pixels))

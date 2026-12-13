@@ -223,7 +223,7 @@ static func _mobile_ordered_panels(host, kind: String) -> Array:
 		"day":
 			if ["shop", "card_delete", "card_upgrade"].has(phase):
 				return [host.action_panel_node]
-			return [host.mobile_day_panel]
+			return [host.mobile_day_panel, host.action_panel_node] if is_portrait_mock_view(host) else [host.mobile_day_panel]
 	return [host.scene_panel_node, host.action_panel_node]
 
 static func _restore_desktop_panel_parents(host) -> void:

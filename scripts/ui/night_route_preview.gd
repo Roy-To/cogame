@@ -167,6 +167,31 @@ func summary() -> String:
 		return "%s　｜　この夜の終点" % name
 	return "%sの次　▶　%s　｜　この先の候補 %dマス" % [name, " ／ ".join(options), reachable.size() - 1]
 
+func portrait_size() -> Vector2:
+	var units = host.get_viewport_rect().size.x / maxf(320, host.get_window().size.x)
+	return host.MOBILE_NIGHT_NODE_SIZE.max((Vector2(62, 56) * units).ceil())
+
+func layout_node(visual: Dictionary, node: Dictionary, portrait: bool) -> void:
+	var units = host.get_viewport_rect().size.x / maxf(320, host.get_window().size.x)
+	var icon = maxf(host.MOBILE_NIGHT_NODE_ICON_SIZE, roundf(27 * units)) if portrait else host.MOBILE_NIGHT_NODE_ICON_SIZE
+	visual.root.offset_left = -icon * 0.5
+	visual.root.offset_right = icon * 0.5
+	visual.root.offset_bottom = host.MOBILE_NIGHT_NODE_ICON_TOP + icon
+	var label = visual.label
+	label.visible = true
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	if not portrait:
+		host._set_ui_font(label, 13)
+		return
+	label.text = str(node.get("label", host._route_node_short_label(node)))
+	var points = maxi(16, roundi(12 * units))
+	var available = portrait_size().x - 12
+	var font = label.get_theme_font("font")
+	var scale = float(host.settings.get("text_scale", 1.0))
+	while points > 1 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(points * scale)).x > available:
+		points -= 1
+	host._set_ui_font(label, points)
+
 func _position_portrait_hint() -> void:
 	if not portrait_hint.visible or not is_instance_valid(source):
 		return
@@ -190,6 +215,10 @@ func redraw() -> void:
 	portrait_hint.visible = active and portrait
 	if portrait_hint.visible:
 		portrait_hint.text = hint
+		var units = host.get_viewport_rect().size.x / maxf(320, host.get_window().size.x)
+		portrait_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		portrait_hint.custom_minimum_size.x = host.mobile_night_panel.size.x - 24
+		host._set_ui_font(portrait_hint, maxf(18, 12 * units))
 		portrait_hint.reset_size()
 		_position_portrait_hint()
 	if not active or (not pixel and not portrait):

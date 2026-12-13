@@ -20,6 +20,12 @@ static func configure_header(host, portrait: bool, active: bool) -> void:
 		_layout_backflow_alert(host, portrait, pixels)
 		# Cap the controls at their 320px phone size on minimized windows.
 		_layout_controls(host, portrait, active, maxf(pixels, 0.25), points)
+		_font(host, host.header_blurb, 12 / maxf(pixels, 0.25) if portrait else 18)
+		if host.save_retry_button != null:
+			var retry = host.save_retry_button
+			_font(host, retry, 14 / maxf(pixels, 0.25) if portrait else 12)
+			retry.custom_minimum_size = Vector2(0, ceilf(48 / maxf(pixels, 0.25)) if portrait else 48)
+			retry.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
 
 static func _layout_controls(host, portrait: bool, active: bool, pixels: float, battle_size: float) -> void:
 	var controls = host.header_controls
@@ -237,5 +243,4 @@ static func _battle_font(host, node: Control, points: float) -> void:
 	_font(host, node, points, key)
 
 static func _font(host, node: Control, points: float, key: String = "font_size") -> void:
-	node.set_meta(host.ACCESSIBILITY_FONT_SIZE_KEYS[key], roundi(points))
-	host._apply_accessibility_to_node(node, float(host.settings.get("text_scale", 1.0)))
+	host._set_ui_font(node, points, key)

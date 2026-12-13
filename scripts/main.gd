@@ -721,7 +721,8 @@ func _notification(what: int) -> void:
 			call_deferred("_apply_accessibility_settings")
 			call_deferred("_ensure_phase_focus")
 		elif state != null and state.phase == "night_map" and director != null:
-			_render_mobile_night_map()
+			# Restore the desktop action column as well as the mobile map.
+			_render_actions()
 			GameInputRouter.restore_choice_focus(self, previous_focus)
 			call_deferred("_ensure_phase_focus")
 		elif state != null and state.phase == "battle" and director != null:
@@ -1531,6 +1532,10 @@ func _apply_accessibility_settings() -> void:
 		else:
 			_refresh_background_image()
 
+func _set_ui_font(node: Control, points: float, key: String = "font_size") -> void:
+	node.set_meta(ACCESSIBILITY_FONT_SIZE_KEYS[key], maxi(1, roundi(points)))
+	_apply_accessibility_to_node(node, float(settings.get("text_scale", 1.0)))
+
 func _apply_accessibility_to_node(node: Node, text_scale: float) -> void:
 	var control = node as Control
 	if control != null:
@@ -1731,7 +1736,7 @@ func _show_run_mode_prompt(slot_id: int) -> void:
 	elif summary.get("has_save", false):
 		run_mode_prompt_label.text = "ランを最初から始めます。現在の続きは消えますが、プロフィール記録は保持されます。\nプレイモードを選択してください。"
 	else:
-		run_mode_prompt_label.text = "新しく始めます。プレイモードを選択してください。"
+		run_mode_prompt_label.text = "新しく始めます。\nプレイモードを選択してください。"
 	menu_navigation.replacing_run = summary.get("has_save", false) or summary.get("is_corrupt", false)
 	run_mode_prompt_panel.visible = true
 
@@ -1941,8 +1946,6 @@ func _refresh_ui() -> void:
 	loop_badge["label"].text = loop_format % [_display_loop_number(), state.day, _run_mode_label(state.run_mode)]
 	if app_subtitle_label != null:
 		app_subtitle_label.visible = not battle_header and not _is_compact_view()
-	if header_blurb != null:
-		header_blurb.visible = not battle_header
 	if not distortion_badge.is_empty():
 		var distortion_tooltip = _distortion_icon_tooltip()
 		distortion_badge["icon"].texture = _distortion_icon_texture()
@@ -3264,7 +3267,7 @@ func _render_actions() -> void:
 			var card = _ensure_dict(item.get("card", {}))
 			if card.is_empty():
 				_hide_card_visual(card_visual)
-				if _action_surface_kind() == "option_list" or (state.phase == "shop" and _is_portrait_mock_view() and button.get_parent() == action_grid):
+				if _uses_option_list() and (state.phase != "shop" or (_is_portrait_mock_view() and button.get_parent() == action_grid)):
 					button.text = ""
 					button.icon = null
 					_render_action_icon_label_visual(icon_label_visual, item)
@@ -3662,7 +3665,9 @@ func _render_mobile_night_map() -> void:
 		else:
 			mobile_night_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 			# Keep a gap for the route summary between adjacent rows on long nights.
-			var height = maxf(1500.0, 230.0 + max_depth * (MOBILE_NIGHT_NODE_SIZE.y + 76.0))
+			var node_height = night_preview.portrait_size().y
+			var gap = maxf(76, ceilf(55 * get_viewport_rect().size.x / maxf(320, get_window().size.x)))
+			var height = maxf(1500.0, 104.0 + node_height + max_depth * (node_height + gap))
 			mobile_night_panel.custom_minimum_size = Vector2(0, height)
 			mobile_night_canvas.custom_minimum_size = Vector2(maxf(720.0, mobile_night_scroll.size.x), height)
 			mobile_night_canvas.size = mobile_night_canvas.custom_minimum_size
@@ -3703,10 +3708,11 @@ func _mobile_night_node_position(depth: int, max_depth: int, lane_index: int, la
 		var map_bottom = panel_height - 30.0
 		return Vector2(x, lerpf(map_top, map_bottom, center_ratio) - node_size.y * 0.5)
 	var t = float(depth) / float(maxi(1, max_depth))
-	var y = lerpf(mobile_night_canvas.custom_minimum_size.y - 160.0, 70.0, t)
+	var size_portrait = night_preview.portrait_size()
+	var y = lerpf(mobile_night_canvas.custom_minimum_size.y - size_portrait.y - 34, 70.0, t)
 	var viewport_width = get_viewport_rect().size.x
 	var panel_width = maxf(maxf(720.0, viewport_width - 48.0), mobile_night_panel.size.x if mobile_night_panel != null else 720.0)
-	var button_width = MOBILE_NIGHT_NODE_SIZE.x
+	var button_width = size_portrait.x
 	var centers = [0.5]
 	match lane_count:
 		2:
@@ -3783,10 +3789,10 @@ func _render_mobile_night_buttons(nodes: Array, positions: Dictionary) -> void:
 		var enabled = available.has(i)
 		var visual = _route_node_visual(i, node)
 		var button_visual = _ensure_dict(mobile_night_button_visuals[i])
+		night_preview.layout_node(button_visual, node, not _use_landscape_pixel_night_map())
 		if _use_landscape_pixel_night_map():
 			button.custom_minimum_size = Vector2(132, 116)
 			button.size = Vector2(132, 116)
-			button_visual["label"].visible = true
 			var node_label = str(node.get("label", _route_node_short_label(node)))
 			if i == current_location:
 				button_visual["label"].text = "◆ 現在地\n%s" % node_label
@@ -3796,12 +3802,9 @@ func _render_mobile_night_buttons(nodes: Array, positions: Dictionary) -> void:
 				button_visual["label"].text = "✓ 通過済み\n%s" % node_label
 			else:
 				button_visual["label"].text = node_label
-			button_visual["label"].vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-			button_visual["label"].add_theme_font_size_override("font_size", 13)
 		else:
-			button.custom_minimum_size = MOBILE_NIGHT_NODE_SIZE
-			button.size = MOBILE_NIGHT_NODE_SIZE
-			button_visual["label"].visible = false
+			button.custom_minimum_size = night_preview.portrait_size()
+			button.size = button.custom_minimum_size
 		button.position = _ensure_vec2(positions[i])
 		button_visual["icon"].texture = _load_image_texture(_route_node_image_path(node))
 		button_visual["icon"].texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -3971,7 +3974,7 @@ func _apply_action_surface_layout() -> void:
 		return
 	match surface:
 		"day_hub":
-			action_grid.columns = 2 if portrait_mock else 5
+			action_grid.columns = 1 if portrait_mock else 5
 			action_scroll.custom_minimum_size = Vector2(0, 320 if portrait_mock else 190)
 		"battle_hand":
 			if not portrait_mock and not _use_landscape_pixel_battle():
@@ -4061,7 +4064,9 @@ func _style_action_button_for_surface(button: Button, item: Dictionary) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _uses_option_list() -> bool:
-	return _action_surface_kind() == "option_list" or (state != null and state.phase == "shop")
+	if state == null:
+		return false
+	return _action_surface_kind() == "option_list" or state.phase == "shop" or (state.phase == "day" and _is_portrait_mock_view())
 
 func _action_surface_kind() -> String:
 	if state == null:
@@ -4848,7 +4853,9 @@ func _day_action_button(action: String, copy: Dictionary, lock_reason: String) -
 	var disabled = reason != ""
 	var tone = str(copy.get("tone", "day")) if not disabled else "locked"
 	var tooltip = "%s\n%s" % [reason, str(copy.get("detail", ""))] if reason != "" else str(copy.get("detail", ""))
-	return _action(_day_action_button_label(copy, reason), "day_action", action, disabled, tone, tooltip, _day_action_icon(action), _day_action_image_path(action))
+	var item = _action(_day_action_button_label(copy, reason), "day_action", action, disabled, tone, tooltip, _day_action_icon(action), _day_action_image_path(action))
+	item["list_detail"] = reason if disabled else str(copy.get("detail", ""))
+	return item
 
 func _day_action_unavailable_reason(action: String, lock_reason: String) -> String:
 	if lock_reason != "":
