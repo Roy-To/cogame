@@ -84,7 +84,12 @@ func _run_check(scene) -> void:
 
 	scene.state.phase = "night_map"
 	scene.mobile_night_panel.visible = true
-	scene.mobile_night_panel.size = Vector2(500, 200)
+	# Headless Godot reports a 64x64 window, so the responsive map uses
+	# vertical scrolling. Isolate the real scroll control for this horizontal drag.
+	await process_frame
+	scene.mobile_night_scroll.reparent(root, false)
+	scene.mobile_night_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	scene.mobile_night_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scene.mobile_night_scroll.size = Vector2(500, 200)
 	scene.mobile_night_canvas.custom_minimum_size = Vector2(2000, 200)
 	scene.mobile_night_canvas.size = Vector2(2000, 200)
@@ -98,6 +103,9 @@ func _run_check(scene) -> void:
 	var drag = InputEventMouseMotion.new()
 	drag.position = Vector2(100, 80)
 	scene._on_mobile_night_scroll_gui_input(drag)
+	if scene.mobile_night_scroll.scroll_horizontal != 400:
+		_fail("Night map did not scroll by the mouse drag distance")
+		return
 	if scene._night_scroll_drag_target(300, 200.0, 100.0) != 400 or not scene.mobile_night_scroll_drag_moved or scene.mobile_night_scroll.mouse_default_cursor_shape != Control.CURSOR_DRAG:
 		_fail("Night map did not calculate horizontal mouse dragging")
 		return
@@ -111,6 +119,7 @@ func _run_check(scene) -> void:
 		return
 
 	print("HEADER_DISTORTION_ICON_OK")
+	scene.mobile_night_scroll.queue_free()
 	scene.queue_free()
 	await process_frame
 	quit()
