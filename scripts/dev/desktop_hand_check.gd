@@ -35,6 +35,7 @@ func _run() -> void:
 	_expect(scene.state.phase == "card_reward" and scene.action_panel_node.get_parent() == scene.main_shell, "Reward did not restore the scrolling action panel")
 	_expect(not scene.mobile_battle_panel.is_visible_in_tree(), "Portrait layout remained in rewards")
 	_expect(scene.action_header_label.is_visible_in_tree() and not scene.battle_hand_right_rail.is_visible_in_tree(), "Stale battle controls after victory")
+	await _rewards()
 	scene.session_active = false
 	scene.queue_free()
 	await create_timer(0.25).timeout
@@ -50,6 +51,39 @@ func _resize(bounds: Vector2i) -> void:
 	await _settle()
 	scene._refresh_ui()
 	await _settle()
+
+func _rewards() -> void:
+	var choices = scene.state.pending_card_choices
+	_expect(choices.size() == 3, "Expected three standard reward cards")
+	for i in range(scene.current_actions.size()):
+		_reward_visible(i)
+	_capture("reward")
+	for bounds in [Vector2i(540, 900), Vector2i(1280, 720)]:
+		root.size = bounds
+		DisplayServer.window_set_size(bounds)
+		await _settle()
+		var columns = 2 if bounds.x < bounds.y else 3
+		_expect(scene.action_card_reward_layout.card_grid.columns == columns, "Card rewards did not reflow at %s" % bounds)
+	for i in range(scene.current_actions.size()):
+		_reward_visible(i)
+	_expect(scene.action_buttons[0].size.y >= 210, "Reward lost its card height after rotating")
+	var extra = scene.director.data.get_card("def_defend")
+	choices.append(extra)
+	scene._refresh_ui()
+	await _settle()
+	scene.action_buttons[3].grab_focus()
+	await _settle()
+	_reward_visible(3)
+	await _click(scene.action_buttons[3].get_global_rect().get_center())
+	_expect(scene.deck_preview_overlay.visible and scene.state.phase == "card_reward", "Bonus card did not open for inspection")
+	scene._hide_deck_card_preview()
+	await _settle()
+	_reward_visible(3)
+	_capture("reward-bonus")
+
+func _reward_visible(index: int) -> void:
+	var rect = scene.action_buttons[index].get_global_rect()
+	_expect(scene.game_scroll.get_global_rect().encloses(rect) and scene.action_scroll.get_global_rect().encloses(rect), "Reward %d out of view at %s" % [index, rect])
 
 func _battle(group: bool) -> void:
 	var data = scene.director.data

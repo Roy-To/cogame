@@ -75,12 +75,23 @@ func _check_story(phase: String) -> void:
 			await _settle()
 	_expect(scene.story_paginator.is_last_page(), "Missing final page")
 	if not mobile:
+		for i in range(scene.current_actions.size()):
+			var rect = buttons[i].get_global_rect()
+			_expect(scene.action_scroll.get_global_rect().encloses(rect) and scene.get_viewport_rect().encloses(rect), "Story action %d clipped at %s" % [i, rect])
+		_expect(state.to_dict() == before and scene.director.rng.state == rng, "Revealing a desktop page resolved a choice")
 		return
 	for key in [KEY_ESCAPE, JOY_BUTTON_B]:
 		buttons[1].pressed.emit()
 		await _settle()
 		_expect(preview.panel.is_visible_in_tree() and scene.event_choice_confirm_index == 1, "Wrong confirmation")
 		_expect(scene.get_viewport_rect().encloses(preview.execute_button.get_global_rect()), "Confirm action clipped")
+		if scene._use_landscape_pixel_story() and key == KEY_ESCAPE:
+			root.gui_release_focus()
+			scene.input_mode_manager.mode = "touch"
+			var pad = InputEventJoypadButton.new()
+			pad.button_index = JOY_BUTTON_A
+			await _press(pad)
+			_expect(preview.panel.is_visible_in_tree() and preview.back_button.has_focus(), "Switching to a pad should focus reselect without confirming")
 		var event
 		if key == KEY_ESCAPE:
 			event = InputEventKey.new()

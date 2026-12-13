@@ -38,8 +38,17 @@ func _run() -> void:
 	_expect(not scene.save_manager._has_save_files(Saves.DEFAULT_SLOT), "Opening a menu created a save")
 	if failures.is_empty():
 		await _key(KEY_ENTER)
+		scene.settings.text_scale = 1.3
 		await _key(KEY_ENTER)
 		_expect(scene.session_active and scene.state.run_mode == "normal", "Keyboard did not start the selected mode")
+		if scene.session_active and not scene._use_landscape_pixel_story():
+			# Wait until the initial scroll reset and layout passes are complete.
+			for i in range(12):
+				await process_frame
+			var first = scene.action_buttons[0]
+			_expect(first.has_focus() and scene.get_viewport_rect().encloses(first.get_global_rect()) and scene.action_scroll.get_global_rect().encloses(first.get_global_rect()), "Opening choice out of view")
+			_expect(scene.game_scroll.get_global_rect().encloses(scene.scene_title_label.get_global_rect()), "Opening title scrolled off screen")
+			_expect(not scene.desktop_event_choice_preview.panel.visible, "No preview needed for a simple continue action")
 	if failures.is_empty():
 		await _guide()
 		scene.state.hp = 22
@@ -66,15 +75,20 @@ func _run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 func _guide() -> void:
-	scene.state.phase = "day"
-	scene.state.tutorial_hints_seen = {}
-	scene._refresh_ui()
+	await _key(KEY_ENTER)
 	await _settle()
+	_expect(scene.state.phase == "day", "Opening did not lead to day selection")
 	for key in [KEY_TAB, KEY_LEFT, KEY_ESCAPE]:
 		await _key(key)
 		_expect(scene.tutorial_guide_button.has_focus() and scene.tutorial_overlay.visible, "Guide exposed the controls behind it")
 	await _pad(JOY_BUTTON_A)
 	_expect(not scene.tutorial_overlay.visible and scene.state.tutorial_hints_seen.get("day_intro", false), "A did not acknowledge the guide")
+	if not scene._use_landscape_pixel_day():
+		_expect(scene.action_buttons[0].has_focus(), "Day selection did not regain focus")
+		for i in range(5):
+			var button = scene.action_buttons[i]
+			var rect = button.get_global_rect()
+			_expect(button.is_visible_in_tree() and scene.game_scroll.get_global_rect().encloses(rect) and scene.action_scroll.get_global_rect().encloses(rect), "Day action %d out of view at %s" % [i, rect])
 
 func _protect_run() -> void:
 	await _key(KEY_LEFT)

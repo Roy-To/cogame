@@ -447,6 +447,7 @@ var mobile_adv_choice_rows = []
 var landscape_adv_hud = {}
 var mobile_event_choice_preview = {}
 var desktop_event_choice_preview = {}
+var story_preview = preload("res://scripts/ui/story_choice_preview.gd").new(self)
 var event_choice_confirm_index = -1
 var event_choice_confirm_target = {}
 var event_preview_text_scroll_active = false
@@ -529,6 +530,7 @@ func _ready() -> void:
 	runtime_diagnostics = RuntimeDiagnosticsClass.new()
 	add_child(runtime_diagnostics)
 	_build_ui()
+	story_preview.bind_layout()
 	menu_navigation.bind()
 	card_forecast.bind_buttons()
 	night_preview.bind_buttons()
@@ -670,9 +672,19 @@ func _notification(what: int) -> void:
 			director.save_run()
 	elif what == NOTIFICATION_RESIZED:
 		night_preview.clear()
+		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self))
+		var previous_focus = get_viewport().gui_get_focus_owner() if choice_surface else null
+		if choice_surface and not _is_portrait_mock_view() and not _use_landscape_pixel_story():
+			_reset_event_choice_confirmation()
 		_apply_screen_layout()
-		if state != null and state.phase == "day":
-			_render_mobile_day_actions()
+		if choice_surface:
+			story_preview.refresh_mobile()
+			_render_actions()
+			_refresh_input_prompt()
+			GameInputRouter.restore_choice_focus(self, previous_focus)
+			story_preview.refresh_desktop()
+			call_deferred("_apply_accessibility_settings")
+			call_deferred("_ensure_phase_focus")
 		elif state != null and state.phase == "night_map" and director != null:
 			_render_mobile_night_map()
 		elif state != null and state.phase == "battle" and director != null:
@@ -749,7 +761,7 @@ func _refresh_input_prompt() -> void:
 	if action_hint_label == null or state == null:
 		return
 	var base_hint = night_preview.summary() if state.phase == "night_map" and night_preview.candidate >= 0 else _action_hint()
-	var prompt = input_mode_manager.prompt(state.phase == "battle")
+	var prompt = input_mode_manager.prompt(state.phase == "battle", _story_pagination_active())
 	action_hint_label.text = base_hint if prompt == "" else (prompt if base_hint == "" else "%s\n%s" % [base_hint, prompt])
 
 func _build_ui() -> void:
@@ -1075,6 +1087,7 @@ func _show_title_overlay() -> void:
 		if not director.save_run():
 			push_warning("タイトルへ移動できませんでした。オートセーブに失敗しています。")
 			return
+	story_preview.clear()
 	_hide_deck_overlay()
 	night_preview.reset()
 	session_active = false
@@ -1838,11 +1851,11 @@ func _animate_reveal() -> void:
 	var duration = 0.22 / speed
 	var tween = create_tween()
 	tween.set_parallel(true)
+	# Containers may move these panels to a different parent during the fade.
+	# Tweening an old position would place them over the header after reflow.
 	for node in reveal_nodes:
 		node.modulate.a = 0.0
-		node.position.y += 12.0
 		tween.tween_property(node, "modulate:a", 1.0, duration)
-		tween.tween_property(node, "position:y", node.position.y - 12.0, duration)
 
 func _refresh_ui() -> void:
 	turn_forecast = TurnForecastClass.predict(director) if session_active else {}
@@ -1919,7 +1932,7 @@ func _refresh_ui() -> void:
 	_refresh_scene_panel()
 	_refresh_battle_panel()
 	_apply_backflow_risk_presentation()
-	_refresh_event_choice_previews()
+	story_preview.refresh_mobile()
 	battle_feedback.refresh_backflow_effect()
 	_refresh_book_completion_effect()
 	log_text.text = _visible_log_text()
@@ -1927,6 +1940,7 @@ func _refresh_ui() -> void:
 	_refresh_background_image()
 	_apply_screen_layout()
 	_render_actions()
+	story_preview.refresh_desktop()
 	call_deferred("_apply_accessibility_settings")
 	_refresh_input_prompt()
 	call_deferred("_ensure_phase_focus")
@@ -3063,7 +3077,6 @@ func _complete_story_reveal() -> void:
 		return
 	_apply_story_reveal_to_labels()
 	_refresh_story_actions()
-	_apply_screen_layout()
 
 func _advance_story_reveal(delta: float) -> void:
 	if not story_renderer.is_revealing():
@@ -3073,7 +3086,6 @@ func _advance_story_reveal(delta: float) -> void:
 	_apply_story_reveal_to_labels()
 	if not story_renderer.is_revealing():
 		_refresh_story_actions()
-		_apply_screen_layout()
 
 func _apply_story_reveal_to_labels() -> void:
 	var visible_count = story_renderer.visible_character_count()
@@ -3504,90 +3516,6 @@ func _reset_event_choice_confirmation() -> void:
 	event_preview_text_scroll_active = false
 	event_preview_scroll_effect = null
 
-func _selected_event_choice() -> Dictionary:
-	if state == null or state.phase != "event":
-		return {}
-	var choices = _ensure_array(state.current_event.get("choices", []))
-	if event_choice_confirm_index < 0 or event_choice_confirm_index >= choices.size():
-		return {}
-	return _ensure_dict(choices[event_choice_confirm_index])
-
-func _event_choice_preview_card() -> Dictionary:
-	if state != null and state.phase == "memory_choice" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
-		var memory_action = _ensure_dict(current_actions[event_choice_confirm_index])
-		if str(memory_action.get("arg", "")) == "touch":
-			return _memory_touch_card()
-	if state != null and state.phase == "event" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
-		return current_actions[event_choice_confirm_index].get("event_card", {})
-	return {}
-
-func _refresh_event_choice_previews() -> void:
-	var card = _event_choice_preview_card()
-	var has_confirmation = not _selected_event_choice().is_empty() and event_choice_confirm_index < current_actions.size()
-	var effect_text = str(current_actions[event_choice_confirm_index].label) if has_confirmation else ""
-	if state != null and state.phase == "memory_choice" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
-		var memory_action = _ensure_dict(current_actions[event_choice_confirm_index])
-		var memory_choice = director.memory_choice_spec(str(memory_action.get("arg", ""))) if director != null else {}
-		var memory_effect_text = _memory_forecast(memory_choice) + "\n" + _memory_effect_summary(memory_choice)
-		if str(memory_action.get("arg", "")) == "touch":
-			var touch_card_name = _memory_touch_card_name()
-			if touch_card_name != "":
-				memory_effect_text += " / 記憶カード「%s」" % touch_card_name
-		effect_text = "%s / %s\n%s" % [
-			str(memory_choice.get("label", memory_action.get("label", "選択"))),
-			str(memory_choice.get("subtext", "")),
-			memory_effect_text
-		]
-		has_confirmation = true
-	elif state != null and state.phase == "final_choice" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
-		var final_action = _ensure_dict(current_actions[event_choice_confirm_index])
-		effect_text = "扉の先を見て、結末を受け入れます。" if str(final_action.get("arg", "")) == "see" else "扉を閉じ、夜明けを見ずに進みます。"
-		has_confirmation = true
-	for preview_variant in [mobile_event_choice_preview, desktop_event_choice_preview]:
-		var preview = _ensure_dict(preview_variant)
-		if preview.is_empty():
-			continue
-		var is_mobile_preview = preview == mobile_event_choice_preview
-		var uses_mobile_adventure_surface = _is_portrait_mock_view() or _use_landscape_pixel_story()
-		var should_show = has_confirmation and (is_mobile_preview == uses_mobile_adventure_surface)
-		preview["panel"].visible = should_show
-		if not should_show:
-			continue
-		var text = "選択内容：" + effect_text
-		if not is_mobile_preview and state.phase == "event":
-			var parts = text.split("　")
-			var lines = []
-			for i in range(0, parts.size(), 2):
-				lines.append("　".join(parts.slice(i, i + 2)))
-			text = "\n".join(lines)
-		preview["effect_label"].text = text
-		var show_preview_card = not card.is_empty()
-		preview["card_center"].visible = show_preview_card
-		if card.is_empty():
-			continue
-		var visual = _ensure_dict(preview["visual"])
-		_render_card_visual(visual, card, false)
-		var compact_landscape_card = is_mobile_preview and _use_landscape_pixel_story()
-		preview["card"].custom_minimum_size = Vector2(210, 280) if compact_landscape_card else Vector2(260, 347)
-		visual["cost"].add_theme_font_size_override("font_size", 21 if compact_landscape_card else 25)
-		visual["name"].add_theme_font_size_override("font_size", 18 if compact_landscape_card else 22)
-		visual["type"].add_theme_font_size_override("font_size", 14 if compact_landscape_card else 17)
-		visual["effect"].add_theme_font_size_override("normal_font_size", 16 if compact_landscape_card else 19)
-		visual["effect"].scroll_active = true
-		_style_button(preview["card"], _battle_card_tone(card))
-
-func _select_event_choice_for_preview(index: int) -> bool:
-	if state == null or state.phase != "event" or not _select_adventure_action_for_confirmation(index):
-		return false
-	for preview_variant in [mobile_event_choice_preview, desktop_event_choice_preview]:
-		var preview = _ensure_dict(preview_variant)
-		if preview.is_empty():
-			continue
-		var effect = _ensure_dict(preview.get("visual", {})).get("effect")
-		if effect != null:
-			effect.get_v_scroll_bar().value = 0.0
-	return true
-
 func _select_adventure_action_for_confirmation(index: int) -> bool:
 	var target = _story_choice_target(index)
 	if target.is_empty():
@@ -3606,56 +3534,6 @@ func _event_choice_requires_confirmation(index: int) -> bool:
 	if _repeat_run_assist_active() and _current_event_is_seen_repeat():
 		return false
 	return not _ensure_array(choice.get("effects", [])).is_empty() or str(choice.get("goto", "")) != ""
-
-func _on_action_hovered(index: int) -> void:
-	if _is_portrait_mock_view() or index < 0 or index >= current_actions.size():
-		return
-	var item = _ensure_dict(current_actions[index])
-	_play_se("se_ui_hover", -7.0, 0.025)
-	if str(item.get("cmd", "")) != "event_choice":
-		return
-	if _select_event_choice_for_preview(int(item.get("arg", "-1"))):
-		_refresh_event_choice_previews()
-		_position_desktop_event_choice_preview(index)
-
-func _on_action_unhovered(index: int) -> void:
-	if _is_portrait_mock_view() or state == null or state.phase != "event":
-		return
-	if index < 0 or index >= current_actions.size():
-		return
-	var item = _ensure_dict(current_actions[index])
-	if str(item.get("cmd", "")) != "event_choice":
-		return
-	if event_choice_confirm_index == int(item.get("arg", "-1")):
-		_reset_event_choice_confirmation()
-		_refresh_event_choice_previews()
-
-func _position_desktop_event_choice_preview(action_index: int, after_layout: bool = false) -> void:
-	if desktop_event_choice_preview.is_empty() or action_index < 0 or action_index >= action_buttons.size():
-		return
-	var panel = desktop_event_choice_preview.get("panel")
-	var button = action_buttons[action_index]
-	if panel == null or button == null or not panel.visible or action_index != event_choice_confirm_index:
-		return
-	var viewport_size = get_viewport_rect().size
-	var button_rect = button.get_global_rect()
-	if not after_layout:
-		# Wrapping the new detail text changes the minimum height on the next layout.
-		panel.custom_minimum_size.x = minf(440.0, viewport_size.x - 24.0)
-		call_deferred("_position_desktop_event_choice_preview", action_index, true)
-	panel.reset_size()
-	var popup_size = panel.size
-	var popup_x = button_rect.end.x + 12.0
-	if popup_x + popup_size.x > viewport_size.x - 12.0:
-		# Full-width rows put their labels on the left. Keep those visible
-		# unless the pointer itself is over the right-hand side.
-		popup_x = viewport_size.x - popup_size.x - 12.0
-		var pointer = get_viewport().get_mouse_position()
-		if button_rect.has_point(pointer) and pointer.x >= popup_x:
-			popup_x = button_rect.position.x - popup_size.x - 12.0
-	popup_x = clampf(popup_x, 12.0, maxf(12.0, viewport_size.x - popup_size.x - 12.0))
-	var popup_y = clampf(button_rect.position.y - 90.0, 12.0, maxf(12.0, viewport_size.y - popup_size.y - 12.0))
-	panel.position = Vector2(popup_x, popup_y) - global_position
 
 func _on_event_preview_effect_gui_input(event: InputEvent, effect) -> void:
 	var pressed = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or (event is InputEventScreenTouch and event.pressed)
@@ -4001,6 +3879,9 @@ func _apply_action_surface_layout() -> void:
 		_configure_choice_rows(action_buttons, action_choice_rows, current_actions.size())
 	else:
 		_restore_action_buttons_to_grid()
+	if not portrait_mock and not ResponsiveLayout.use_landscape_pixel_surface(self) and (surface == "adv_choices" or ResponsiveLayout.actions_before_detail(self)):
+		ResponsiveLayout.size_desktop_choices(self)
+		return
 	match surface:
 		"day_hub":
 			action_grid.columns = 2 if portrait_mock else 5
@@ -4043,6 +3924,11 @@ func _style_action_button_for_surface(button: Button, item: Dictionary) -> void:
 	var portrait_mock = _is_portrait_mock_view()
 	var is_card = not _ensure_dict(item.get("card", {})).is_empty()
 	var icon_max_width = int(item.get("icon_max_width", 0))
+	var desktop_day = surface == "day_hub" and not portrait_mock and not _use_landscape_pixel_day()
+	if desktop_day:
+		icon_max_width = 84
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if desktop_day else HORIZONTAL_ALIGNMENT_LEFT
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if desktop_day else VERTICAL_ALIGNMENT_CENTER
 	button.expand_icon = not is_card and str(item.get("image_path", "")) != "" and icon_max_width <= 0
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.remove_theme_constant_override("icon_max_width")
@@ -4147,10 +4033,12 @@ func _append_debug_template_actions(actions: Array) -> Array:
 func _action_button_text(item: Dictionary) -> String:
 	var icon = str(item.get("icon", ""))
 	var label = str(item.get("label", "Action"))
-	if str(item.get("image_path", "")) != "":
+	if str(item.get("image_path", "")) != "" or icon == "":
 		return label
-	if icon == "":
-		return label
+	if _action_surface_kind() == "adv_choices":
+		if icon in ["選", "戻"]:
+			return label
+		return "%s　%s" % [icon, label]
 	return "%s\n%s" % [icon, label]
 
 func _action_button_texture(item: Dictionary) -> Texture2D:
@@ -4517,7 +4405,7 @@ func _on_mobile_adventure_choice_pressed(index: int) -> void:
 		if not _event_choice_requires_confirmation(choice_index):
 			_on_action_pressed(index)
 			return
-		if _select_event_choice_for_preview(choice_index):
+		if _select_adventure_action_for_confirmation(choice_index):
 			_refresh_ui()
 		return
 	if state != null and ["memory_choice", "final_choice"].has(state.phase):
@@ -4536,7 +4424,7 @@ func _on_mobile_event_choice_back_pressed() -> void:
 			button.grab_focus()
 
 func _on_mobile_event_choice_execute_pressed() -> void:
-	if director == null or state == null or event_choice_confirm_index < 0:
+	if director == null or state == null or event_choice_confirm_index < 0 or not mobile_event_choice_preview.panel.is_visible_in_tree():
 		return
 	var index = event_choice_confirm_index
 	var valid = event_choice_confirm_target == _story_choice_target(index)

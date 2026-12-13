@@ -15,11 +15,20 @@ static func apply_screen_layout(host) -> void:
 	var kind = ResponsiveLayout.screen_layout_kind(host)
 	var kind_changed = kind != host.last_screen_layout_kind
 	host.last_screen_layout_kind = kind
-	_place_action_panel_for_layout(host, kind)
+	_place_action_panel_for_layout(host)
 	_show_core_panels(host, kind)
 	ResponsiveLayout.apply_responsive_layout(host)
 	_apply_screen_panel_sizes(host, kind)
 	if kind_changed and host.game_scroll != null:
+		host.game_scroll.scroll_vertical = 0
+		if ResponsiveLayout.actions_before_detail(host) and not ResponsiveLayout.is_portrait_mock_view(host) and not ResponsiveLayout.use_landscape_pixel_surface(host):
+			# Follow-focus can first see the previous location of a reused
+			# button. Align the new panel once its parent has laid it out.
+			_align_first_choices(host, host.state.phase)
+
+static func _align_first_choices(host, phase: String) -> void:
+	await host.get_tree().process_frame
+	if is_instance_valid(host) and host.state != null and host.state.phase == phase and host.action_panel_node.get_parent() == host.main_shell:
 		host.game_scroll.scroll_vertical = 0
 
 static func clamp_game_root_to_viewport(host) -> void:
@@ -34,17 +43,17 @@ static func clamp_game_root_to_viewport(host) -> void:
 	host.game_root.position = Vector2.ZERO
 	host.game_root.size = viewport_size
 
-static func _place_action_panel_for_layout(host, kind: String) -> void:
+static func _place_action_panel_for_layout(host) -> void:
 	if host.main_shell == null or host.action_panel_node == null or host.content_row == null:
 		return
 	# ResponsiveLayout orders each mobile surface itself, including its action panel.
-	if kind == "battle" or ResponsiveLayout.use_landscape_pixel_surface(host) or ResponsiveLayout.is_portrait_mock_view(host):
+	if ResponsiveLayout.pin_actions(host) or ResponsiveLayout.use_landscape_pixel_surface(host) or ResponsiveLayout.is_portrait_mock_view(host):
 		return
 	if host.action_panel_node.get_parent() != host.main_shell:
 		host.action_panel_node.reparent(host.main_shell, false)
 	var phase = host.state.phase if host.state != null else ""
-	var bottom_actions = kind == "story" or kind == "reward" or phase == "night_map" or phase == "rest"
-	var target_index = 1
+	var bottom_actions = phase == "night_map" or phase == "rest"
+	var target_index = 0 if ResponsiveLayout.actions_before_detail(host) else 1
 	if bottom_actions:
 		target_index = host.main_shell.get_child_count() - 1
 		if host.footer_label != null and host.footer_label.get_parent() == host.main_shell:
@@ -191,6 +200,10 @@ static func _apply_screen_panel_sizes(host, kind: String) -> void:
 		return
 	if host.center_col != null:
 		host.center_col.custom_minimum_size = Vector2(520 if kind == "battle" else 0, host.center_col.custom_minimum_size.y)
+		# Day actions occupy their own row. The remaining center column
+		# contains only the description, without the second panel's minimum.
+		if surface == "day_hub":
+			host.center_col.custom_minimum_size.y = 0
 	if host.right_col != null and kind == "battle":
 		host.right_col.custom_minimum_size = Vector2(280 if compact else 320, host.right_col.custom_minimum_size.y)
 	if host.action_panel_node != null:
@@ -213,6 +226,8 @@ static func _apply_screen_panel_sizes(host, kind: String) -> void:
 				host.action_panel_node.custom_minimum_size = Vector2(0, 220)
 	if host.scene_panel_node != null:
 		host.scene_panel_node.custom_minimum_size = Vector2(0, 430 if portrait_mock and kind == "battle" else 400 if kind == "battle" and not compact else 360 if kind == "story" else 300 if kind == "reward" else 310 if kind == "battle" else 220)
+		if surface == "day_hub" and compact:
+			host.scene_panel_node.custom_minimum_size.y = 180
 	if host.battle_panel_node != null:
 		host.battle_panel_node.custom_minimum_size = Vector2(0, 240 if kind == "battle" else 220)
 	if host.log_panel_node != null:
@@ -238,7 +253,7 @@ static func _apply_mobile_panel_sizes(host, kind: String, surface: String) -> vo
 	if host.mobile_day_panel != null:
 		host.mobile_day_panel.custom_minimum_size = Vector2(0, 1000)
 	if host.mobile_adv_panel != null:
-		var preview_card = host._event_choice_preview_card()
+		var preview_card = host.story_preview.card_at(host.event_choice_confirm_index)
 		var preview_height = 850 if not preview_card.is_empty() else 500 if host.event_choice_confirm_index >= 0 and host.state != null and ["event", "memory_choice", "final_choice"].has(host.state.phase) else 390
 		host.mobile_adv_panel.custom_minimum_size = Vector2(0, preview_height)
 	if host.mobile_night_panel != null:

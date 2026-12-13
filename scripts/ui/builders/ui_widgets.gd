@@ -86,7 +86,14 @@ static func build_event_choice_preview(host, parent: Control, mobile: bool) -> D
 
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
+	if mobile:
+		panel.add_child(box)
+	else:
+		var row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		panel.add_child(row)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(box)
 
 	var effect_label = Label.new()
 	effect_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -95,7 +102,7 @@ static func build_event_choice_preview(host, parent: Control, mobile: bool) -> D
 	box.add_child(effect_label)
 
 	var hint = Label.new()
-	hint.text = "内容を確認してから実行してください。" if mobile else "クリックするとこの選択肢を実行します。"
+	hint.text = "内容を確認してから実行してください。" if mobile else "この選択肢を決定すると実行します。"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 15 if mobile else 13)
 	hint.add_theme_color_override("font_color", host.GOLD)
@@ -103,7 +110,10 @@ static func build_event_choice_preview(host, parent: Control, mobile: bool) -> D
 
 	var center = CenterContainer.new()
 	center.visible = false
-	box.add_child(center)
+	if mobile:
+		box.add_child(center)
+	else:
+		box.get_parent().add_child(center)
 
 	var card_button = Button.new()
 	card_button.custom_minimum_size = Vector2(260, 347)

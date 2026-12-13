@@ -44,6 +44,16 @@ func action_hint(host) -> String:
 	if host == null or host.state == null:
 		return ""
 	match str(host.state.phase):
+		"event":
+			if host.input_mode_manager.uses_focus_navigation():
+				return ""
+			if host.story_renderer.is_revealing():
+				return "「全文表示」でこのページを最後まで読めます。"
+			if host.story_paginator.has_next():
+				return "「次のページへ」で続きを読めます。"
+			if host.state.current_event.get("choices", []).size() > 1:
+				return "選択肢にカーソルを合わせると、結果を確認できます。"
+			return "下のボタンで物語を進めます。"
 		"day":
 			if host._is_tutorial_loop():
 				return "残り昼行動 %d。1周目は導線を絞っている。本棚は Day2、記録ノートは Day3 で解放。" % host.state.day_actions_left

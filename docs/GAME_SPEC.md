@@ -73,6 +73,8 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 - A relic can be inspected and reselected before acquisition. The preview applies its grant on a private copy without progressing the route. Shop purchases and rewards use distinct actions. Confirmation rechecks the current offer.
 - Deck filters combine type and cost and preserve the choice indices used for removal and upgrading. Keyboard and controller focus follows the selected card as the list scrolls. In the removal dialog the close action receives initial focus.
 - A story reveal or page control cannot confirm the choice that replaces it. Reselecting returns to the same page. Page changes invalidate pending confirmation.
+- Regular landscape keeps the current story choices below the scrollable text. Moving the pointer between choices also moves an existing keyboard selection. Rotating into regular landscape cancels pending touch confirmation.
+- Day actions and reward choices precede the log in regular landscape. Extra reward rows scroll with the rest of the page.
 
 ## Decaying Battle Buffs
 
@@ -154,6 +156,7 @@ Memory choices:
 - `seal`: safety and NORMAL-facing closure.
 - `touch`: TRUE-facing contact with painful memory.
 - `write`: FICTION-facing rewrite of memory.
+- Before confirming contact, the player can inspect the boss-specific memory card and the number of random curses that accompany it.
 - 逆流値 and MP may be shown numerically.
 - Touch should be shown as prose such as `記憶に触れる`, not as an exact route counter.
 - Distortion remains hidden. In UI prose, use `歪み`; do not expose the internal name `Distortion` or exact totals.
