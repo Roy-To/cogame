@@ -4,6 +4,8 @@
 
 この文書は作業指示の入口として使う。正規仕様は `README.md`, `docs/GAME_SPEC.md`, `docs/DATA_SCHEMA.md`, および `data/*.json` を優先する。
 
+2026-12-13 の [開発レビューと次の候補](DEVELOPMENT_REVIEW_2026-12-13.md) に、再現した問題と完了条件を整理した。候補は仕様決定前の案を含む。
+
 ## 運用ルール
 
 - ChatGPT 側では、下の「記入テンプレ」を埋める。
@@ -1737,7 +1739,7 @@ ChatGPT 側では、まず「実装指示」ではなく「仕様整理」とし
   - TRUE / NORMAL / FICTION の emotional_role / mechanical_role を確定。
   - FICTION は system上 clear だが、物語上は「誘惑的な失敗としての勝利」として扱う。
   - `seal / touch / write` は route分岐の主軸として維持し、数値効果は現時点では変更しない。
-  - `retire_count` は route条件として維持。TRUEは `retire_count == 0`、FICTIONは `retire_count <= 2`、BAD1は `retire_count >= 3`。
+  - 当時の案は TRUE が Retire 0 回、FICTION が 2 回以下。2026-12-13 時点の実装は `data/ending_rules.json` に従い、上限は TRUE 1 回、NORMAL 2 回、FICTION 3 回。BAD1 は Retire 3 回以上かつ歪みが FICTION 閾値未満。
   - Distortion は隠しパラメータとして維持し、UI表示名は `歪み`、数値は表示しない。
   - `boss7_fiction_world` はHPを触らず、調整するなら phase 2 の reflect / block を小幅に丸める。
 - ready_queue:

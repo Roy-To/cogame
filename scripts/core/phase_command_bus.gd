@@ -56,12 +56,10 @@ func legal_commands(director, state) -> Array:
 			return [_command("final", true), _command("final", false)]
 		"battle":
 			var commands = []
-			var energy = int(state.battle.get("energy", 0))
 			var hand = _array(state.battle.get("hand", []))
 			for index in range(hand.size()):
 				var card = _dict(hand[index])
-				var cost = int(card.get("cost", 0))
-				if cost < 0 or cost <= energy:
+				if director.battle_card_unavailable_reason(card) == "":
 					commands.append(_command("battle_card", index))
 			commands.append(_command("battle_end_turn"))
 			return commands

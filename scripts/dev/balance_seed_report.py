@@ -37,7 +37,12 @@ def run_one(job: tuple[int, str, int], godot: str, profile: str, run_mode: str, 
     env = os.environ.copy()
     env.update({
         "COGAME_SIM_SEED": str(seed),
-        "COGAME_SIM_SLOT": "1",
+        # Godot 4.6 can ignore --user-data-dir. Check the resolved path in the child.
+        "HOME": str(user_dir),
+        "XDG_DATA_HOME": str(user_dir),
+        "APPDATA": str(user_dir),
+        "COGAME_SIM_USER_ROOT": str(user_dir),
+        "COGAME_SIM_SLOT": "80",
         "COGAME_SIM_VERIFY_RELOAD": "0",
         "COGAME_SIM_SKIP_TUTORIAL": "1",
         "COGAME_SIM_ROUTE_TARGET": target,
@@ -45,7 +50,7 @@ def run_one(job: tuple[int, str, int], godot: str, profile: str, run_mode: str, 
         "COGAME_SIM_RUN_MODE": run_mode,
     })
     process = subprocess.run(
-        [godot, "--headless", "--path", str(ROOT), "--user-data-dir", str(user_dir), "-s", SIMULATION],
+        [godot, "--headless", "--path", str(ROOT), "-s", SIMULATION],
         cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     output = process.stdout

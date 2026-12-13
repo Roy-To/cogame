@@ -3,8 +3,6 @@ class_name RunDirector
 
 const BattleEngineClass = preload("res://scripts/core/battle_engine.gd")
 
-var battle_engine = BattleEngineClass.new()
-
 const DataStoreClass = preload("res://scripts/core/data_store.gd")
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 const RunStateClass = preload("res://scripts/core/run_state.gd")
@@ -12,6 +10,13 @@ const NightRoutePlannerClass = preload("res://scripts/core/night_route_planner.g
 const ShopServiceClass = preload("res://scripts/core/shop_service.gd")
 const RewardServiceClass = preload("res://scripts/core/reward_service.gd")
 const RunHistoryServiceClass = preload("res://scripts/core/run_history_service.gd")
+const RunTextClass = preload("res://scripts/core/run_text.gd")
+const EncounterBuilderClass = preload("res://scripts/core/encounter_builder.gd")
+const BattleEffectsClass = preload("res://scripts/core/battle_effects.gd")
+const BattleTraitsClass = preload("res://scripts/core/battle_traits.gd")
+const BattleSpecialsClass = preload("res://scripts/core/battle_specials.gd")
+const EndingServiceClass = preload("res://scripts/core/ending_service.gd")
+const BackflowServiceClass = preload("res://scripts/core/backflow_service.gd")
 const RETURN_AFTER_ELITE_RELIC_CARD = "__elite_card_reward__"
 const RETURN_AFTER_BOSS_RELIC = "__boss_relic_reward__"
 const RUN_MODE_NORMAL = "normal"
@@ -21,10 +26,18 @@ var state
 var data = DataStoreClass.new()
 var save_manager = SaveManagerClass.new()
 var rng = RandomNumberGenerator.new()
+var battle_engine = BattleEngineClass.new()
 var night_route_planner = NightRoutePlannerClass.new()
 var shop_service = ShopServiceClass.new()
 var reward_service = RewardServiceClass.new()
 var run_history_service = RunHistoryServiceClass.new()
+var run_text = RunTextClass.new(self)
+var encounter_builder = EncounterBuilderClass.new(self)
+var battle_effects = BattleEffectsClass.new(self)
+var battle_traits = BattleTraitsClass.new(self)
+var battle_specials = BattleSpecialsClass.new(self)
+var ending_service = EndingServiceClass.new(self)
+var backflow_service = BackflowServiceClass.new(self)
 var persistent_memory_flags = {}
 var tutorial_cleared = false
 var tutorial_unlocked = false
@@ -169,7 +182,7 @@ func perform_day_action(action: String) -> void:
 	state.day_action_cancel_snapshot = cancel_snapshot
 	state.day_actions_used.append(action)
 	state.day_actions_left -= 1
-	var day_action_mp_bonus = _relic_bonus_total("day_action_mp_add")
+	var day_action_mp_bonus = battle_traits.relic_bonus_total("day_action_mp_add")
 	if day_action_mp_bonus > 0:
 		state.mp += day_action_mp_bonus
 		state.log_event("レリック効果で MP +%d。" % day_action_mp_bonus)
@@ -280,12 +293,12 @@ func _resolve_event_ambushes(effects: Array) -> bool:
 			continue
 		state.current_event = {}
 		_clear_pending_phase()
-		if _relic_bonus_total("question_ambush_avoid") > 0:
+		if battle_traits.relic_bonus_total("question_ambush_avoid") > 0:
 			state.log_event("小さな羅針盤が危険を示した。不意打ちを回避した。")
 			_advance_after_node()
 			return true
 		state.log_event("物陰から敵が現れた。不意打ち戦闘に入る。")
-		_start_encounter_for_kind(str(effect.get("kind", "common")), str(effect.get("encounter_template_id", "")))
+		encounter_builder.start_encounter_for_kind(str(effect.get("kind", "common")), str(effect.get("encounter_template_id", "")))
 		return true
 	return false
 
@@ -326,7 +339,7 @@ func enter_night_node(index: int) -> void:
 		state.log_event("今はそのノードへ進めない。")
 		return
 	_claim_night_node(index)
-	var forced_id = _consume_pending_forced_event()
+	var forced_id = backflow_service.consume_pending_forced_event()
 	if forced_id != "":
 		var forced_event = data.get_event(forced_id)
 		if not forced_event.is_empty():
@@ -336,7 +349,7 @@ func enter_night_node(index: int) -> void:
 	var node = _ensure_dict(state.night_nodes[index])
 	match str(node.get("kind", "combat")):
 		"combat":
-			_start_encounter_for_kind("common", str(node.get("encounter_template_id", "")))
+			encounter_builder.start_encounter_for_kind("common", str(node.get("encounter_template_id", "")))
 			if state.phase == "battle":
 				state.battle["tutorial_step"] = int(node.get("tutorial_step", 0))
 		"event":
@@ -345,20 +358,20 @@ func enter_night_node(index: int) -> void:
 			state.phase = "rest"
 			state.log_event("小休止に辿り着いた。息を整える。")
 		"elite", "elite_option":
-			_start_encounter_for_kind("elite")
+			encounter_builder.start_encounter_for_kind("elite")
 		"treasure":
 			_open_relic_reward("night_map", true, 3, "treasure_day%d" % state.day, ["common", "uncommon", "rare"])
 		"boss":
-			_start_encounter_for_kind("boss")
+			encounter_builder.start_encounter_for_kind("boss")
 		"final":
-			_enter_finale()
+			ending_service.enter_finale()
 
 func resolve_rest(option: String) -> void:
 	if state.phase != "rest":
 		return
 	match option:
 		"heal":
-			var heal_ratio = 0.3 + _relic_bonus_float_total("rest_heal_ratio_add")
+			var heal_ratio = 0.3 + battle_traits.relic_bonus_float_total("rest_heal_ratio_add")
 			var heal_amount = maxi(6, int(ceil(float(state.max_hp) * heal_ratio)))
 			state.hp = mini(state.max_hp, state.hp + heal_amount)
 			state.log_event("小休止で HP +%d。" % heal_amount)
@@ -373,7 +386,11 @@ func resolve_rest(option: String) -> void:
 func resolve_final_choice(_see: bool) -> void:
 	if state.phase != "final_choice":
 		return
-	_enter_finale()
+	ending_service.enter_finale()
+
+func battle_card_unavailable_reason(card: Dictionary, check_target: bool = true) -> String:
+	var mode = BattleEngineClass.CardCheck.PREVIEW if check_target else BattleEngineClass.CardCheck.PREVIEW_WITHOUT_TARGET
+	return battle_engine.card_unavailable_reason(self, card, mode)
 
 func play_battle_card(index: int) -> void:
 	battle_engine.play_card(self, index)
@@ -420,9 +437,9 @@ func escape_battle() -> void:
 	var kind = str(battle.get("kind", "common"))
 	var enemy_name = _enemy_group_name()
 	var gain = _battle_escape_gain_for_kind(kind)
-	_apply_after_combat_effects(battle)
+	battle_specials.apply_after_combat_effects(battle)
 	state.battle = {}
-	_apply_relic_battle_end_effects(false)
+	battle_traits.apply_relic_battle_end_effects(false)
 	state.phase = "night_map"
 	_add_escape_score(gain, "%s から逃げ出した。" % enemy_name)
 	state.log_event("%s から逃走した。" % enemy_name)
@@ -443,8 +460,8 @@ func debug_defeat_current_enemy() -> void:
 		return
 	var lethal_damage = int(enemy_state.get("hp", 0)) + int(enemy_state.get("block", 0))
 	state.log_event("DEBUG: %s に一撃必殺。" % _enemy_display_name(enemy_state))
-	_apply_damage_to_side("enemy", maxi(1, lethal_damage))
-	_handle_enemy_defeated(enemy_index)
+	battle_effects.apply_damage_to_side("enemy", maxi(1, lethal_damage))
+	battle_effects.handle_enemy_defeated(enemy_index)
 
 func debug_start_encounter_template(template_id: String) -> void:
 	var template = data.get_encounter_template(template_id)
@@ -452,13 +469,13 @@ func debug_start_encounter_template(template_id: String) -> void:
 		state.log_event("DEBUG: encounter_template が見つからない: %s" % template_id)
 		return
 	var kind = str(template.get("kind", "common"))
-	var enemies = _build_battle_enemies_from_template(kind, template_id)
+	var enemies = encounter_builder.build_battle_enemies_from_template(kind, template_id)
 	if enemies.is_empty():
 		state.log_event("DEBUG: encounter_template から敵を生成できない: %s" % template_id)
 		return
 	state.pending_return_phase = "night_map"
 	state.pending_advance_node = false
-	_start_battle_with_enemies(kind, enemies, template_id)
+	encounter_builder.start_battle_with_enemies(kind, enemies, template_id)
 	state.log_event("DEBUG: encounter_template %s を開始。" % template_id)
 
 func choose_card_reward(index: int) -> void:
@@ -498,235 +515,19 @@ func _memory_choice_flag_id(day: int, choice_id: String) -> String:
 	return reward_service._memory_flag_id(day, choice_id)
 
 func status_text() -> String:
-	var used = "-" if state.day_actions_used.is_empty() else ", ".join(state.day_actions_used)
-	var relic_names = []
-	for relic_id_variant in state.relics:
-		relic_names.append(data.relic_name(str(relic_id_variant)))
-	var relic_text = "なし" if relic_names.is_empty() else ", ".join(relic_names)
-	var memory_flags = []
-	for key in state.flags.keys():
-		var name = str(key)
-		if name.begins_with("mf"):
-			memory_flags.append(name)
-	memory_flags.sort()
-	var memory_text = "なし" if memory_flags.is_empty() else ", ".join(memory_flags)
-	var reading_text = "なし"
-	var reading_items = []
-	for book_id in ["book_sleep", "book_key", "book_mirror"]:
-		var progress = int(state.book_progress.get(book_id, 0))
-		if progress > 0 or state.completed_books.has(book_id):
-			var reads_required = book_reads_required(book_id)
-			reading_items.append("%s %d/%d" % [_book_title(book_id), mini(reads_required, progress), reads_required])
-	if not reading_items.is_empty():
-		reading_text = ", ".join(reading_items)
-	var text = "Loop %d\nDay %d/7\nHP %d/%d\nMP %d\nTouch %d\nBase Energy %d\n逆流値 %d/100（累計%d回）\n読書 %s\n残り昼行動 %d\n今日の行動 %s\nレリック %s\n記憶フラグ %s" % [
-		display_loop_number(),
-		state.day,
-		state.hp,
-		state.max_hp,
-		state.mp,
-		state.touch_count,
-		state.energy,
-		state.st,
-		state.backflow_total_count,
-		reading_text,
-		state.day_actions_left,
-		used,
-		relic_text,
-		memory_text
-	]
-	if state.phase == "battle":
-		var battle = _battle()
-		text += "\n\nBattle Turn %d\nEnergy %d\nPlayer Block %d\nEnemies %s" % [
-			int(battle.get("turn", 1)),
-			int(battle.get("energy", 0)),
-			int(battle.get("player_block", 0)),
-			_enemy_group_status_line()
-		]
-	return text
+	return run_text.status_text()
 
 func deck_text() -> String:
-	if state.phase == "battle":
-		return battle_summary_text()
-	var relic_block = data.relic_summary(state.relics)
-	return "枚数 %d\n%s\n\nRelics\n%s\n\nTouch %d" % [state.deck.size(), data.deck_summary(state.deck), relic_block, state.touch_count]
+	return run_text.deck_text()
 
 func battle_summary_text() -> String:
-	if state.phase != "battle":
-		return deck_text()
-	var battle = _battle()
-	var hand = _ensure_array(battle.get("hand", []))
-	var hand_lines = []
-	for i in range(hand.size()):
-		hand_lines.append(_battle_hand_summary_line(i, _ensure_dict(hand[i])))
-	var hand_text = "手札なし" if hand_lines.is_empty() else "\n".join(hand_lines)
-	return "敵\n%s\n選択中状態: %s\n次行動: %s\n\nプレイヤー\nEnergy %d/%d  Block %d\n状態: %s\n発動中パワー: %s\n\nカード束\n手札 %d  山札 %d  捨て札 %d  廃棄 %d\n\n手札\n%s" % [
-		_enemy_group_status_text(),
-		_status_summary_for_ui("enemy"),
-		str(battle.get("next_intent", "待機")),
-		int(battle.get("energy", 0)),
-		int(battle.get("max_energy", state.energy)),
-		int(battle.get("player_block", 0)),
-		_status_summary_for_ui("player"),
-		active_power_summary(),
-		hand.size(),
-		_ensure_array(battle.get("draw_pile", [])).size(),
-		_ensure_array(battle.get("discard_pile", [])).size(),
-		_ensure_array(battle.get("exhaust_pile", [])).size(),
-		hand_text
-	]
-
-func _enemy_group_status_line() -> String:
-	var parts = []
-	for enemy_state_variant in _ensure_array(_battle().get("enemies", [])):
-		var enemy_state = _ensure_dict(enemy_state_variant)
-		if not bool(enemy_state.get("alive", true)) or int(enemy_state.get("hp", 0)) <= 0:
-			continue
-		var enemy = _ensure_dict(enemy_state.get("data", {}))
-		parts.append("%s:%s %d/%d" % [
-			_enemy_row_label(str(enemy_state.get("row", ""))),
-			str(enemy.get("name", "敵")),
-			int(enemy_state.get("hp", 0)),
-			int(enemy_state.get("max_hp", 0))
-		])
-	return ", ".join(parts) if not parts.is_empty() else "なし"
-
-func _enemy_group_status_text() -> String:
-	var lines = []
-	var selected = int(_battle().get("selected_enemy_index", 0))
-	var enemies = _ensure_array(_battle().get("enemies", []))
-	if enemies.is_empty():
-		return "HP %d/%d  Block %d" % [int(_battle().get("enemy_hp", 0)), int(_battle().get("enemy_max_hp", 0)), int(_battle().get("enemy_block", 0))]
-	for i in range(enemies.size()):
-		var enemy_state = _ensure_dict(enemies[i])
-		var enemy = _ensure_dict(enemy_state.get("data", {}))
-		var marker = ">" if i == selected else " "
-		var alive_text = "" if bool(enemy_state.get("alive", true)) and int(enemy_state.get("hp", 0)) > 0 else " DOWN"
-		lines.append("%s [%s] %s HP %d/%d Block %d%s" % [
-			marker,
-			_enemy_row_label(str(enemy_state.get("row", _enemy_row_for_slot(i, enemies.size())))),
-			str(enemy.get("name", "敵")),
-			int(enemy_state.get("hp", 0)),
-			int(enemy_state.get("max_hp", 0)),
-			int(enemy_state.get("block", 0)),
-			alive_text
-		])
-	return "\n".join(lines)
-
-func _battle_hand_summary_line(index: int, card: Dictionary) -> String:
-	var cost = int(card.get("cost", -1))
-	var cost_text = "X" if cost < 0 else "%dE" % cost
-	var lock_text = " [LOCK]" if bool(card.get("locked", false)) else ""
-	var text = str(card.get("text", ""))
-	if text != "":
-		text = " - %s" % text
-	return "%d. [%s]%s %s%s" % [
-		index + 1,
-		cost_text,
-		lock_text,
-		str(card.get("name", "Card")),
-		text
-	]
+	return run_text.battle_summary_text()
 
 func log_text() -> String:
-	var lines = []
-	for item in state.log:
-		lines.append(_log_line_for_ui(str(item)))
-	return "\n".join(lines)
-
-func _log_line_for_ui(raw_line: String) -> String:
-	var prefix = ""
-	var body = raw_line
-	var split_at = raw_line.find(": ")
-	if split_at >= 0:
-		prefix = raw_line.substr(0, split_at).replace("Loop ", "L").replace(" Day ", " D")
-		body = raw_line.substr(split_at + 2)
-	var tag = _log_tag_for_ui(body)
-	if prefix == "":
-		return "[%s] %s" % [tag, body]
-	return "%s | [%s] %s" % [prefix, tag, body]
-
-func _log_tag_for_ui(text: String) -> String:
-	if _log_text_has_any(text, ["Ending", "終幕", "クリア /", "敗北 /", "白い天井", "沈む前に"]):
-		return "結末"
-	if _log_text_has_any(text, ["戦開始", "敵の行動", "を使用", "HP -", "Block", "勝利", "敗北", "逃走", "反射", "封鎖", "位相"]):
-		return "戦闘"
-	if _log_text_has_any(text, ["カード『", "レリック", "報酬", "買った", "削除", "強化", "デッキに加えた", "得た"]):
-		return "獲得"
-	if _log_text_has_any(text, ["MP ", "逆流値 ", "Touch", "逆流", "歪み", "Base Energy", "最大 HP", "Escape"]):
-		return "状態"
-	if _log_text_has_any(text, ["イベント:", ":", "選択", "記憶", "読んだ", "読了"]):
-		return "選択"
-	if _log_text_has_any(text, ["朝になった", "夜が来た", "Day", "Loop", "小休止", "昼寝", "夢日記を閉じた"]):
-		return "進行"
-	return "ログ"
-
-func _log_text_has_any(text: String, needles: Array) -> bool:
-	for needle_variant in needles:
-		if text.contains(str(needle_variant)):
-			return true
-	return false
+	return run_text.log_text()
 
 func narrative_text() -> String:
-	match state.phase:
-		"event":
-			return "%s\n\n%s" % [str(state.current_event.get("title", "イベント")), str(state.current_event.get("text", ""))]
-		"day":
-			if _is_tutorial_loop():
-				return "昼パート。1周目は導線を少し絞っている。Day2 で本棚、Day3 で記録ノートが解禁される。"
-			if not _is_tutorial_loop() and state.loop_index >= 2:
-				return "昼パート。病室と病棟で 2 回まで行動できる。行動の重複は不可。"
-			return "昼パート。固定イベントの後、2回まで行動できる。行動の重複は不可。"
-		"shop":
-			if not _is_tutorial_loop() and state.loop_index >= 2:
-				return "記録ノート。MP を消費してカード6枠、レリック3枠、削除、強化を扱える。"
-			return "夢日記の店。MP を消費してカード6枠、レリック3枠、削除、強化を扱える。"
-		"night_map":
-			return "夜パート。分岐したルートから次のノードを選ぶ。"
-		"rest":
-			return "小休止。HP 回復、カード削除、カード3択を選べる。"
-		"final_choice":
-			return "FINAL ノード。『見る』を選べば条件次第で夜明け側の最終ボスへ進む。"
-		"battle":
-			return _battle_narrative_text()
-		"card_reward":
-			return "カード報酬。cards.json から提示している。"
-		"relic_reward":
-			if state.pending_return_phase == "__boss_memory__":
-				return "ボスレリック報酬。Day2 / Day4 / Day6 の各プールから抽選された 3択から 1 つ選ぶ。"
-			return "レリック報酬。エリート勝利後に 1 つ選んで持ち帰る。"
-		"card_delete":
-			return "不要なカードを1枚削除する。"
-		"card_upgrade":
-			return "デッキ内の未強化カードから、強化するカードを選ぶ。"
-		"memory_choice":
-			var boss_name = str(state.pending_memory_boss.get("name", "記憶"))
-			var memory_data = current_memory_choice_data()
-			var prompt_lines = _ensure_array(memory_data.get("prompt_lines", []))
-			var prompt_text = "\n".join(prompt_lines)
-			if prompt_text == "":
-				return "%s を倒した後の記憶処理。seal / touch / write を選ぶ。" % boss_name
-			return "%s を倒した後の記憶処理。\n\n%s" % [boss_name, prompt_text]
-		"ended":
-			return "%s\n\n%s" % [state.ending_title, state.ending_text]
-		_:
-			return state.last_message
-
-func _battle_narrative_text() -> String:
-	var battle = _battle()
-	var enemy = _ensure_dict(battle.get("enemy", {}))
-	var player_status = _status_summary_for_ui("player")
-	var enemy_status = _status_summary_for_ui("enemy")
-	var special_text = _battle_special_summary()
-	return "%s\n種別: %s\n次の敵行動: %s\n\nプレイヤー状態: %s\n敵状態: %s\n特殊: %s\n\n%s" % [
-		_enemy_group_status_line(),
-		_battle_kind_label(str(battle.get("kind", "battle"))),
-		str(battle.get("next_intent", "不明")),
-		player_status,
-		enemy_status,
-		special_text,
-		state.last_message
-	]
+	return run_text.narrative_text()
 
 func _open_fixed_day_event_if_any() -> void:
 	if _open_fixed_event_if_any("day", "day"):
@@ -847,7 +648,7 @@ func _complete_book(book_id: String) -> void:
 	match book_id:
 		"book_sleep":
 			state.mp += 10
-			_change_distortion(-1, "『睡眠と夢』を読み終えた。")
+			backflow_service.change_distortion(-1, "『睡眠と夢』を読み終えた。")
 			_add_card_to_deck("mem_morning_breath", 1)
 			_add_flag("run_book_sleep_complete")
 		"book_key":
@@ -857,7 +658,7 @@ func _complete_book(book_id: String) -> void:
 			_add_flag("run_truth_key_read")
 		"book_mirror":
 			state.mp += 12
-			_change_distortion(1, "『鏡の章』を読み終えた。")
+			backflow_service.change_distortion(1, "『鏡の章』を読み終えた。")
 			_add_card_to_deck("mem_unwounded_world", 1)
 			_add_flag("run_book_mirror_complete")
 			_add_flag("run_mirror_read")
@@ -989,7 +790,7 @@ func _open_question_positive_bonus(event: Dictionary) -> bool:
 		return false
 	if state.pending_return_phase != "night_map" or not state.pending_advance_node:
 		return false
-	if _relic_bonus_total("question_bonus_positive_choices") <= 0 or not _current_night_node_is_question():
+	if battle_traits.relic_bonus_total("question_bonus_positive_choices") <= 0 or not _current_night_node_is_question():
 		return false
 	var bonus_choices = []
 	for choice_variant in _ensure_array(event.get("choices", [])):
@@ -1155,460 +956,35 @@ func _open_event(event: Dictionary, return_phase: String, advance_node: bool) ->
 	state.pending_advance_node = advance_node
 
 func _start_battle(kind: String, enemy: Dictionary) -> void:
-	if enemy.is_empty():
-		state.log_event("敵データが見つからない。")
-		_handle_defeat("空白")
-		return
-	var max_hp = maxi(1, int(round(float(int(enemy.get("max_hp", 40))) * _tutorial_enemy_hp_multiplier(kind))))
-	var enemies = [_make_enemy_state(enemy.duplicate(true), max_hp, 1, "front", "center")]
-	_start_battle_with_enemies(kind, enemies)
-
-func _start_encounter_for_kind(kind: String, template_id: String = "") -> void:
-	var enemies = _build_battle_enemies_from_template(kind, template_id)
-	if enemies.is_empty():
-		_start_battle(kind, _pick_enemy_for_kind(kind))
-		return
-	var resolved_template_id = str(_ensure_dict(enemies[0]).get("encounter_template_id", ""))
-	_start_battle_with_enemies(kind, enemies, resolved_template_id)
+	encounter_builder.start_battle(kind, enemy)
 
 func _start_battle_with_enemies(kind: String, enemies: Array, template_id: String = "") -> void:
-	state.run_battle_count += 1
-	state.run_battle_kinds[kind] = int(state.run_battle_kinds.get(kind, 0)) + 1
-	var primary = _ensure_dict(enemies[0])
-	var leader = primary
-	for enemy_state_variant in enemies:
-		var enemy_state = _ensure_dict(enemy_state_variant)
-		if bool(enemy_state.get("is_encounter_leader", false)):
-			leader = enemy_state
-			break
-	state.battle = {
-		"kind": kind,
-		"encounter_template_id": template_id if template_id != "" else str(primary.get("encounter_template_id", "")),
-		"enemies": enemies,
-		"enemy_attack_multiplier": _enemy_attack_multiplier_for_group(enemies, kind),
-		"selected_enemy_index": 0,
-		"enemy": _ensure_dict(primary.get("data", {})).duplicate(true),
-		"encounter_leader": _ensure_dict(leader.get("data", {})).duplicate(true),
-		"enemy_max_hp": int(primary.get("max_hp", 0)),
-		"enemy_hp": int(primary.get("hp", 0)),
-		"enemy_block": int(primary.get("block", 0)),
-		"enemy_statuses": _ensure_dict(primary.get("statuses", {})).duplicate(true),
-		"enemy_buffs": _ensure_dict(primary.get("buffs", {})).duplicate(true),
-		"enemy_pattern_index": int(primary.get("pattern_index", 0)),
-		"enemy_phase_index": int(primary.get("phase_index", 0)),
-		"player_block": 0,
-		"block_absorb_serial": 0,
-		"last_block_absorb_side": "",
-		"last_block_absorb_enemy_index": -1,
-		"hp_damage_serial": 0,
-		"last_hp_damage_side": "",
-		"last_hp_damage_enemy_index": -1,
-		"enemy_attack_effect_serial": 0,
-		"pending_enemy_attack_effects": [],
-		"player_statuses": {},
-		"player_buffs": {},
-		"draw_pile": _shuffled_battle_deck(),
-		"discard_pile": [],
-		"hand": [],
-		"exhaust_pile": [],
-		"energy": 0,
-		"turn": 1,
-		"played_this_turn": 0,
-		"attacks_played_this_turn": 0,
-		"skills_played_this_turn": 0,
-		"active_powers": [],
-		"power_turn_flags": {},
-		"carried_energy": 0,
-		"turn_player_damage": 0,
-		"player_damage_history": [],
-		"special_cycle_turns": 0,
-		"after_combat_effects": [],
-		"corridor_loop_active": false,
-		"corridor_section_index": 0,
-		"lock_unlock_tiers_used": 0,
-		"damage_in_window": 0,
-		"window_turns": 0,
-		"next_intent": "",
-		"phase_name": "",
-		"first_hit_reduction_used": false
-	}
-	state.phase = "battle"
-	_apply_battle_start_effects()
-	_apply_pending_enemy_warp_to_battle(_consume_pending_enemy_warp())
-	_sync_enemy_phase(true)
-	_prime_battle_special_state()
-	_begin_player_turn(true)
-	if template_id == "tutorial_day1_basic":
-		state.battle["tutorial_step"] = 1
-	elif template_id == "tutorial_day1_formation":
-		state.battle["tutorial_step"] = 2
-		_set_tutorial_opening_hand(["atk_line_cut", "def_defend", "atk_strike", "skl_breath", "atk_heavy_strike"])
-	_resolve_pending_backflows()
-	state.log_event("%s 戦開始。" % _enemy_group_name())
-	_update_enemy_intent()
+	encounter_builder.start_battle_with_enemies(kind, enemies, template_id)
 
 func _build_battle_enemies(kind: String, primary_enemy: Dictionary) -> Array:
-	var template_enemies = _build_battle_enemies_from_template(kind)
-	if not template_enemies.is_empty():
-		return template_enemies
-	var result = []
-	var enemy_pool = [primary_enemy.duplicate(true)]
-	if kind == "common":
-		var count = 1
-		var roll = rng.randf()
-		if roll >= 0.88:
-			count = 3
-		elif roll >= 0.55:
-			count = 2
-		while enemy_pool.size() < count and not data.common_enemies.is_empty():
-			enemy_pool.append(_ensure_dict(data.common_enemies[rng.randi_range(0, data.common_enemies.size() - 1)]).duplicate(true))
-	elif kind == "elite" and rng.randf() >= 0.65 and not data.common_enemies.is_empty():
-		enemy_pool.append(_ensure_dict(data.common_enemies[rng.randi_range(0, data.common_enemies.size() - 1)]).duplicate(true))
-	var visible_count = mini(3, enemy_pool.size())
-	var hp_mul = _tutorial_enemy_hp_multiplier(kind) * _enemy_count_hp_multiplier(visible_count, kind)
-	for i in range(visible_count):
-		var enemy = _ensure_dict(enemy_pool[i]).duplicate(true)
-		var max_hp = maxi(1, int(round(float(int(enemy.get("max_hp", 40))) * hp_mul)))
-		var row = _enemy_row_for_slot(i, visible_count)
-		var slot_index = _enemy_slot_index_for_legacy_position(i, visible_count)
-		var column = _enemy_column_for_slot(slot_index)
-		result.append(_make_enemy_state(enemy, max_hp, slot_index, row, column))
-	return result
-
-func _build_battle_enemies_from_template(kind: String, template_id: String = "", combatant_overrides: Dictionary = {}) -> Array:
-	if template_id in ["tutorial_day1_basic", "tutorial_day1_formation"]:
-		return _build_tutorial_day1_enemies(template_id)
-	var template = data.get_encounter_template(template_id) if template_id != "" else {}
-	if template.is_empty():
-		var templates = _ensure_array(data.encounter_templates_by_kind.get(kind, []))
-		if templates.is_empty():
-			return []
-		var available_templates = []
-		for template_variant in templates:
-			var candidate = _ensure_dict(template_variant)
-			if _encounter_template_is_available(candidate):
-				available_templates.append(candidate)
-		if available_templates.is_empty():
-			available_templates = templates
-		template = _weighted_template_choice(available_templates)
-	var slots = _ensure_array(template.get("slots", []))
-	if slots.is_empty():
-		return []
-	var hp_mul = _tutorial_enemy_hp_multiplier(kind) * float(template.get("hp_multiplier", 1.0)) * _encounter_progress_hp_multiplier(kind)
-	var result = []
-	for slot_variant in slots:
-		if result.size() >= 5:
-			break
-		var slot = _ensure_dict(slot_variant)
-		var combatant_id = str(slot.get("enemy_id", ""))
-		var enemy = _ensure_dict(combatant_overrides.get(combatant_id, {})).duplicate(true)
-		if enemy.is_empty():
-			enemy = data.get_combatant(combatant_id)
-		if enemy.is_empty():
-			continue
-		var requested_row = str(slot.get("row", "front"))
-		var row = "back" if requested_row == "back" else "front"
-		var slot_index = result.size()
-		var column = _enemy_column_for_slot(slot_index)
-		var slot_hp_mul = maxf(0.01, float(slot.get("hp_multiplier", 1.0)))
-		var max_hp = maxi(1, int(round(float(int(enemy.get("max_hp", 40))) * hp_mul * slot_hp_mul)))
-		var enemy_state = _make_enemy_state(enemy, max_hp, slot_index, row, column)
-		enemy_state["is_encounter_leader"] = bool(slot.get("leader", false))
-		enemy_state["encounter_template_id"] = str(template.get("id", ""))
-		enemy_state["encounter_attack_multiplier"] = float(template.get("attack_multiplier", 1.0)) * _encounter_progress_attack_multiplier(kind)
-		result.append(enemy_state)
-	if result.is_empty():
-		return []
-	_layout_enemy_states(result)
-	result.sort_custom(func(a, b): return int(_ensure_dict(a).get("slot_index", 0)) < int(_ensure_dict(b).get("slot_index", 0)))
-	return result
-
-func _build_tutorial_day1_enemies(template_id: String) -> Array:
-	var specs = [
-		{"enemy_id": "enm_small_shadow", "row": "front", "leader": true}
-	]
-	var hp_multiplier = 0.52
-	var attack_multiplier = 0.62
-	if template_id == "tutorial_day1_formation":
-		specs = [
-			{"enemy_id": "enm_paper_doll", "row": "front", "leader": true},
-			{"enemy_id": "enm_small_shadow", "row": "front", "leader": false},
-			{"enemy_id": "enm_whisper", "row": "back", "leader": false}
-		]
-		hp_multiplier = 0.36
-		attack_multiplier = 0.50
-	var result = []
-	for spec_variant in specs:
-		var spec = _ensure_dict(spec_variant)
-		var enemy = data.get_combatant(str(spec.get("enemy_id", "")))
-		if enemy.is_empty():
-			continue
-		var max_hp = maxi(1, int(round(float(int(enemy.get("max_hp", 40))) * hp_multiplier)))
-		var enemy_state = _make_enemy_state(enemy, max_hp, result.size(), str(spec.get("row", "front")), "center")
-		enemy_state["is_encounter_leader"] = bool(spec.get("leader", false))
-		enemy_state["encounter_template_id"] = template_id
-		enemy_state["encounter_attack_multiplier"] = attack_multiplier
-		result.append(enemy_state)
-	_layout_enemy_states(result)
-	result.sort_custom(func(a, b): return int(_ensure_dict(a).get("slot_index", 0)) < int(_ensure_dict(b).get("slot_index", 0)))
-	return result
-
-func _set_tutorial_opening_hand(card_ids: Array) -> void:
-	var battle = _battle()
-	var pool = _ensure_array(battle.get("hand", [])).duplicate(true)
-	pool.append_array(_ensure_array(battle.get("draw_pile", [])).duplicate(true))
-	var fixed_hand = []
-	for card_id_variant in card_ids:
-		var card_id = str(card_id_variant)
-		for index in range(pool.size()):
-			var card = _ensure_dict(pool[index])
-			if str(card.get("base_id", card.get("id", ""))) != card_id:
-				continue
-			fixed_hand.append(card)
-			pool.remove_at(index)
-			break
-	battle["hand"] = fixed_hand
-	battle["draw_pile"] = pool
-
-func _layout_enemy_states(enemies: Array) -> void:
-	var front_states = []
-	var back_states = []
-	for enemy_state_variant in enemies:
-		var enemy_state = _ensure_dict(enemy_state_variant)
-		if str(enemy_state.get("row", "front")) == "back":
-			back_states.append(enemy_state)
-		else:
-			front_states.append(enemy_state)
-	while front_states.size() > 3 and back_states.size() < 2:
-		back_states.push_front(front_states.pop_back())
-	while back_states.size() > 2 and front_states.size() < 3:
-		front_states.append(back_states.pop_front())
-	var front_slots = [1] if front_states.size() == 1 else ([0, 2] if front_states.size() == 2 else [0, 1, 2])
-	for i in range(mini(3, front_states.size())):
-		_set_enemy_formation_position(front_states[i], int(front_slots[i]), "front")
-	for i in range(mini(2, back_states.size())):
-		_set_enemy_formation_position(back_states[i], 3 + i, "back")
-
-func _set_enemy_formation_position(enemy_state: Dictionary, slot_index: int, row: String) -> void:
-	enemy_state["slot_index"] = _sanitize_enemy_slot_index(slot_index)
-	enemy_state["row"] = _sanitize_enemy_row(row)
-	enemy_state["column"] = _enemy_column_for_slot(slot_index)
-	enemy_state["row_label"] = _enemy_row_label(row)
-
-func _weighted_template_choice(templates: Array) -> Dictionary:
-	var total = 0.0
-	for template_variant in templates:
-		total += maxf(0.0, float(_ensure_dict(template_variant).get("weight", 1.0)))
-	if total <= 0.0:
-		return _ensure_dict(templates[0]).duplicate(true)
-	var roll = rng.randf_range(0.0, total)
-	for template_variant in templates:
-		var template = _ensure_dict(template_variant)
-		roll -= maxf(0.0, float(template.get("weight", 1.0)))
-		if roll <= 0.0:
-			return template.duplicate(true)
-	return _ensure_dict(templates[0]).duplicate(true)
+	return encounter_builder.build_battle_enemies(kind, primary_enemy)
 
 func _encounter_template_is_available(template: Dictionary) -> bool:
-	var gate = _ensure_dict(data.encounter_template_gates.get(str(template.get("id", "")), {}))
-	var allowed_days = _ensure_array(gate.get("days", []))
-	if not allowed_days.is_empty():
-		var day_allowed = false
-		for day_variant in allowed_days:
-			if int(day_variant) == state.day:
-				day_allowed = true
-				break
-		if not day_allowed:
-			return false
-	if state.day < int(gate.get("min_day", 1)):
-		return false
-	var power_count = 0
-	for card_variant in state.deck:
-		if str(_ensure_dict(card_variant).get("type", "")) == "power":
-			power_count += 1
-	return power_count >= int(gate.get("min_power_cards", 0))
+	return encounter_builder.encounter_template_is_available(template)
 
 func _make_enemy_state(enemy: Dictionary, max_hp: int, slot_index: int, row: String, column: String) -> Dictionary:
-	var scaled_max_hp = maxi(1, int(ceil(float(max_hp) * _enemy_hp_multiplier())))
-	return {
-		"data": enemy.duplicate(true),
-		"slot_index": _sanitize_enemy_slot_index(slot_index),
-		"row": _sanitize_enemy_row(row),
-		"column": _sanitize_enemy_column(column),
-		"row_label": _enemy_row_label(_sanitize_enemy_row(row)),
-		"max_hp": scaled_max_hp,
-		"hp": scaled_max_hp,
-		"block": 0,
-		"statuses": {},
-		"buffs": {},
-		"pattern_index": 0,
-		"phase_index": 0,
-		"next_intent": "",
-		"next_intent_type": "special",
-		"phase_name": "",
-		"alive": true,
-		"guarding": bool(enemy.get("guarding", false)),
-		"taunt": bool(enemy.get("taunt", false))
-	}
-
-func _enemy_count_hp_multiplier(count: int, kind: String) -> float:
-	if kind == "boss" or kind == "final":
-		return 1.0
-	match count:
-		2:
-			return 0.58
-		3:
-			return 0.42
-		4:
-			return 0.34
-		5:
-			return 0.29
-		_:
-			return 1.0
-
-func _encounter_progress_hp_multiplier(kind: String) -> float:
-	if not ["common", "elite"].has(kind):
-		return 1.0
-	if state.day >= 6:
-		return 1.15 if kind == "common" else 1.18
-	if state.day >= 5:
-		return 1.08 if kind == "common" else 1.10
-	if state.day >= 3:
-		return 1.03 if kind == "common" else 1.04
-	return 1.0
-
-func _encounter_progress_attack_multiplier(kind: String) -> float:
-	if not ["common", "elite"].has(kind):
-		return 1.0
-	if state.day >= 6:
-		return 1.0 if kind == "common" else 1.02
-	if state.day >= 5:
-		return 0.90 if kind == "common" else 0.92
-	if state.day >= 3:
-		return 1.05
-	return 1.0
-
-func _enemy_attack_multiplier_for_group(enemies: Array, kind: String) -> float:
-	if kind == "boss":
-		return _boss_progress_attack_multiplier() * _template_attack_multiplier_for_group(enemies)
-	if kind == "final":
-		var final_multiplier = 0.75
-		if not enemies.is_empty():
-			var final_id = str(_ensure_dict(_ensure_dict(_encounter_leader_state(enemies)).get("data", {})).get("id", ""))
-			if final_id == "boss7_fiction_world":
-				final_multiplier = 1.15
-			elif final_id == "boss7_normal_self":
-				final_multiplier = 0.9
-		return final_multiplier * _template_attack_multiplier_for_group(enemies)
-	for enemy_state_variant in enemies:
-		var enemy_state = _ensure_dict(enemy_state_variant)
-		if enemy_state.has("encounter_attack_multiplier"):
-			return float(enemy_state.get("encounter_attack_multiplier", 1.0))
-	return _enemy_count_attack_multiplier(enemies.size(), kind)
-
-func _template_attack_multiplier_for_group(enemies: Array) -> float:
-	for enemy_state_variant in enemies:
-		var enemy_state = _ensure_dict(enemy_state_variant)
-		if enemy_state.has("encounter_attack_multiplier"):
-			return float(enemy_state.get("encounter_attack_multiplier", 1.0))
-	return 1.0
-
-func _encounter_leader_state(enemies: Array) -> Dictionary:
-	for enemy_state_variant in enemies:
-		var enemy_state = _ensure_dict(enemy_state_variant)
-		if bool(enemy_state.get("is_encounter_leader", false)):
-			return enemy_state
-	return _ensure_dict(enemies[0]) if not enemies.is_empty() else {}
-
-func _enemy_count_attack_multiplier(count: int, kind: String) -> float:
-	if kind == "boss" or kind == "final":
-		return 1.0
-	match count:
-		2:
-			return 0.75
-		3:
-			return 0.55
-		4:
-			return 0.42
-		5:
-			return 0.36
-		_:
-			return 1.0
-
-func _boss_progress_attack_multiplier() -> float:
-	if state.day >= 6:
-		return 0.95
-	if state.day >= 4:
-		return 0.82
-	if state.day >= 2:
-		return 0.65
-	return 1.0
+	return encounter_builder.make_enemy_state(enemy, max_hp, slot_index, row, column)
 
 func _enemy_row_for_slot(index: int, count: int) -> String:
-	if count <= 3:
-		return "front"
-	return "front" if index < 3 else "back"
-
-func _enemy_slot_index_for_legacy_position(index: int, count: int) -> int:
-	match count:
-		1:
-			return 1
-		2:
-			return 0 if index == 0 else 2
-		_:
-			return clampi(index, 0, 4)
+	return encounter_builder.enemy_row_for_slot(index, count)
 
 func _enemy_row_for_slot_index(slot_index: int) -> String:
-	match _sanitize_enemy_slot_index(slot_index):
-		0, 1, 2:
-			return "front"
-		_:
-			return "back"
-
-func _enemy_column_for_slot(slot_index: int) -> String:
-	match _sanitize_enemy_slot_index(slot_index):
-		0, 3:
-			return "left"
-		1:
-			return "center"
-		_:
-			return "right"
-
-func _sanitize_enemy_slot_index(slot_index: int) -> int:
-	return clampi(slot_index, 0, 4)
-
-func _sanitize_enemy_row(row: String) -> String:
-	return row if ["front", "back"].has(row) else "front"
-
-func _sanitize_enemy_column(column: String) -> String:
-	return column if ["left", "center", "right"].has(column) else "center"
+	return encounter_builder.enemy_row_for_slot_index(slot_index)
 
 func _enemy_row_label(row: String) -> String:
-	match row:
-		"front":
-			return "前列"
-		"back":
-			return "後列"
-		_:
-			return "前列"
-
-func _enemy_group_attack_multiplier() -> float:
-	if _battle().has("enemy_attack_multiplier"):
-		return float(_battle().get("enemy_attack_multiplier", 1.0))
-	match _living_enemy_indices().size():
-		2:
-			return 0.85
-		3:
-			return 0.70
-		_:
-			return 1.0
+	return encounter_builder.enemy_row_label(row)
 
 func _apply_battle_start_effects() -> void:
 	for card_variant in state.deck:
 		var card = _ensure_dict(card_variant)
 		for effect in _ensure_array(card.get("battle_start_effects", [])):
-			_apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
-	_apply_relic_battle_start_effects()
+			battle_effects.apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
+	battle_traits.apply_relic_battle_start_effects()
 
 func _begin_player_turn(is_first_turn: bool = false) -> void:
 	var battle = _battle()
@@ -1620,456 +996,77 @@ func _begin_player_turn(is_first_turn: bool = false) -> void:
 	battle["turn_player_damage"] = 0
 	battle["lock_unlock_tiers_used"] = 0
 	battle["first_hit_reduction_used"] = false
-	_expire_start_of_player_turn_buffs()
+	battle_specials.expire_start_of_player_turn_buffs()
 	if is_first_turn:
-		var start_block = _relic_bonus_total("battle_start_block_add")
+		var start_block = battle_traits.relic_bonus_total("battle_start_block_add")
 		if state.first_battle_block_bonus > 0:
 			start_block += state.first_battle_block_bonus
 			state.first_battle_block_bonus = 0
 		if start_block > 0:
 			battle["player_block"] = start_block
 			state.log_event("戦闘開始時の備えで Block +%d。" % start_block)
-	_handle_player_turn_start_specials()
-	var energy_penalty = _status_value("player", "sedate")
+	battle_specials.handle_player_turn_start_specials()
+	var energy_penalty = battle_effects.status_value("player", "sedate")
 	if energy_penalty > 0:
-		_remove_status("player", "sedate")
-	var energy_bonus = _consume_player_buff_amount("next_turn_energy_add")
+		battle_effects.remove_status("player", "sedate")
+	var energy_bonus = battle_effects.consume_player_buff_amount("next_turn_energy_add")
 	var carried_energy = int(battle.get("carried_energy", 0))
 	battle["carried_energy"] = 0
-	var max_energy = maxi(0, state.energy + _power_total("base_energy_add"))
+	var max_energy = maxi(0, state.energy + battle_traits.power_total("base_energy_add"))
 	battle["max_energy"] = max_energy
 	battle["energy"] = maxi(0, max_energy + energy_bonus + carried_energy - energy_penalty)
-	var draw_bonus = _consume_player_buff_amount("next_turn_draw_add") + _relic_bonus_total("turn_start_draw_add")
+	var draw_bonus = battle_effects.consume_player_buff_amount("next_turn_draw_add") + battle_traits.relic_bonus_total("turn_start_draw_add")
 	if is_first_turn:
-		draw_bonus += _relic_bonus_total("battle_start_draw_add")
-	_apply_relic_turn_start_effects()
+		draw_bonus += battle_traits.relic_bonus_total("battle_start_draw_add")
+	battle_traits.apply_relic_turn_start_effects()
+	if state.phase != "battle":
+		return
 	var pre_draw_hand_size = _ensure_array(battle.get("hand", [])).size()
 	var draw_count = maxi(0, 5 + draw_bonus)
 	_draw_cards(draw_count)
-	_handle_power_turn_start(pre_draw_hand_size)
-	_apply_relic_hand_cost_adjustments()
-	_apply_card_locking_turn_start()
+	battle_traits.handle_power_turn_start(pre_draw_hand_size)
+	battle_traits.apply_relic_hand_cost_adjustments()
+	battle_specials.apply_card_locking_turn_start()
 	_update_enemy_intent()
 
 func _execute_enemy_turn() -> void:
 	battle_engine.execute_enemy_turn(self)
 
 func _apply_battle_effects(effects: Array, actor_side: String, default_target_side: String, card: Dictionary = {}) -> void:
-	for effect_variant in effects:
-		_apply_battle_effect(_ensure_dict(effect_variant), actor_side, default_target_side, card)
-		if state.phase != "battle":
-			return
+	battle_effects.apply_battle_effects(effects, actor_side, default_target_side, card)
 
 func _apply_battle_effect(effect: Dictionary, actor_side: String, default_target_side: String, card: Dictionary = {}) -> void:
-	var op = str(effect.get("op", ""))
-	match op:
-		"hp_damage":
-			if _effect_targets_enemy_group(effect, actor_side, default_target_side):
-				_apply_effect_to_enemy_group(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_random_enemy(effect, actor_side, default_target_side):
-				_apply_effect_to_random_enemies(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_all_enemies(effect, actor_side, default_target_side):
-				_apply_effect_to_all_enemies(effect, actor_side, default_target_side, card)
-				return
-			var target_side = _resolve_target_side(effect, actor_side, default_target_side)
-			var damage_amount = int(effect.get("amount", 0))
-			if actor_side == "player" and not card.is_empty() and str(card.get("type", "")) == "attack":
-				damage_amount += _relic_bonus_total("attack_damage_add")
-				damage_amount += _power_attack_damage_add(card, effect)
-				damage_amount += _buff_amount(actor_side, "offense")
-			_deal_damage(actor_side, target_side, damage_amount, int(effect.get("times", 1)))
-		"hp_heal":
-			if _effect_targets_enemy_group(effect, actor_side, default_target_side):
-				_apply_effect_to_enemy_group(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_random_enemy(effect, actor_side, default_target_side):
-				_apply_effect_to_random_enemies(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_all_enemies(effect, actor_side, default_target_side):
-				_apply_effect_to_all_enemies(effect, actor_side, default_target_side, card)
-				return
-			var heal_target = _resolve_target_side(effect, actor_side, default_target_side)
-			_heal_side(heal_target, int(effect.get("amount", 0)))
-		"block_add":
-			if _effect_targets_enemy_group(effect, actor_side, default_target_side):
-				_apply_effect_to_enemy_group(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_random_enemy(effect, actor_side, default_target_side):
-				_apply_effect_to_random_enemies(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_all_enemies(effect, actor_side, default_target_side):
-				_apply_effect_to_all_enemies(effect, actor_side, default_target_side, card)
-				return
-			var block_target = _resolve_target_side(effect, actor_side, default_target_side)
-			var block_amount = int(effect.get("amount", 0))
-			if actor_side == "player" and not card.is_empty() and str(card.get("type", "")) == "skill":
-				block_amount += _relic_bonus_total("block_card_block_add")
-				block_amount += _power_skill_block_add()
-			_change_block(block_target, block_amount)
-		"draw":
-			if actor_side == "player":
-				_draw_cards(int(effect.get("amount", 0)))
-		"energy_add":
-			if actor_side == "player":
-				_battle()["energy"] = int(_battle().get("energy", 0)) + int(effect.get("amount", 0))
-		"status_add":
-			if _effect_targets_enemy_group(effect, actor_side, default_target_side):
-				_apply_effect_to_enemy_group(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_random_enemy(effect, actor_side, default_target_side):
-				_apply_effect_to_random_enemies(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_all_enemies(effect, actor_side, default_target_side):
-				_apply_effect_to_all_enemies(effect, actor_side, default_target_side, card)
-				return
-			var status_target = _resolve_target_side(effect, actor_side, default_target_side)
-			_add_status(status_target, str(effect.get("status", "")), int(effect.get("stacks", 1)))
-		"status_remove":
-			if _effect_targets_enemy_group(effect, actor_side, default_target_side):
-				_apply_effect_to_enemy_group(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_random_enemy(effect, actor_side, default_target_side):
-				_apply_effect_to_random_enemies(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_all_enemies(effect, actor_side, default_target_side):
-				_apply_effect_to_all_enemies(effect, actor_side, default_target_side, card)
-				return
-			var remove_target = _resolve_target_side(effect, actor_side, default_target_side)
-			_remove_status(remove_target, str(effect.get("status", "")), int(effect.get("stacks", -1)))
-		"card_add":
-			_add_battle_card(str(effect.get("card_id", "")), str(effect.get("to", "discard")), bool(effect.get("permanent", false)), int(effect.get("count", 1)))
-		"hand_discard_random":
-			_discard_random_from_hand(int(effect.get("count", 1)))
-		"buff_add":
-			if _effect_targets_enemy_group(effect, actor_side, default_target_side):
-				_apply_effect_to_enemy_group(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_random_enemy(effect, actor_side, default_target_side):
-				_apply_effect_to_random_enemies(effect, actor_side, default_target_side, card)
-				return
-			if _effect_targets_all_enemies(effect, actor_side, default_target_side):
-				_apply_effect_to_all_enemies(effect, actor_side, default_target_side, card)
-				return
-			var buff_target = actor_side if actor_side == "player" and not effect.has("target") else _resolve_target_side(effect, actor_side, default_target_side)
-			var meta = _ensure_dict(effect.get("meta", {}))
-			_add_buff(buff_target, str(effect.get("buff_id", "")), int(effect.get("turns", 1)), meta)
-		"mp_add":
-			state.mp += int(effect.get("amount", 0))
-		"pressure_add":
-			_apply_backflow_pressure(int(effect.get("amount", 0)))
-		"st_add":
-			_change_st(int(effect.get("amount", 0)))
-		"st_sub":
-			_change_st(-int(effect.get("amount", 0)))
-		"card_upgrade":
-			_upgrade_random_cards(int(effect.get("count", 1)))
-
-func _effect_targets_all_enemies(effect: Dictionary, actor_side: String, default_target_side: String) -> bool:
-	return str(effect.get("target", "")) == "all_enemies" and _resolve_target_side(effect, actor_side, default_target_side) == "enemy"
-
-func _effect_targets_random_enemy(effect: Dictionary, actor_side: String, default_target_side: String) -> bool:
-	return str(effect.get("target", "")) == "random_enemy" and default_target_side == "enemy"
-
-func _effect_targets_enemy_group(effect: Dictionary, actor_side: String, default_target_side: String) -> bool:
-	if default_target_side != "enemy":
-		return false
-	return _enemy_group_target_ids().has(str(effect.get("target", "")))
-
-func _enemy_group_target_ids() -> Array:
-	return ["front_enemy", "same_row", "back_enemy", "lowest_hp_enemy", "highest_attack_enemy"]
-
-func _apply_effect_to_all_enemies(effect: Dictionary, actor_side: String, default_target_side: String, card: Dictionary = {}) -> void:
-	var single = effect.duplicate(true)
-	single["target"] = "target"
-	if actor_side == "player":
-		state.log_event("対象ルール all_enemies: %s" % _enemy_names_for_indices(_living_enemy_indices()))
-	for index_variant in _living_enemy_indices():
-		if state.phase != "battle":
-			return
-		if _set_current_enemy_index(int(index_variant)):
-			_apply_battle_effect(single, actor_side, default_target_side, card)
-	_sync_enemy_mirror_from_current()
-
-func _apply_effect_to_random_enemies(effect: Dictionary, actor_side: String, default_target_side: String, card: Dictionary = {}) -> void:
-	var single = effect.duplicate(true)
-	var times = maxi(1, int(single.get("times", 1)))
-	single["target"] = "target"
-	single["times"] = 1
-	if actor_side == "player":
-		state.log_event("対象ルール random_enemy: %d回" % times)
-	for _i in range(times):
-		var living = _living_enemy_indices()
-		if living.is_empty() or state.phase != "battle":
-			return
-		var index = int(living[rng.randi_range(0, living.size() - 1)])
-		if _set_current_enemy_index(index):
-			_apply_battle_effect(single, actor_side, default_target_side, card)
-	_sync_enemy_mirror_from_current()
+	battle_effects.apply_battle_effect(effect, actor_side, default_target_side, card)
 
 func _deal_damage(attacker_side: String, target_side: String, amount: int, times: int) -> void:
-	for _i in range(times):
-		var damaged_enemy_index = _current_enemy_index() if target_side == "enemy" else -1
-		var dmg = amount
-		var consume_pursuit = false
-		if _status_value(attacker_side, "weak") > 0:
-			dmg = int(floor(dmg * 0.75))
-		if attacker_side == "enemy":
-			dmg += _enemy_attack_bonus()
-			dmg = int(round(float(dmg) * _enemy_group_attack_multiplier()))
-			dmg = int(round(float(dmg) * _enemy_damage_multiplier()))
-			consume_pursuit = _status_value("enemy", "pursuit") > 0
-		if _status_value(target_side, "vulnerable") > 0:
-			dmg = int(round(dmg * 1.5))
-		if target_side == "enemy":
-			dmg = _apply_enemy_damage_reduction(dmg)
-		elif target_side == "player":
-			dmg = _apply_player_damage_modifiers(dmg)
-		dmg = maxi(0, dmg)
-		var player_block_before = int(_battle().get("player_block", 0)) if target_side == "player" else 0
-		var dealt = _apply_damage_to_side(target_side, dmg)
-		if attacker_side == "enemy" and target_side == "player" and dmg > 0:
-			_queue_enemy_attack_effect(dmg, mini(player_block_before, dmg), dealt)
-		if dealt > 0 and target_side == "enemy":
-			var enemies = _ensure_array(_battle().get("enemies", []))
-			var damaged_enemy = _ensure_dict(enemies[damaged_enemy_index]) if damaged_enemy_index >= 0 and damaged_enemy_index < enemies.size() else {}
-			state.log_event("%s に%dダメージ。" % [_enemy_display_name(damaged_enemy), dealt])
-		if consume_pursuit:
-			_remove_status("enemy", "pursuit")
-		if attacker_side == "player":
-			_battle()["turn_player_damage"] = int(_battle().get("turn_player_damage", 0)) + dealt
-		if target_side == "enemy" and int(_battle().get("enemy_hp", 0)) <= 0:
-			_handle_enemy_defeated(damaged_enemy_index)
-			if state.phase != "battle":
-				return
-		if target_side == "player" and state.hp <= 0:
-			_handle_defeat(_enemy_group_name())
-			return
-
-func _queue_enemy_attack_effect(total_damage: int, blocked_damage: int, hp_damage: int) -> void:
-	var attacker = _current_enemy_state()
-	var event = {
-		"source_enemy_index": _current_enemy_index(),
-		"source_slot_index": int(attacker.get("slot_index", _current_enemy_index())),
-		"total_damage": total_damage,
-		"blocked_damage": blocked_damage,
-		"hp_damage": hp_damage,
-		"block_broken": blocked_damage > 0 and int(_battle().get("player_block", 0)) <= 0,
-	}
-	_battle()["enemy_attack_effect_serial"] = int(_battle().get("enemy_attack_effect_serial", 0)) + 1
-	var pending = _ensure_array(_battle().get("pending_enemy_attack_effects", []))
-	pending.append(event)
-	while pending.size() > 16:
-		pending.pop_front()
-	_battle()["pending_enemy_attack_effects"] = pending
+	battle_effects.deal_damage(attacker_side, target_side, amount, times)
 
 func _heal_side(side: String, amount: int) -> void:
-	if side == "enemy":
-		_battle()["enemy_hp"] = mini(int(_battle().get("enemy_max_hp", 0)), int(_battle().get("enemy_hp", 0)) + amount)
-		_write_enemy_mirror_to_current()
-	else:
-		state.hp = mini(state.max_hp, state.hp + amount)
-
-func _change_block(side: String, amount: int) -> void:
-	if amount > 0:
-		amount += _buff_amount(side, "defense")
-	if side == "enemy":
-		_battle()["enemy_block"] = maxi(0, int(_battle().get("enemy_block", 0)) + amount)
-		_write_enemy_mirror_to_current()
-	else:
-		_battle()["player_block"] = maxi(0, int(_battle().get("player_block", 0)) + amount)
-		if state.phase == "battle" and amount > 0:
-			_try_unlock_locked_cards_from_block()
-
-func _apply_damage_to_side(side: String, amount: int) -> int:
-	if amount <= 0:
-		return 0
-	if side == "enemy":
-		var damaged_enemy_index = _current_enemy_index()
-		var block = int(_battle().get("enemy_block", 0))
-		var blocked = mini(block, amount)
-		if blocked > 0:
-			_battle()["block_absorb_serial"] = int(_battle().get("block_absorb_serial", 0)) + 1
-			_battle()["last_block_absorb_side"] = "enemy"
-			_battle()["last_block_absorb_enemy_index"] = damaged_enemy_index
-		_battle()["enemy_block"] = block - blocked
-		var hp_damage = amount - blocked
-		_battle()["enemy_hp"] = maxi(0, int(_battle().get("enemy_hp", 0)) - hp_damage)
-		if hp_damage > 0:
-			_battle()["hp_damage_serial"] = int(_battle().get("hp_damage_serial", 0)) + 1
-			_battle()["last_hp_damage_side"] = "enemy"
-			_battle()["last_hp_damage_enemy_index"] = damaged_enemy_index
-		_write_enemy_mirror_to_current()
-		return hp_damage
-	var player_block = int(_battle().get("player_block", 0))
-	var player_blocked = mini(player_block, amount)
-	if player_blocked > 0:
-		_battle()["block_absorb_serial"] = int(_battle().get("block_absorb_serial", 0)) + 1
-		_battle()["last_block_absorb_side"] = "player"
-		_battle()["last_block_absorb_enemy_index"] = -1
-	_battle()["player_block"] = player_block - player_blocked
-	var dealt = amount - player_blocked
-	state.hp = maxi(0, state.hp - dealt)
-	if dealt > 0:
-		_battle()["hp_damage_serial"] = int(_battle().get("hp_damage_serial", 0)) + 1
-		_battle()["last_hp_damage_side"] = "player"
-		_battle()["last_hp_damage_enemy_index"] = -1
-		_handle_power_player_damaged()
-	return dealt
+	battle_effects.heal_side(side, amount)
 
 func _handle_enemy_defeated(defeated_index: int = -1) -> void:
-	var index = defeated_index if defeated_index >= 0 else int(_battle().get("selected_enemy_index", -1))
-	var enemies = _ensure_array(_battle().get("enemies", []))
-	if index < 0 or index >= enemies.size():
-		return
-	var defeated = _ensure_dict(enemies[index])
-	var defeated_data = _ensure_dict(defeated.get("data", {}))
-	var defeated_tier = str(defeated_data.get("tier", _battle().get("kind", "common")))
-	var effect_kind = "boss" if ["boss", "final"].has(defeated_tier) or ["boss", "final"].has(str(_battle().get("kind", ""))) else "elite" if defeated_tier == "elite" else "common"
-	state.enemy_defeat_effect_serial += 1
-	var defeat_effect = {
-		"enemy": defeated_data.duplicate(true),
-		"enemy_index": index,
-		"slot_index": int(defeated.get("slot_index", index)),
-		"effect_kind": effect_kind
-	}
-	state.last_enemy_defeat_effect = defeat_effect.duplicate(true)
-	state.pending_enemy_defeat_effects.append(defeat_effect)
-	while state.pending_enemy_defeat_effects.size() > 6:
-		state.pending_enemy_defeat_effects.pop_front()
-	defeated["hp"] = 0
-	defeated["block"] = 0
-	defeated["alive"] = false
-	enemies[index] = defeated
-	_battle()["enemies"] = enemies
-	state.log_event("%s を倒した。" % _enemy_display_name(defeated))
-	var relic_mp = _relic_bonus_total("enemy_defeat_mp_add")
-	if relic_mp != 0:
-		state.mp += relic_mp
-		state.log_event("レリック効果で MP %s%d。" % ["+" if relic_mp >= 0 else "", relic_mp])
-	_handle_power_enemy_defeated()
-	var living = _living_enemy_indices()
-	if living.is_empty():
-		_on_battle_victory()
-		return
-	_advance_back_row_if_front_cleared()
-	living = _living_enemy_indices()
-	_battle()["selected_enemy_index"] = int(living[0])
-	_sync_enemy_mirror_from_current()
-
-func _advance_back_row_if_front_cleared() -> void:
-	if not _living_enemy_indices_in_row("front").is_empty():
-		return
-	var back_indices = _living_enemy_indices_in_row("back")
-	if back_indices.is_empty():
-		return
-	var destination_slots = [1] if back_indices.size() == 1 else [0, 2]
-	var enemies = _ensure_array(_battle().get("enemies", []))
-	var names = []
-	for i in range(back_indices.size()):
-		var enemy_index = int(back_indices[i])
-		var enemy_state = _ensure_dict(enemies[enemy_index])
-		_set_enemy_formation_position(enemy_state, int(destination_slots[i]), "front")
-		enemies[enemy_index] = enemy_state
-		names.append(str(_ensure_dict(enemy_state.get("data", {})).get("name", "敵")))
-	_battle()["enemies"] = enemies
-	state.log_event("前列が空いた。%s が前へ出た。" % "、".join(names))
+	battle_effects.handle_enemy_defeated(defeated_index)
 
 func _add_status(side: String, status_id: String, amount: int) -> void:
-	if status_id == "":
-		return
-	if side == "enemy" and status_id == "vulnerable":
-		amount += _power_vulnerable_duration_add()
-	var statuses = _status_map(side)
-	statuses[status_id] = int(statuses.get(status_id, 0)) + amount
-	_set_status_map(side, statuses)
-
-func _remove_status(side: String, status_id: String, amount: int = -1) -> void:
-	if status_id == "debuff":
-		_remove_debuffs(side, amount)
-		return
-	var statuses = _status_map(side)
-	if not statuses.has(status_id):
-		return
-	if amount < 0:
-		statuses.erase(status_id)
-	else:
-		statuses[status_id] = int(statuses.get(status_id, 0)) - amount
-		if int(statuses[status_id]) <= 0:
-			statuses.erase(status_id)
-	_set_status_map(side, statuses)
-
-func _remove_debuffs(side: String, amount: int = -1) -> void:
-	var statuses = _status_map(side)
-	for status_id in ["weak", "vulnerable", "sedate"]:
-		if not statuses.has(status_id):
-			continue
-		if amount < 0:
-			statuses.erase(status_id)
-		else:
-			statuses[status_id] = int(statuses.get(status_id, 0)) - amount
-			if int(statuses[status_id]) <= 0:
-				statuses.erase(status_id)
-	_set_status_map(side, statuses)
+	battle_effects.add_status(side, status_id, amount)
 
 func _status_value(side: String, status_id: String) -> int:
-	return int(_status_map(side).get(status_id, 0))
+	return battle_effects.status_value(side, status_id)
 
 func _tick_statuses(side: String) -> void:
-	var statuses = _status_map(side)
-	for status_id in ["weak", "vulnerable"]:
-		if statuses.has(status_id):
-			statuses[status_id] = int(statuses[status_id]) - 1
-			if int(statuses[status_id]) <= 0:
-				statuses.erase(status_id)
-	_set_status_map(side, statuses)
+	battle_effects.tick_statuses(side)
 
 func _tick_decaying_buffs(side: String) -> void:
-	var buffs = _buff_map(side)
-	for buff_id in ["offense", "defense"]:
-		if not buffs.has(buff_id):
-			continue
-		var entry = _ensure_dict(buffs[buff_id])
-		entry["amount"] = int(entry.get("amount", 0)) - 1
-		if int(entry["amount"]) <= 0:
-			buffs.erase(buff_id)
-		else:
-			buffs[buff_id] = entry
-	_set_buff_map(side, buffs)
+	battle_effects.tick_decaying_buffs(side)
 
 func _add_buff(side: String, buff_id: String, turns: int, meta: Dictionary = {}) -> void:
-	if buff_id == "":
-		return
-	var buffs = _buff_map(side)
-	var current = _ensure_dict(buffs.get(buff_id, {}))
-	current["turns"] = maxi(int(current.get("turns", 0)), turns)
-	current["amount"] = int(current.get("amount", 0)) + int(meta.get("amount", 0))
-	if meta.has("mul"):
-		current["mul"] = float(current.get("mul", 1.0)) * float(meta.get("mul", 1.0))
-	buffs[buff_id] = current
-	_set_buff_map(side, buffs)
+	battle_effects.add_buff(side, buff_id, turns, meta)
 
 func _buff_amount(side: String, buff_id: String) -> int:
-	return int(_ensure_dict(_buff_map(side).get(buff_id, {})).get("amount", 0))
-
-func _consume_player_buff_amount(buff_id: String) -> int:
-	var buffs = _buff_map("player")
-	if not buffs.has(buff_id):
-		return 0
-	var entry = _ensure_dict(buffs[buff_id])
-	var amount = int(entry.get("amount", 0))
-	var turns = int(entry.get("turns", 1)) - 1
-	if turns <= 0:
-		buffs.erase(buff_id)
-	else:
-		entry["turns"] = turns
-		buffs[buff_id] = entry
-	_set_buff_map("player", buffs)
-	return amount
+	return battle_effects.buff_amount(side, buff_id)
 
 func _current_player_hand_limit() -> int:
-	var buffs = _buff_map("player")
+	var buffs = battle_effects.buff_map("player")
 	var hand_limit_add = 0
 	if buffs.has("hand_limit_add"):
 		hand_limit_add = int(_ensure_dict(buffs["hand_limit_add"]).get("amount", 0))
@@ -2105,7 +1102,7 @@ func _reshuffle_discard_into_draw() -> void:
 
 func _apply_on_draw_effects(card: Dictionary) -> void:
 	for effect in _ensure_array(card.get("on_draw_effects", [])):
-		_apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
+		battle_effects.apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
 		if state.phase != "battle":
 			return
 
@@ -2114,7 +1111,7 @@ func _apply_hand_end_turn_effects() -> void:
 	for card_variant in hand:
 		var card = _ensure_dict(card_variant)
 		for effect in _ensure_array(card.get("end_turn_effects", [])):
-			_apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
+			battle_effects.apply_battle_effect(_ensure_dict(effect), "player", "enemy", card)
 			if state.phase != "battle":
 				return
 
@@ -2123,7 +1120,7 @@ func _discard_hand_all() -> void:
 	var hand = _ensure_array(battle.get("hand", []))
 	var discard = _ensure_array(battle.get("discard_pile", []))
 	for card in hand:
-		discard.append(_sanitize_battle_card(card))
+		discard.append(battle_specials.sanitize_battle_card(card))
 	battle["hand"] = []
 	battle["discard_pile"] = discard
 
@@ -2135,7 +1132,7 @@ func _discard_random_from_hand(count: int) -> void:
 		if hand.is_empty():
 			break
 		var pick = rng.randi_range(0, hand.size() - 1)
-		discard.append(_sanitize_battle_card(hand[pick]))
+		discard.append(battle_specials.sanitize_battle_card(hand[pick]))
 		hand.remove_at(pick)
 	battle["hand"] = hand
 	battle["discard_pile"] = discard
@@ -2161,50 +1158,17 @@ func _add_battle_card(card_id: String, to: String, permanent: bool, count: int) 
 
 func _append_battle_card(zone: String, card: Dictionary) -> void:
 	var cards = _ensure_array(_battle().get(zone, []))
-	cards.append(_sanitize_battle_card(card))
+	cards.append(battle_specials.sanitize_battle_card(card))
 	_battle()[zone] = cards
 
 func _handle_player_turn_start_specials() -> void:
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		match str(special.get("id", "")):
-			"final_blank_each_turn":
-				_add_battle_card(str(special.get("card_id", "curse_blank")), "discard", false, 1)
-				state.log_event("白紙の呪いが戦闘に紛れ込む。")
-			"fiction_cleanse":
-				var removed = 0
-				for status_id in ["weak", "vulnerable"]:
-					var before = _status_value("enemy", status_id)
-					if before > 0:
-						_remove_status("enemy", status_id)
-						removed += before
-				if removed > 0:
-					state.log_event("理想の世界がひびを塗り潰した。")
-				var block = int(special.get("block_each_turn", 0))
-				if block > 0:
-					_change_block("enemy", block)
-					state.log_event("理想の世界が敵を守る。")
+	battle_specials.handle_player_turn_start_specials()
 
 func _handle_player_end_turn_specials() -> void:
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		if str(special.get("id", "")) == "pursuit_on_many_cards":
-			if int(_battle().get("played_this_turn", 0)) >= int(special.get("threshold", 5)):
-				_add_status("enemy", "pursuit", int(special.get("stack_per_trigger", 1)))
-				state.log_event("敵の『追跡』が強まった。")
+	battle_specials.handle_player_end_turn_specials()
 
 func _handle_enemy_turn_end_specials() -> void:
-	_record_player_damage_history()
-	_update_corridor_loop_after_turn()
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		match str(special.get("id", "")):
-			"task_deadline":
-				_check_damage_window_special(special, "課題")
-			"final_door_check":
-				_check_damage_window_special(special, "扉")
-	if state.phase == "battle":
-		_trim_player_damage_history()
+	battle_specials.handle_enemy_turn_end_specials()
 
 func _sync_enemy_phase(force_reset: bool = false) -> void:
 	var battle = _battle()
@@ -2273,8 +1237,8 @@ func _active_enemy_specials() -> Array:
 	return result
 
 func _enemy_attack_bonus() -> int:
-	var bonus = _status_value("enemy", "fury")
-	var pursuit_stacks = _status_value("enemy", "pursuit")
+	var bonus = battle_effects.status_value("enemy", "fury")
+	var pursuit_stacks = battle_effects.status_value("enemy", "pursuit")
 	if pursuit_stacks > 0:
 		for special_variant in _active_enemy_specials():
 			var special = _ensure_dict(special_variant)
@@ -2345,7 +1309,7 @@ func _update_enemy_intent() -> void:
 func _intent_text_for_action(action_id: String, action_data: Dictionary) -> String:
 	if action_id == "":
 		return "待機"
-	var intent = _intent_label_for_ui(str(action_data.get("intent", "special")))
+	var intent = run_text.intent_label_for_ui(str(action_data.get("intent", "special")))
 	var parts = []
 	for effect_variant in _ensure_array(action_data.get("effects", [])):
 		var effect = _ensure_dict(effect_variant)
@@ -2357,10 +1321,10 @@ func _intent_text_for_action(action_id: String, action_data: Dictionary) -> Stri
 			"hp_heal":
 				parts.append("回復 %d" % int(effect.get("amount", 0)))
 			"status_add":
-				parts.append("%s %d" % [_status_label_for_ui(str(effect.get("status", "status"))), int(effect.get("stacks", 1))])
+				parts.append("%s %d" % [run_text.status_label_for_ui(str(effect.get("status", "status"))), int(effect.get("stacks", 1))])
 			"card_add":
 				parts.append("カード追加 %s" % str(effect.get("card_id", "card")))
-	for part in _special_intent_parts(action_id):
+	for part in battle_specials.special_intent_parts(action_id):
 		parts.append(part)
 	return "%s: %s" % [intent, ", ".join(parts)]
 
@@ -2371,16 +1335,16 @@ func _on_battle_victory() -> void:
 	var kind = str(battle.get("kind", "common"))
 	var enemy = _ensure_dict(battle.get("encounter_leader", battle.get("enemy", {})))
 	var enemy_name = _enemy_group_name()
-	_apply_after_combat_effects(battle)
+	battle_specials.apply_after_combat_effects(battle)
 	state.battle = {}
 	state.phase = "night_map"
 	state.log_event("%s に勝利した。" % enemy_name)
-	_apply_enemy_distortion_risk(enemy)
-	_apply_relic_battle_end_effects(true)
+	backflow_service.apply_enemy_distortion_risk(enemy)
+	battle_traits.apply_relic_battle_end_effects(true)
 	match kind:
 		"common":
 			var common_mp_reward = 3
-			var relic_mp_bonus = _relic_bonus_total("common_win_mp_add")
+			var relic_mp_bonus = battle_traits.relic_bonus_total("common_win_mp_add")
 			state.mp += common_mp_reward + relic_mp_bonus
 			if relic_mp_bonus > 0:
 				state.log_event("レリック効果で MP +%d。" % relic_mp_bonus)
@@ -2398,25 +1362,7 @@ func _on_battle_victory() -> void:
 				boss_return_phase = RETURN_AFTER_BOSS_RELIC
 			_open_card_reward(boss_return_phase, false, _reward_choice_count(3), "weighted")
 		"final":
-			_finish_run(true)
-
-func _pick_enemy_for_kind(kind: String) -> Dictionary:
-	match kind:
-		"common":
-			if data.common_enemies.is_empty():
-				return {"name": "記憶の断片", "max_hp": 40, "pattern": []}
-			return _ensure_dict(data.common_enemies[rng.randi_range(0, data.common_enemies.size() - 1)]).duplicate(true)
-		"elite":
-			if data.elite_enemies.is_empty():
-				return {"name": "濃い気配", "max_hp": 60, "pattern": []}
-			return _ensure_dict(data.elite_enemies[rng.randi_range(0, data.elite_enemies.size() - 1)]).duplicate(true)
-		"boss":
-			var pool = data.boss_pool_for_day(state.day)
-			if not pool.is_empty():
-				return _ensure_dict(pool[rng.randi_range(0, pool.size() - 1)]).duplicate(true)
-			return data.boss_for_day(state.day)
-		_:
-			return {"name": "影", "max_hp": 40, "pattern": []}
+			ending_service.finish_run(true)
 
 func _boss_relic_source_for_day(day: int) -> String:
 	match day:
@@ -2435,67 +1381,7 @@ func _defeat_mp_loss_for_day(day: int) -> int:
 	return int(by_day.get(str(clampi(day, 1, 7)), defeat.get("base_mp_loss", 8)))
 
 func _configure_normal_final_boss(enemy: Dictionary) -> Dictionary:
-	if enemy.is_empty():
-		return enemy
-	var has_mirror_self = false
-	for special_variant in _ensure_array(enemy.get("specials", [])):
-		if str(_ensure_dict(special_variant).get("id", "")) == "mirror_self":
-			has_mirror_self = true
-			break
-	if not has_mirror_self:
-		return enemy
-	var attack_cards = 0
-	var skill_cards = 0
-	var memory_cards = 0
-	for card_variant in state.deck:
-		var card = _ensure_dict(card_variant)
-		match str(card.get("type", "")):
-			"attack":
-				attack_cards += 1
-			"skill":
-				skill_cards += 1
-		if str(card.get("rarity", "")) == "memory":
-			memory_cards += 1
-	var tuned = enemy.duplicate(true)
-	tuned["max_hp"] = 150 + (state.deck.size() * 2) + (memory_cards * 4)
-	var actions = _ensure_dict(tuned.get("actions", {})).duplicate(true)
-	if actions.has("m_slash"):
-		var slash = _ensure_dict(actions["m_slash"]).duplicate(true)
-		var effects = _ensure_array(slash.get("effects", [])).duplicate(true)
-		if not effects.is_empty():
-			effects[0] = _ensure_dict(effects[0]).duplicate(true)
-			effects[0]["amount"] = 7 + attack_cards
-			slash["effects"] = effects
-		actions["m_slash"] = slash
-	if actions.has("m_guard"):
-		var guard = _ensure_dict(actions["m_guard"]).duplicate(true)
-		var effects_guard = _ensure_array(guard.get("effects", [])).duplicate(true)
-		if not effects_guard.is_empty():
-			effects_guard[0] = _ensure_dict(effects_guard[0]).duplicate(true)
-			effects_guard[0]["amount"] = 10 + skill_cards
-			guard["effects"] = effects_guard
-		actions["m_guard"] = guard
-	if actions.has("m_burst"):
-		var burst = _ensure_dict(actions["m_burst"]).duplicate(true)
-		var effects_burst = _ensure_array(burst.get("effects", [])).duplicate(true)
-		if not effects_burst.is_empty():
-			effects_burst[0] = _ensure_dict(effects_burst[0]).duplicate(true)
-			effects_burst[0]["amount"] = 6 + memory_cards
-			burst["effects"] = effects_burst
-		actions["m_burst"] = burst
-	tuned["actions"] = actions
-	return tuned
-
-func _configure_true_final_boss(enemy: Dictionary) -> Dictionary:
-	var curse_count = 0
-	for card_variant in state.deck:
-		var card = _ensure_dict(card_variant)
-		if str(card.get("type", "")) == "curse" or str(card.get("rarity", "")) == "curse":
-			curse_count += 1
-	var excess_cards = maxi(0, state.deck.size() - 24)
-	var tuned = enemy.duplicate(true)
-	tuned["max_hp"] = maxi(100, int(enemy.get("max_hp", 180)) - (curse_count * 12) - (excess_cards * 3))
-	return tuned
+	return encounter_builder.configure_normal_final_boss(enemy)
 
 func _open_card_reward(return_phase: String, advance_node: bool, count: int, mode: String) -> void:
 	state.phase = "card_reward"
@@ -2669,10 +1555,10 @@ func _advance_after_node() -> void:
 
 func _finish_night() -> void:
 	if state.day >= RunStateClass.MAX_DAY:
-		_finish_run(true)
+		ending_service.finish_run(true)
 		return
 	if state.day == RunStateClass.MAX_DAY - 1:
-		if not _resolve_day6_ending_or_unlock_day7():
+		if not ending_service.resolve_day6_ending_or_unlock_day7():
 			return
 	state.day += 1
 	state.log_event("朝になった。Day %d へ進む。" % state.day)
@@ -2680,38 +1566,17 @@ func _finish_night() -> void:
 	_start_new_day()
 
 func _resolve_day6_ending_or_unlock_day7() -> bool:
-	if _is_tutorial_loop():
-		_finish_instant_ending(str(data.ending_rules.get("loop1_fixed", "ed_hospital")), "六日目の夜がほどけ、白い天井が現実へつながった。")
-		return false
-	var plan = _resolve_final_route_plan()
-	var route_id = str(plan.get("route_id", ""))
-	if ["true", "fiction"].has(route_id):
-		state.final_route_id = route_id
-		state.final_route_locked = route_id
-		state.log_event("%sへの道が開いた。Day7へ進む。" % str(plan.get("label", route_id)))
-		return true
-	if route_id == "secret":
-		state.final_route_id = route_id
-		state.final_route_locked = route_id
-		_finish_instant_ending(str(plan.get("ending_id", "ed_secret_margin")), "三枚の栞が逆向きにページをめくり、夜の余白が開いた。")
-		return false
-	if route_id == "normal":
-		state.final_route_id = route_id
-		state.final_route_locked = route_id
-		_finish_instant_ending(str(plan.get("ending_id", "ed_normal_clear")), "六日目の夜を越え、朝を選んだ。")
-		return false
-	_finish_instant_ending(str(plan.get("ending_id", "ed_bad2")), "六日目の夜の先で、記憶をつなぎ止められなかった。")
-	return false
+	return ending_service.resolve_day6_ending_or_unlock_day7()
 
 func _handle_defeat(source: String) -> void:
 	var battle_snapshot = {}
 	if state.phase == "battle":
 		battle_snapshot = _battle().duplicate(true)
-		_apply_after_combat_effects(battle_snapshot)
-		_apply_relic_battle_end_effects(false)
+		battle_specials.apply_after_combat_effects(battle_snapshot)
+		battle_traits.apply_relic_battle_end_effects(false)
 	if str(battle_snapshot.get("kind", "")) == "final":
 		state.battle = {}
-		_finish_run(false)
+		ending_service.finish_run(false)
 		return
 	state.battle = {}
 	state.hp = state.max_hp
@@ -2719,103 +1584,36 @@ func _handle_defeat(source: String) -> void:
 	state.mp -= mp_loss
 	state.retire_count += 1
 	state.night_frontier = []
-	_clear_pending_enemy_warps()
-	_clear_pending_forced_events()
+	backflow_service.clear_pending_enemy_warps()
+	backflow_service.clear_pending_forced_events()
 	state.pending_memory_boss = {}
 	state.log_event("%s に敗北。夢から覚めて MP -%d。Retire +1。" % [source, mp_loss])
 	if _is_tutorial_loop():
 		if state.day >= RunStateClass.MAX_DAY:
-			_finish_instant_ending(str(data.ending_rules.get("loop1_fixed", "ed_hospital")), "白い天井が近づいた。")
+			ending_service.finish_instant_ending(str(data.ending_rules.get("loop1_fixed", "ed_hospital")), "白い天井が近づいた。")
 			return
 		state.mp = maxi(0, state.mp)
 		state.day += 1
 		_start_new_day()
 		return
 	if state.retire_count >= 3 and state.distortion < int(_ensure_dict(data.ending_rules.get("distortion", {})).get("fiction_min", 10)):
-		_finish_instant_ending("ed_bad1", "沈む前に、夜がそこで途切れた。")
+		ending_service.finish_instant_ending("ed_bad1", "沈む前に、夜がそこで途切れた。")
 		return
 	if state.mp < 0:
-		_finish_instant_ending("ed_midrun_break", "記憶が尽き、夜をこれ以上つなぎ止められなかった。")
+		ending_service.finish_instant_ending("ed_midrun_break", "記憶が尽き、夜をこれ以上つなぎ止められなかった。")
 		return
 	state.mp = maxi(0, state.mp)
 	if state.day >= RunStateClass.MAX_DAY:
-		_finish_instant_ending("ed_bad2", "Day7の底へ届く前に、夜が閉じた。")
+		ending_service.finish_instant_ending("ed_bad2", "Day7の底へ届く前に、夜が閉じた。")
 		return
 	state.day += 1
 	_start_new_day()
 
-func _finish_run(cleared: bool) -> void:
-	state.phase = "ended"
-	state.battle = {}
-	var ending_id = _resolve_final_ending_id(cleared)
-	_apply_ending(ending_id, "クリア" if cleared else "敗北")
-
 func _finish_instant_ending(ending_id: String, message: String) -> void:
-	state.phase = "ended"
-	state.battle = {}
-	if message != "":
-		state.log_event(message)
-	_apply_ending(ending_id, "終幕")
-
-func _apply_ending(ending_id: String, result_label: String) -> void:
-	var ending_info = _ensure_dict(data.ending_texts.get(ending_id, {}))
-	state.ending_id = ending_id
-	state.ending_title = str(ending_info.get("title", "Ending"))
-	state.ending_text = data.load_res_text(str(ending_info.get("text_file", ""))).replace("{PLAYER}", "彼女")
-	if state.ending_text == "":
-		state.ending_text = "エンディング本文が見つからなかった。"
-	state.log_event("%s / %s" % [result_label, state.ending_title])
-	_record_ending_profile(ending_id)
-	save_run()
-
-func _record_ending_profile(ending_id: String) -> void:
-	if ending_id == "":
-		return
-	if ending_id == str(data.ending_rules.get("loop1_fixed", "ed_hospital")):
-		tutorial_cleared = true
-	if not seen_endings.has(ending_id):
-		seen_endings.append(ending_id)
-	_record_run_history(ending_id)
-	statistics = _ensure_statistics(statistics)
-	statistics["total_runs"] = int(statistics.get("total_runs", 0)) + 1
-	match ending_id:
-		"ed_hospital":
-			statistics["hospital_clear_count"] = int(statistics.get("hospital_clear_count", 0)) + 1
-		"ed_true_clear":
-			statistics["true_clear_count"] = int(statistics.get("true_clear_count", 0)) + 1
-		"ed_normal_clear":
-			statistics["normal_clear_count"] = int(statistics.get("normal_clear_count", 0)) + 1
-		"ed_fiction_clear":
-			statistics["fiction_clear_count"] = int(statistics.get("fiction_clear_count", 0)) + 1
-		"ed_secret_margin":
-			statistics["secret_clear_count"] = int(statistics.get("secret_clear_count", 0)) + 1
-		_:
-			if ending_id.begins_with("ed_bad") or ending_id.ends_with("_fail") or ending_id == "ed_midrun_break":
-				statistics["bad_count"] = int(statistics.get("bad_count", 0)) + 1
+	ending_service.finish_instant_ending(ending_id, message)
 
 func _record_run_history(ending_id: String) -> void:
-	if state == null:
-		return
-	var story_seconds = 0.0
-	for phase_id in ["event", "memory_choice", "final_choice", "card_reward", "relic_reward"]:
-		story_seconds += float(state.phase_play_seconds.get(phase_id, 0.0))
-	var group = "tutorial" if state.loop_index <= 1 else "loop2" if state.loop_index == 2 else "loop3_plus"
-	run_history.append({
-		"loop_index": state.loop_index,
-		"run_mode": state.run_mode,
-		"group": group,
-		"ending_id": ending_id,
-		"ending_title": state.ending_title,
-		"active_play_seconds": state.active_play_seconds,
-		"battle_seconds": float(state.phase_play_seconds.get("battle", 0.0)),
-		"story_seconds": story_seconds,
-		"battle_count": state.run_battle_count,
-		"retire_count": state.retire_count,
-		"battle_kinds": state.run_battle_kinds.duplicate(true),
-		"completed_at_unix": int(Time.get_unix_time_from_system())
-	})
-	while run_history.size() > 100:
-		run_history.remove_at(0)
+	ending_service.record_run_history(ending_id)
 
 func run_history_average(group: String) -> Dictionary:
 	return run_history_service.average(run_history, group)
@@ -2840,161 +1638,17 @@ func _ensure_statistics(value: Dictionary) -> Dictionary:
 		result[str(key)] = int(value.get(key, 0))
 	return result
 
-func _resolve_final_ending_id(cleared: bool) -> String:
-	if _is_tutorial_loop():
-		return str(data.ending_rules.get("loop1_fixed", "ed_hospital"))
-	var routes = _ensure_dict(data.ending_rules.get("routes", {}))
-	var route_key = state.final_route_locked if state.final_route_locked != "" else state.final_route_id
-	var route = _ensure_dict(routes.get(route_key, {}))
-	if route.is_empty():
-		return str(data.ending_rules.get("fallback_ending", "ed_normal_clear"))
-	return str(route.get("win_ending" if cleared else "loss_ending", data.ending_rules.get("fallback_ending", "ed_normal_clear")))
-
 func _resolve_final_route_plan() -> Dictionary:
-	if _is_tutorial_loop():
-		return {
-			"ending_id": str(data.ending_rules.get("loop1_fixed", "ed_hospital")),
-			"label": "白い天井"
-		}
-	var rules = data.ending_rules
-	var distortion_rules = _ensure_dict(rules.get("distortion", {}))
-	var backflow_rules = _ensure_dict(rules.get("backflow", {}))
-	var routes = _ensure_dict(rules.get("routes", {}))
-	var instant_endings = _ensure_dict(rules.get("instant_endings", {}))
-	var distortion = state.distortion
-	var backflow_count = state.backflow_total_count
-	var reality_max = int(distortion_rules.get("reality_max", 5))
-	var gray_max = int(distortion_rules.get("gray_max", 9))
-	var fiction_min = int(distortion_rules.get("fiction_min", 10))
-	if state.retire_count >= 3 and distortion < fiction_min:
-		var bad1 = _ensure_dict(instant_endings.get("bad1", {}))
-		return {
-			"ending_id": str(bad1.get("ending", "ed_bad1")),
-			"label": str(bad1.get("label", "沈む前に"))
-		}
-	var secret = _ensure_dict(rules.get("secret_ending", {}))
-	var secret_books = _ensure_array(secret.get("required_books", []))
-	var has_secret_books = not secret_books.is_empty()
-	for book_id_variant in secret_books:
-		if not state.completed_books.has(str(book_id_variant)):
-			has_secret_books = false
-			break
-	if has_secret_books and distortion >= int(secret.get("distortion_min", 12)) and backflow_count >= int(secret.get("backflow_min", 25)):
-		return {
-			"route_id": "secret",
-			"ending_id": str(secret.get("ending", "ed_secret_margin")),
-			"label": str(secret.get("label", "余白の外"))
-		}
-	if backflow_count >= int(backflow_rules.get("bad_min", 25)):
-		var overflow_bad = _ensure_dict(instant_endings.get("bad2", {}))
-		return {
-			"ending_id": str(overflow_bad.get("ending", "ed_bad2")),
-			"label": str(overflow_bad.get("label", "届かなかった結末"))
-		}
-	if distortion <= reality_max:
-		var true_route = _ensure_dict(routes.get("true", {}))
-		if state.retire_count <= int(true_route.get("retire_max", 0)) and backflow_count <= int(true_route.get("backflow_max", 7)) and state.touch_count >= int(true_route.get("touch_min", 2)) and bool(state.flags.get("run_book_key_complete", false)):
-			return {
-				"route_id": "true",
-				"label": str(true_route.get("label", "記憶の本体")),
-				"boss_id": str(true_route.get("boss_id", ""))
-			}
-	var fiction = _ensure_dict(routes.get("fiction", {}))
-	if state.retire_count >= 0 and state.retire_count <= int(fiction.get("retire_max", 3)) and distortion >= fiction_min:
-		if backflow_count <= int(fiction.get("backflow_max", 24)):
-			return {
-				"route_id": "fiction",
-				"label": str(fiction.get("label", "理想の世界")),
-				"boss_id": str(fiction.get("boss_id", ""))
-			}
-	var normal = _ensure_dict(routes.get("normal", {}))
-	if state.retire_count >= 0 and state.retire_count <= int(normal.get("retire_max", 2)) and distortion <= gray_max:
-		if backflow_count <= int(normal.get("backflow_max", 14)):
-			return {
-				"route_id": "normal",
-				"label": str(normal.get("label", "曖昧な自分")),
-				"ending_id": str(normal.get("ending", "ed_normal_clear"))
-			}
-	var bad2 = _ensure_dict(instant_endings.get("bad2", {}))
-	return {
-		"ending_id": str(bad2.get("ending", "ed_bad2")),
-		"label": str(bad2.get("label", "届かなかった結末"))
-	}
-
-func _enter_finale() -> void:
-	if _is_tutorial_loop():
-		state.final_route_id = ""
-		_finish_instant_ending(str(data.ending_rules.get("loop1_fixed", "ed_hospital")), "最後の扉の前で、白い光景が現実へつながった。")
-		return
-	var plan = _resolve_final_route_plan()
-	if state.final_route_locked in ["true", "fiction"]:
-		var locked_rule = _ensure_dict(_ensure_dict(data.ending_rules.get("routes", {})).get(state.final_route_locked, {}))
-		plan = {
-			"route_id": state.final_route_locked,
-			"label": str(locked_rule.get("label", state.final_route_locked)),
-			"boss_id": str(locked_rule.get("boss_id", ""))
-		}
-	var route_id = str(plan.get("route_id", ""))
-	state.final_route_id = route_id
-	state.final_route_locked = route_id
-	if route_id == "":
-		_finish_instant_ending(str(plan.get("ending_id", data.ending_rules.get("fallback_ending", "ed_normal_clear"))), "Day7の底で、形になる前に夜が崩れた。")
-		return
-	state.log_event(_final_prelude_text(route_id))
-	state.log_event("Day7の底で、最後の相手が形を取る。")
-	var enemy = data.final_boss(route_id)
-	if route_id == "normal":
-		enemy = _configure_normal_final_boss(enemy)
-	elif route_id == "true":
-		enemy = _configure_true_final_boss(enemy)
-	var template_id = "final_%s_formation" % route_id
-	var enemies = _build_battle_enemies_from_template("final", template_id, {str(enemy.get("id", "")): enemy})
-	if enemies.is_empty():
-		_start_battle("final", enemy)
-		return
-	_start_battle_with_enemies("final", enemies, template_id)
+	return ending_service.resolve_final_route_plan()
 
 func _rule_matches(rule: Dictionary) -> bool:
-	if rule.has("when_all"):
-		return _conditions_all_true(_ensure_array(rule.get("when_all", [])))
-	if rule.has("when_any"):
-		return _conditions_any_true(_ensure_array(rule.get("when_any", [])))
-	return bool(rule.get("default", false))
+	return ending_service.rule_matches(rule)
 
 func _is_true_ready() -> bool:
-	return _resolve_final_route_plan().get("route_id", "") == "true"
+	return ending_service.is_true_ready()
 
 func _final_prelude_text(route_id: String) -> String:
-	match route_id:
-		"true":
-			return "\n".join([
-				"白い扉の前に立っている。",
-				"向こう側から、名前を呼ぶ声がする。",
-				"",
-				"逃げなかった記憶だけが、手の中で鍵の形をしている。",
-				"開ければ、もう戻れない。",
-				"それでも、ここまで来たのは、そのためだった。"
-			])
-		"normal":
-			return "\n".join([
-				"朝の光が、薄く差している。",
-				"扉はまだ閉じている。",
-				"名前も、教室も、白い部屋も、すべてが曖昧なままだ。",
-				"",
-				"けれど、足は動く。",
-				"全部を思い出せなくても、今日を越えることはできる。"
-			])
-		"fiction":
-			return "\n".join([
-				"街は完成している。",
-				"窓の灯りは温かく、道は迷わず、誰も責めない。",
-				"",
-				"遠くで白い部屋の気配がした。",
-				"けれど、その輪郭はすぐにほどけて、街の光へ溶けていく。",
-				"",
-				"ここが本当なら、もう苦しまなくていい。"
-			])
-	return "最後の扉の前に立っている。"
+	return ending_service.final_prelude_text(route_id)
 
 func _event_is_available(event: Dictionary) -> bool:
 	if event.is_empty():
@@ -3085,26 +1739,26 @@ func _apply_effects(effects: Array) -> void:
 			"mp_add":
 				var mp_amount = int(effect.get("amount", 0))
 				if _is_day_context():
-					mp_amount += _relic_bonus_total("day_mp_gain_flat")
-					mp_amount = int(round(float(mp_amount) * (1.0 + _relic_bonus_float_total("day_mp_gain_mul"))))
+					mp_amount += battle_traits.relic_bonus_total("day_mp_gain_flat")
+					mp_amount = int(round(float(mp_amount) * (1.0 + battle_traits.relic_bonus_float_total("day_mp_gain_mul"))))
 				state.mp += mp_amount
 				state.log_event("MP %s%d。" % ["+" if mp_amount >= 0 else "", mp_amount])
 			"distortion_add":
-				_change_distortion(int(effect.get("amount", 0)), str(effect.get("reason", "")))
+				backflow_service.change_distortion(int(effect.get("amount", 0)), str(effect.get("reason", "")))
 			"distortion_sub":
-				_change_distortion(-int(effect.get("amount", 0)), str(effect.get("reason", "")))
+				backflow_service.change_distortion(-int(effect.get("amount", 0)), str(effect.get("reason", "")))
 			"pressure_add":
-				_apply_backflow_pressure(int(effect.get("amount", 0)))
+				backflow_service.apply_backflow_pressure(int(effect.get("amount", 0)))
 			"st_add":
-				_change_st(int(effect.get("amount", 0)))
+				backflow_service.change_st(int(effect.get("amount", 0)))
 			"st_sub":
-				_change_st(-int(effect.get("amount", 0)))
+				backflow_service.change_st(-int(effect.get("amount", 0)))
 			"flag_add":
 				_add_flag(str(effect.get("flag_id", "")))
 			"buff_add":
 				_apply_buff(effect)
 			"queue_backflow_roll":
-				_request_backflow_roll()
+				backflow_service.request_backflow_roll()
 			"card_add":
 				_add_card_to_deck(str(effect.get("card_id", "")), int(effect.get("count", 1)))
 			"card_upgrade":
@@ -3145,13 +1799,13 @@ func _apply_buff(effect: Dictionary) -> void:
 			state.log_event("次のエリート報酬が強化される。")
 		"next_battles_enemy_warp":
 			for _i in range(int(effect.get("turns", 1))):
-				_queue_pending_enemy_warp(meta)
+				backflow_service.queue_pending_enemy_warp(meta)
 			state.log_event("この先の戦闘が歪む気配が増えた。")
 		_:
 			state.log_event("バフ %s を受けた。" % buff_id)
 
 func _apply_night_prep_buffs() -> void:
-	var heal_amount = state.night_start_heal_bonus + _relic_bonus_total("night_start_heal_add")
+	var heal_amount = state.night_start_heal_bonus + battle_traits.relic_bonus_total("night_start_heal_add")
 	if heal_amount > 0:
 		state.hp = mini(state.max_hp, state.hp + heal_amount)
 		state.log_event("夜の開始時回復で HP +%d。" % heal_amount)
@@ -3176,238 +1830,35 @@ func _consume_reward_choice_bonus() -> int:
 	return bonus
 
 func _reward_choice_count(base: int) -> int:
-	var count = base + _consume_reward_choice_bonus() + _relic_bonus_total("card_reward_choice_add")
+	var count = base + _consume_reward_choice_bonus() + battle_traits.relic_bonus_total("card_reward_choice_add")
 	return count
 
-func _apply_relic_battle_start_effects() -> void:
-	for relic_id_variant in state.relics:
-		var relic = data.get_relic(str(relic_id_variant))
-		for status_variant in _ensure_array(_ensure_dict(relic.get("passive", {})).get("battle_start_enemy_statuses", [])):
-			var status = _ensure_dict(status_variant)
-			_add_status("enemy", str(status.get("status", "")), int(status.get("stacks", 1)))
-			state.log_event("レリック効果で敵に %s +%d。" % [str(status.get("status", "status")), int(status.get("stacks", 1))])
-
-func _apply_relic_turn_start_effects() -> void:
-	var roll_block = 0
-	for relic_id_variant in state.relics:
-		var passive = _ensure_dict(data.get_relic(str(relic_id_variant)).get("passive", {}))
-		var roll_amount = int(passive.get("turn_start_block_roll_amount", 0))
-		var roll_chance = float(passive.get("turn_start_block_roll_chance", 0.0))
-		if roll_amount > 0 and roll_chance > 0.0 and rng.randf() <= roll_chance:
-			roll_block += roll_amount
-	var poke_damage = _relic_bonus_total("turn_start_enemy_damage") + _relic_bonus_total("turn_start_random_enemy_damage")
-	if poke_damage > 0 and state.phase == "battle":
-		state.log_event("レリック効果が先に走る。")
-		_deal_damage("player", "enemy", poke_damage, 1)
-		if state.phase != "battle":
-			return
-	if roll_block > 0:
-		_change_block("player", roll_block)
-		state.log_event("レリック効果で Block +%d。" % roll_block)
-
-func _apply_relic_hand_cost_adjustments() -> void:
-	var reduce_count = _relic_bonus_total("turn_start_random_hand_cost_down")
-	if reduce_count <= 0 or state.phase != "battle":
-		return
-	var hand = _ensure_array(_battle().get("hand", []))
-	var candidates = []
-	for i in range(hand.size()):
-		if int(_ensure_dict(hand[i]).get("cost", -1)) > 0:
-			candidates.append(i)
-	while reduce_count > 0 and not candidates.is_empty():
-		var pick = rng.randi_range(0, candidates.size() - 1)
-		var index = int(candidates[pick])
-		candidates.remove_at(pick)
-		var card = _ensure_dict(hand[index]).duplicate(true)
-		card["cost"] = maxi(0, int(card.get("cost", 0)) - 1)
-		hand[index] = card
-		reduce_count -= 1
-		state.log_event("レリック効果で『%s』のコストが 1 下がった。" % str(card.get("name", "カード")))
-	_battle()["hand"] = hand
-
 func _apply_relic_battle_end_effects(include_win_effects: bool = false) -> void:
-	var heal_amount = _relic_bonus_total("battle_end_heal_add")
-	var mp_amount = _relic_bonus_total("battle_end_mp_add")
-	if include_win_effects:
-		mp_amount += _relic_bonus_total("battle_win_mp_add")
-	if heal_amount > 0:
-		state.hp = mini(state.max_hp, state.hp + heal_amount)
-		state.log_event("レリック効果で HP +%d。" % heal_amount)
-	if mp_amount != 0:
-		state.mp += mp_amount
-		state.log_event("レリック効果で MP %s%d。" % ["+" if mp_amount >= 0 else "", mp_amount])
+	battle_traits.apply_relic_battle_end_effects(include_win_effects)
 
 func _clear_leftover_energy() -> void:
-	var battle = _battle()
-	var remaining_energy = maxi(0, int(battle.get("energy", 0)))
-	var carry_limit = _power_total("carry_energy")
-	var carried_energy = 0
-	if carry_limit > 0:
-		carried_energy = mini(carry_limit, remaining_energy)
-		battle["carried_energy"] = carried_energy
-	battle["energy"] = 0
-	var discarded_energy = maxi(0, remaining_energy - carried_energy)
-	if discarded_energy > 0:
-		var st_gain = discarded_energy * clampi(state.day, 1, 7)
-		state.log_event("未使用エナジー %d。逆流値 +%d。" % [discarded_energy, st_gain])
-		_change_st(st_gain)
-
-func _active_powers() -> Array:
-	return _ensure_array(_battle().get("active_powers", []))
+	battle_traits.clear_leftover_energy()
 
 func _has_active_power(card_id: String) -> bool:
-	for card_variant in _active_powers():
-		var card = _ensure_dict(card_variant)
-		if str(card.get("base_id", card.get("id", ""))) == card_id:
-			return true
-	return false
+	return battle_traits.has_active_power(card_id)
 
 func _activate_power(card: Dictionary) -> void:
-	var powers = _active_powers()
-	powers.append(_sanitize_battle_card(card))
-	_battle()["active_powers"] = powers
-	state.log_event("パワー『%s』がこの戦闘中発動。" % str(card.get("name", "パワー")))
-	var power = _ensure_dict(card.get("power", {}))
-	_battle()["energy"] = int(_battle().get("energy", 0)) + int(power.get("on_activate_energy", 0))
-	_draw_cards(int(power.get("on_activate_draw", 0)))
-
-func _power_total(key: String) -> int:
-	var total = 0
-	for card_variant in _active_powers():
-		total += int(_ensure_dict(_ensure_dict(card_variant).get("power", {})).get(key, 0))
-	return total
-
-func _power_attack_damage_add(card: Dictionary, effect: Dictionary) -> int:
-	var total = 0
-	if int(_battle().get("attacks_played_this_turn", 0)) == 1:
-		total += _power_total("first_attack_damage_add")
-	if str(effect.get("target", "")) == "back_enemy" or bool(card.get("can_target_back_row", false)):
-		total += _power_total("backline_damage_add")
-	return total
-
-func _power_skill_block_add() -> int:
-	return _power_total("first_skill_block_add") if int(_battle().get("skills_played_this_turn", 0)) == 1 else 0
-
-func _power_vulnerable_duration_add() -> int:
-	var flags = _ensure_dict(_battle().get("power_turn_flags", {}))
-	var limit = maxi(0, _power_total("vulnerable_bonus_uses"))
-	var used = int(flags.get("vulnerable_bonus_used", 0))
-	if used >= limit:
-		return 0
-	flags["vulnerable_bonus_used"] = used + 1
-	_battle()["power_turn_flags"] = flags
-	return _power_total("vulnerable_duration_add")
+	battle_traits.activate_power(card)
 
 func _handle_power_turn_start(pre_draw_hand_size: int = -1) -> void:
-	var extra_draw = _power_total("turn_start_draw")
-	var threshold = _power_total("low_hand_threshold")
-	var hand_size = pre_draw_hand_size if pre_draw_hand_size >= 0 else _ensure_array(_battle().get("hand", [])).size()
-	if threshold > 0 and hand_size <= threshold:
-		extra_draw += _power_total("low_hand_draw")
-	if extra_draw > 0:
-		_draw_cards(extra_draw)
+	battle_traits.handle_power_turn_start(pre_draw_hand_size)
 
 func _handle_power_card_played(card: Dictionary) -> void:
-	var flags = _ensure_dict(_battle().get("power_turn_flags", {}))
-	var cadence = _power_total("card_cadence")
-	if cadence > 0 and int(_battle().get("played_this_turn", 0)) % cadence == 0:
-		_draw_cards(_power_total("card_cadence_draw"))
-	var skill_cadence = _power_total("skill_cadence")
-	if str(card.get("type", "")) == "skill" and skill_cadence > 0 and int(_battle().get("skills_played_this_turn", 0)) % skill_cadence == 0:
-		if _power_total("skill_cadence_unlimited") > 0 or not bool(flags.get("skill_cadence_used", false)):
-			_draw_cards(_power_total("skill_cadence_draw"))
-			flags["skill_cadence_used"] = true
-	var block_cadence = _power_total("card_block_cadence")
-	if block_cadence > 0 and int(_battle().get("played_this_turn", 0)) >= block_cadence and not bool(flags.get("card_block_used", false)):
-		_change_block("player", _power_total("card_block_amount"))
-		flags["card_block_used"] = true
-	_battle()["power_turn_flags"] = flags
-	if ["attack", "skill"].has(str(card.get("type", ""))) and int(card.get("cost", 0)) == 1 and _power_total("repeat_first_one_cost") > 0 and not bool(flags.get("repeat_used", false)):
-		flags["repeat_used"] = true
-		_battle()["power_turn_flags"] = flags
-		state.log_event("『%s』がパワーで反復。" % str(card.get("name", "カード")))
-		_apply_battle_effects(_ensure_array(card.get("effects", [])), "player", "enemy", card)
-
-func _handle_power_enemy_defeated() -> void:
-	var weak = _power_total("enemy_defeat_all_weak")
-	if weak <= 0:
-		return
-	for index_variant in _living_enemy_indices():
-		if _set_current_enemy_index(int(index_variant)):
-			_add_status("enemy", "weak", weak)
-	_sync_enemy_mirror_from_current()
-
-func _handle_power_player_damaged() -> void:
-	var flags = _ensure_dict(_battle().get("power_turn_flags", {}))
-	if not bool(flags.get("damage_response_used", false)):
-		flags["damage_response_used"] = true
-		_battle()["power_turn_flags"] = flags
-		var block = _power_total("first_hp_damage_block")
-		if block > 0:
-			_change_block("player", block)
-	if not bool(_battle().get("survival_power_used", false)) and state.hp * 2 <= state.max_hp:
-		var survival_block = _power_total("low_hp_once_block")
-		if survival_block > 0:
-			_change_block("player", survival_block)
-			_draw_cards(_power_total("low_hp_once_draw"))
-			_battle()["survival_power_used"] = true
-	_battle()["power_turn_flags"] = flags
+	battle_traits.handle_power_card_played(card)
 
 func active_power_summary() -> String:
-	var names = []
-	for card_variant in _active_powers():
-		names.append(str(_ensure_dict(card_variant).get("name", "パワー")))
-	return "なし" if names.is_empty() else ", ".join(names)
+	return battle_traits.active_power_summary()
 
 func _apply_relic_power_play_effects() -> void:
-	var battle = _battle()
-	var first = not bool(battle.get("relic_power_played", false))
-	battle["relic_power_played"] = true
-	var block = _relic_bonus_total("power_play_block_add")
-	var draw = 0
-	if first:
-		block += _relic_bonus_total("first_power_play_block_add")
-		draw += _relic_bonus_total("first_power_play_draw_add")
-	if block > 0:
-		_change_block("player", block)
-	if draw > 0:
-		_draw_cards(draw)
-	var damage = _relic_bonus_total("power_play_enemy_damage")
-	if damage > 0 and not _living_enemy_indices().is_empty():
-		_deal_damage("player", "enemy", damage, 1)
-	var heal = _relic_bonus_total("power_play_heal_add")
-	if heal > 0:
-		_heal_side("player", heal)
+	battle_traits.apply_relic_power_play_effects()
 
 func _handle_enemy_power_reactions() -> void:
-	var selected = int(_battle().get("selected_enemy_index", 0))
-	for index_variant in _living_enemy_indices():
-		var index = int(index_variant)
-		var enemies = _ensure_array(_battle().get("enemies", []))
-		var enemy_state = _ensure_dict(enemies[index])
-		var enemy_data = _ensure_dict(enemy_state.get("data", {}))
-		for special_variant in _ensure_array(enemy_data.get("specials", [])):
-			var special = _ensure_dict(special_variant)
-			if str(special.get("id", "")) != "power_reaction":
-				continue
-			if not _set_current_enemy_index(index):
-				continue
-			var block = int(special.get("block", 0))
-			var pursuit = int(special.get("pursuit", 0))
-			if block > 0:
-				_change_block("enemy", block)
-			if pursuit > 0:
-				_add_status("enemy", "pursuit", pursuit)
-			var sedate = int(special.get("player_sedate", 0))
-			if sedate > 0:
-				_add_status("player", "sedate", sedate)
-			state.log_event("%s がパワーの発動に反応した。" % _enemy_display_name(_current_enemy_state()))
-	if _living_enemy_indices().has(selected):
-		_set_current_enemy_index(selected)
-	else:
-		var living = _living_enemy_indices()
-		if not living.is_empty():
-			_set_current_enemy_index(int(living[0]))
+	battle_traits.handle_enemy_power_reactions()
 
 func _grant_relic(relic_id: String) -> bool:
 	if relic_id == "":
@@ -3471,20 +1922,7 @@ func _normalize_book_progress() -> void:
 			_complete_book(book_id)
 
 func _relic_bonus_total(key: String) -> int:
-	var total = 0
-	for relic_id_variant in state.relics:
-		var relic = data.get_relic(str(relic_id_variant))
-		var passive = _ensure_dict(relic.get("passive", {}))
-		total += int(passive.get(key, 0))
-	return total
-
-func _relic_bonus_float_total(key: String) -> float:
-	var total = 0.0
-	for relic_id_variant in state.relics:
-		var relic = data.get_relic(str(relic_id_variant))
-		var passive = _ensure_dict(relic.get("passive", {}))
-		total += float(passive.get(key, 0.0))
-	return total
+	return battle_traits.relic_bonus_total(key)
 
 func _is_day_context() -> bool:
 	if state.phase == "day" or state.phase == "shop":
@@ -3668,469 +2106,62 @@ func _add_escape_score(amount: int, message: String = "") -> void:
 	else:
 		state.log_event("Escape +%d。" % amount)
 
-func _apply_backflow_pressure(amount: int) -> void:
-	if amount == 0:
-		return
-	var st_amount = amount * max(1, int(data.backflow_events.get("pressure_to_st_multiplier", 6)))
-	_change_st(st_amount)
-	state.log_event("逆流圧 %s%d。逆流値 %s%d。" % [
-		"+" if amount >= 0 else "",
-		amount,
-		"+" if st_amount >= 0 else "",
-		st_amount
-	])
-
 func _change_st(amount: int) -> void:
-	state.st = maxi(0, state.st + amount)
-	state.log_event("逆流値 %s%d。" % ["+" if amount >= 0 else "", amount])
-	while state.st >= 100:
-		state.st -= 100
-		state.backflow_total_count += 1
-		if state.phase == "battle":
-			_battle()["pending_backflow_count"] = int(_battle().get("pending_backflow_count", 0)) + 1
-		else:
-			state.pending_backflow_count += 1
-			state.log_event("逆流が次の戦闘に予約された。予約 ×%d。" % state.pending_backflow_count)
-
-func _resolve_pending_backflows() -> void:
-	var count = maxi(0, state.pending_backflow_count)
-	state.pending_backflow_count = 0
-	for _i in range(count):
-		enqueue_backflow_roll()
-
-func _request_backflow_roll() -> void:
-	state.backflow_total_count += 1
-	if state.phase == "battle":
-		_battle()["pending_backflow_count"] = int(_battle().get("pending_backflow_count", 0)) + 1
-	else:
-		state.pending_backflow_count += 1
-		state.log_event("逆流が次の戦闘に予約された。予約 ×%d。" % state.pending_backflow_count)
+	backflow_service.change_st(amount)
 
 func _flush_battle_backflows() -> void:
-	if state.phase != "battle":
-		return
-	var count = maxi(0, int(_battle().get("pending_backflow_count", 0)))
-	_battle()["pending_backflow_count"] = 0
-	for _i in range(count):
-		enqueue_backflow_roll()
-
-func _mark_backflow_result(message: String) -> void:
-	state.backflow_trigger_serial += 1
-	state.last_backflow_result = message
-	state.log_event("逆流: %s" % message)
+	backflow_service.flush_battle_backflows()
 
 func _change_distortion(amount: int, reason: String = "") -> void:
-	if amount == 0:
-		return
-	state.distortion = maxi(0, state.distortion + amount)
-	if amount > 0:
-		state.log_event("%s%s" % [reason + " " if reason != "" else "", "現実感が少し歪んだ。"])
-	else:
-		state.log_event("%s%s" % [reason + " " if reason != "" else "", "呼吸が整い、歪みが少し引いた。"])
-
-func _apply_enemy_distortion_risk(enemy: Dictionary) -> void:
-	var chance = float(enemy.get("distortion_on_win_chance", 0.0))
-	var amount = int(enemy.get("distortion_on_win_amount", 0))
-	if chance <= 0.0 or amount <= 0:
-		return
-	if rng.randf() > chance:
-		return
-	_change_distortion(amount, "%s の残滓が残った。" % str(enemy.get("name", "敵")))
+	backflow_service.change_distortion(amount, reason)
 
 func enqueue_backflow_roll() -> void:
-	var day_key = _backflow_day_key()
-	state.log_event("溢れ出た記憶で頭が割れるように痛い……")
-	var weights = _ensure_dict(_ensure_dict(data.backflow_events.get("day_weights", {})).get(day_key, {}))
-	if weights.is_empty():
-		return
-	var roll = _weighted_key(weights)
-	match roll:
-		"mp_leak":
-			var mp_amounts = _ensure_array(_ensure_dict(data.backflow_events.get("mp_leak_amount_by_day", {})).get(day_key, [1]))
-			var amount = int(mp_amounts[rng.randi_range(0, mp_amounts.size() - 1)])
-			state.mp = maxi(0, state.mp - amount)
-			_mark_backflow_result("思考が削れ、MP -%d。" % amount)
-		"vulnerable":
-			_add_status("player", "vulnerable", 2)
-			_mark_backflow_result("呼吸が乱れた。脆弱 +2。")
-		"weak":
-			_add_status("player", "weak", 2)
-			_mark_backflow_result("手が震える。弱体 +2。")
-		"sedate":
-			_add_status("player", "sedate", 1)
-			_mark_backflow_result("思考が止まる。次ターンのエナジー -1。")
-		"combat_curse":
-			var curse_id = data.random_curse_id(rng)
-			if curse_id != "":
-				var configured_counts = _ensure_array(_ensure_dict(data.backflow_events.get("curse_counts_by_day", {})).get(day_key, [1]))
-				var curse_count = 1
-				if not configured_counts.is_empty():
-					curse_count = maxi(1, int(configured_counts[rng.randi_range(0, configured_counts.size() - 1)]))
-				_add_battle_card(curse_id, "discard", false, curse_count)
-				_mark_backflow_result("ノイズが混ざり、一時的な呪いが捨て札に%d枚加わった。" % curse_count)
-
-func _prime_battle_special_state() -> void:
-	if _battle_has_special("corridor_loop"):
-		_battle()["corridor_loop_active"] = true
-		_battle()["corridor_section_index"] = 0
-
-func _battle_has_special(special_id: String) -> bool:
-	for special_variant in _active_enemy_specials():
-		if str(_ensure_dict(special_variant).get("id", "")) == special_id:
-			return true
-	return false
+	backflow_service.enqueue_backflow_roll()
 
 func _handle_player_card_specials(card: Dictionary) -> void:
-	if state.phase != "battle":
-		return
-	if not _card_deals_damage(card):
-		return
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		if str(special.get("id", "")) != "reflect_charge":
-			continue
-		var amount = int(special.get("charge_on_attack", 0))
-		if _card_has_tag(card, "memory"):
-			amount += int(special.get("extra_on_memory", 0))
-		if amount > 0:
-			_add_status("enemy", "reflect", amount)
-			state.log_event("鏡面に反射チャージ %d。" % amount)
+	battle_specials.handle_player_card_specials(card)
 
 func _apply_enemy_action_specials(action_id: String) -> void:
-	if action_id == "":
-		return
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		match str(special.get("id", "")):
-			"reflect_charge":
-				if action_id.ends_with("release"):
-					var damage = _reflect_release_damage(special)
-					if damage > 0:
-						state.log_event("溜め込まれた反射が弾ける。")
-						_deal_damage("enemy", "player", damage, 1)
+	battle_specials.apply_enemy_action_specials(action_id)
 
 func _apply_enemy_damage_reduction(amount: int) -> int:
-	if not bool(_battle().get("corridor_loop_active", false)):
-		return amount
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		if str(special.get("id", "")) == "corridor_loop":
-			return maxi(0, int(floor(float(amount) * (1.0 - float(special.get("dr_pct", 0.0))))))
-	return amount
+	return battle_specials.apply_enemy_damage_reduction(amount)
 
 func _apply_player_damage_modifiers(amount: int) -> int:
-	var multiplier = 1.0
-	var buffs = _buff_map("player")
-	if buffs.has("damage_taken_mul"):
-		multiplier *= float(_ensure_dict(buffs["damage_taken_mul"]).get("mul", 1.0))
-	var adjusted = maxi(0, int(round(float(amount) * multiplier)))
-	var first_hit_reduction = _relic_bonus_total("first_hit_damage_reduction")
-	if first_hit_reduction > 0 and not bool(_battle().get("first_hit_reduction_used", false)):
-		adjusted = maxi(0, adjusted - first_hit_reduction)
-		_battle()["first_hit_reduction_used"] = true
-		if adjusted < amount:
-			state.log_event("レリック効果で被ダメージ -%d。" % first_hit_reduction)
-	return adjusted
-
-func _expire_start_of_player_turn_buffs() -> void:
-	var buffs = _buff_map("player")
-	if buffs.has("damage_taken_mul"):
-		buffs.erase("damage_taken_mul")
-		_set_buff_map("player", buffs)
+	return battle_specials.apply_player_damage_modifiers(amount)
 
 func _queue_card_after_combat_effects(card: Dictionary) -> void:
-	var queued = _ensure_array(_battle().get("after_combat_effects", []))
-	for effect in _ensure_array(card.get("after_combat_effects", [])):
-		queued.append(_ensure_dict(effect).duplicate(true))
-	_battle()["after_combat_effects"] = queued
-
-func _apply_after_combat_effects(battle_snapshot: Dictionary) -> void:
-	var effects = _ensure_array(battle_snapshot.get("after_combat_effects", []))
-	if effects.is_empty():
-		return
-	state.log_event("戦闘後の余波が残る。")
-	_apply_effects(effects)
-
-func _record_player_damage_history() -> void:
-	var battle = _battle()
-	battle["special_cycle_turns"] = int(battle.get("special_cycle_turns", 0)) + 1
-	var history = _ensure_array(battle.get("player_damage_history", []))
-	history.append(int(battle.get("turn_player_damage", 0)))
-	battle["player_damage_history"] = history
-
-func _trim_player_damage_history() -> void:
-	var max_window = 1
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		max_window = maxi(max_window, int(special.get("window", 1)))
-	var history = _ensure_array(_battle().get("player_damage_history", []))
-	while history.size() > max_window:
-		history.remove_at(0)
-	_battle()["player_damage_history"] = history
-
-func _recent_player_damage(window: int) -> int:
-	var history = _ensure_array(_battle().get("player_damage_history", []))
-	var total = 0
-	for i in range(maxi(0, history.size() - window), history.size()):
-		total += int(history[i])
-	return total
-
-func _check_damage_window_special(special: Dictionary, label: String) -> void:
-	var cycle = maxi(1, int(special.get("cycle", special.get("window", 1))))
-	var elapsed = int(_battle().get("special_cycle_turns", 0))
-	if elapsed <= 0 or elapsed % cycle != 0:
-		return
-	var window = maxi(1, int(special.get("window", 1)))
-	var total = _recent_player_damage(window)
-	var required = int(special.get("damage_req", 0))
-	if total >= required:
-		state.log_event("%sの節目を押し切った。(%d/%d)" % [label, total, required])
-		return
-	state.log_event("%sを押し返せず、反動を受けた。(%d/%d)" % [label, total, required])
-	_apply_effects(_ensure_array(special.get("fail_effects", [])))
+	battle_specials.queue_card_after_combat_effects(card)
 
 func _update_corridor_loop_after_turn() -> void:
-	if not bool(_battle().get("corridor_loop_active", false)):
-		return
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		if str(special.get("id", "")) != "corridor_loop":
-			continue
-		if int(_battle().get("turn_player_damage", 0)) >= int(special.get("remove_if_turn_damage_ge", 999)):
-			_battle()["corridor_loop_active"] = false
-			state.log_event("廊下の反復が解け、出口が見えた。")
-			return
-		var sections = _ensure_array(special.get("sections", []))
-		if not sections.is_empty():
-			_battle()["corridor_section_index"] = (int(_battle().get("corridor_section_index", 0)) + 1) % sections.size()
-		return
+	battle_specials.update_corridor_loop_after_turn()
 
 func _apply_card_locking_turn_start() -> void:
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		if str(special.get("id", "")) != "card_locking":
-			continue
-		var turn = int(_battle().get("turn", 1))
-		var every = maxi(1, int(special.get("lock_every", 1)))
-		if turn % every != 0:
-			return
-		var lock_count = int(special.get("lock_count", 1))
-		var hand = _ensure_array(_battle().get("hand", []))
-		var candidates = []
-		for i in range(hand.size()):
-			if not bool(_ensure_dict(hand[i]).get("locked", false)):
-				candidates.append(i)
-		for _i in range(mini(lock_count, candidates.size())):
-			var pick = rng.randi_range(0, candidates.size() - 1)
-			var hand_index = int(candidates[pick])
-			candidates.remove_at(pick)
-			var card = _ensure_dict(hand[hand_index]).duplicate(true)
-			card["locked"] = true
-			hand[hand_index] = card
-		_battle()["hand"] = hand
-		if lock_count > 0:
-			state.log_event("鍵束の音で手札が封鎖された。")
-		return
+	battle_specials.apply_card_locking_turn_start()
 
 func _try_unlock_locked_cards_from_block() -> void:
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		if str(special.get("id", "")) != "card_locking":
-			continue
-		var requirement = maxi(1, int(special.get("unlock_block_req", 1)))
-		var unlock_count = maxi(1, int(special.get("unlock_count", 1)))
-		var available_tiers = int(floor(float(int(_battle().get("player_block", 0))) / float(requirement)))
-		var used_tiers = int(_battle().get("lock_unlock_tiers_used", 0))
-		if available_tiers <= used_tiers:
-			return
-		var to_unlock = (available_tiers - used_tiers) * unlock_count
-		var unlocked = _unlock_locked_cards(to_unlock)
-		if unlocked > 0:
-			_battle()["lock_unlock_tiers_used"] = used_tiers + (available_tiers - used_tiers)
-			state.log_event("呼吸を整えて封鎖をこじ開けた。")
-		return
+	battle_specials.try_unlock_locked_cards_from_block()
 
 func _unlock_locked_cards(count: int) -> int:
-	var hand = _ensure_array(_battle().get("hand", []))
-	var unlocked = 0
-	for i in range(hand.size()):
-		if unlocked >= count:
-			break
-		var card = _ensure_dict(hand[i])
-		if not bool(card.get("locked", false)):
-			continue
-		var updated = card.duplicate(true)
-		updated.erase("locked")
-		hand[i] = updated
-		unlocked += 1
-	_battle()["hand"] = hand
-	return unlocked
+	return battle_specials.unlock_locked_cards(count)
 
 func _reflect_release_damage(special: Dictionary) -> int:
-	var charges = _status_value("enemy", "reflect")
-	if charges <= 0:
-		return 0
-	var damage = mini(int(special.get("dmg_cap", 30)), charges * int(special.get("dmg_per_charge", 3)))
-	var keep = maxi(0, charges - maxi(1, int(special.get("release_every", 1))))
-	if keep > 0:
-		var statuses = _status_map("enemy")
-		statuses["reflect"] = keep
-		_set_status_map("enemy", statuses)
-	else:
-		_remove_status("enemy", "reflect")
-	return damage
-
-func _special_intent_parts(action_id: String) -> Array:
-	var parts = []
-	for special_variant in _active_enemy_specials():
-		var special = _ensure_dict(special_variant)
-		match str(special.get("id", "")):
-			"reflect_charge":
-				if action_id.ends_with("release"):
-					var damage = _reflect_preview_damage(special)
-					if damage > 0:
-						parts.append("%d dmg" % damage)
-			"card_locking":
-				if action_id.find("lock") >= 0:
-					parts.append("Lock %d" % int(special.get("lock_count", 1)))
-	return parts
-
-func _reflect_preview_damage(special: Dictionary) -> int:
-	var charges = _status_value("enemy", "reflect")
-	if charges <= 0:
-		return 0
-	return mini(int(special.get("dmg_cap", 30)), charges * int(special.get("dmg_per_charge", 3)))
-
-func _battle_special_summary() -> String:
-	if state.phase != "battle":
-		return "なし"
-	var parts = []
-	if bool(_battle().get("corridor_loop_active", false)):
-		parts.append("corridor DR")
-	var locked = 0
-	for card_variant in _ensure_array(_battle().get("hand", [])):
-		if bool(_ensure_dict(card_variant).get("locked", false)):
-			locked += 1
-	if locked > 0:
-		parts.append("locked:%d" % locked)
-	var reflect = _status_value("enemy", "reflect")
-	if reflect > 0:
-		parts.append("reflect:%d" % reflect)
-	var recent = _ensure_array(_battle().get("player_damage_history", []))
-	if not recent.is_empty():
-		parts.append("recent_dmg:%s" % JSON.stringify(recent))
-	return "なし" if parts.is_empty() else ", ".join(parts)
-
-func _card_has_tag(card: Dictionary, tag: String) -> bool:
-	return _ensure_array(card.get("tags", [])).has(tag)
-
-func _card_deals_damage(card: Dictionary) -> bool:
-	for effect_variant in _ensure_array(card.get("effects", [])):
-		if str(_ensure_dict(effect_variant).get("op", "")) == "hp_damage":
-			return true
-	return false
-
-func _sanitize_battle_card(card_variant) -> Dictionary:
-	var card = _ensure_dict(card_variant).duplicate(true)
-	card.erase("locked")
-	return card
-
-func _queue_pending_enemy_warp(warp: Dictionary) -> void:
-	if warp.is_empty():
-		return
-	state.pending_enemy_warps.append(_normalize_enemy_warp(warp))
-	state.pending_enemy_warp = _ensure_dict(state.pending_enemy_warps[0]).duplicate(true)
+	return battle_specials.reflect_release_damage(special)
 
 func _consume_pending_enemy_warp() -> Dictionary:
-	if state.pending_enemy_warps.is_empty() and not state.pending_enemy_warp.is_empty():
-		state.pending_enemy_warps.append(state.pending_enemy_warp.duplicate(true))
-	var warp = {}
-	if not state.pending_enemy_warps.is_empty():
-		warp = _ensure_dict(state.pending_enemy_warps.pop_front()).duplicate(true)
-	state.pending_enemy_warp = _ensure_dict(state.pending_enemy_warps[0]).duplicate(true) if not state.pending_enemy_warps.is_empty() else {}
-	return warp
-
-func _clear_pending_enemy_warps() -> void:
-	state.pending_enemy_warp = {}
-	state.pending_enemy_warps = []
+	return backflow_service.consume_pending_enemy_warp()
 
 func _queue_pending_forced_event(event_id: String) -> void:
-	if event_id == "":
-		return
-	state.pending_forced_events.append(event_id)
-	state.pending_forced_event_id = str(state.pending_forced_events[0])
+	backflow_service.queue_pending_forced_event(event_id)
 
 func _consume_pending_forced_event() -> String:
-	if state.pending_forced_events.is_empty() and state.pending_forced_event_id != "":
-		state.pending_forced_events.append(state.pending_forced_event_id)
-	var event_id = ""
-	if not state.pending_forced_events.is_empty():
-		event_id = str(state.pending_forced_events.pop_front())
-	state.pending_forced_event_id = str(state.pending_forced_events[0]) if not state.pending_forced_events.is_empty() else ""
-	return event_id
-
-func _clear_pending_forced_events() -> void:
-	state.pending_forced_event_id = ""
-	state.pending_forced_events = []
-
-func _backflow_day_key() -> String:
-	return str(clampi(state.day, 1, 7))
+	return backflow_service.consume_pending_forced_event()
 
 func _backflow_forced_events_for_day(day_key: String) -> Array:
-	var by_day = _ensure_dict(data.backflow_events.get("forced_events_by_day", {}))
-	var ids = _ensure_array(by_day.get(day_key, []))
-	if ids.is_empty():
-		return _ensure_array(data.backflow_events.get("forced_events", []))
-	return ids
+	return backflow_service.backflow_forced_events_for_day(day_key)
 
 func _trigger_backflow_forced_event(event_id: String, prefix: String = "逆流") -> void:
-	var resolution = _ensure_dict(_ensure_dict(data.backflow_events.get("forced_event_resolutions", {})).get(event_id, {}))
-	var title = str(resolution.get("title", event_id))
-	var text = str(resolution.get("text", ""))
-	state.log_event("%sイベント: %s" % [prefix, title])
-	if text != "":
-		state.log_event(text)
-	_apply_effects(_ensure_array(resolution.get("effects", [])))
-
-func _normalize_enemy_warp(warp: Dictionary) -> Dictionary:
-	var result = warp.duplicate(true)
-	if result.has("hp_mul") and not result.has("block"):
-		result["block"] = maxi(0, int(round((float(result.get("hp_mul", 1.0)) - 1.0) * 100.0)))
-	if result.has("str") and not result.has("fury"):
-		result["fury"] = int(result.get("str", 0))
-	result.erase("hp_mul")
-	result.erase("str")
-	return result
-
-func _enemy_warp_text(warp: Dictionary) -> String:
-	var parts = []
-	var block = int(warp.get("block", 0))
-	var fury = int(warp.get("fury", 0))
-	var reflect = int(warp.get("reflect", 0))
-	if block > 0:
-		parts.append("防御 +%d" % block)
-	if fury > 0:
-		parts.append("怒気 +%d" % fury)
-	if reflect > 0:
-		parts.append("反射 +%d" % reflect)
-	return "なし" if parts.is_empty() else ", ".join(parts)
-
-func _apply_pending_enemy_warp_to_battle(warp: Dictionary) -> void:
-	var normalized = _normalize_enemy_warp(warp)
-	if normalized.is_empty():
-		return
-	var block = int(normalized.get("block", 0))
-	var fury = int(normalized.get("fury", 0))
-	var reflect = int(normalized.get("reflect", 0))
-	for index_variant in _living_enemy_indices():
-		if _set_current_enemy_index(int(index_variant)):
-			if block > 0:
-				_change_block("enemy", block)
-			if fury > 0:
-				_add_status("enemy", "fury", fury)
-			if reflect > 0:
-				_add_status("enemy", "reflect", reflect)
-	state.log_event("逆流の歪みが敵に乗った。%s" % _enemy_warp_text(normalized))
+	backflow_service.trigger_backflow_forced_event(event_id, prefix)
 
 func _weighted_key(weights: Dictionary) -> String:
 	var total = 0.0
@@ -4170,15 +2201,15 @@ func enemy_target_blocked_reason(index: int, card: Dictionary = {}) -> String:
 		return "前列が道を塞いでいる。後列へ届くカードが必要。"
 	return ""
 
-func _card_target_blocked_reason(card: Dictionary) -> String:
+func _card_target_blocked_reason(card: Dictionary, repair_selection: bool = true) -> String:
 	if not _card_uses_selected_enemy_target(card):
 		return ""
-	return enemy_target_blocked_reason(_current_enemy_index(), card)
+	return enemy_target_blocked_reason(_current_enemy_index(repair_selection), card)
 
 func _card_uses_selected_enemy_target(card: Dictionary) -> bool:
 	for effect_variant in _ensure_array(card.get("effects", [])):
 		var effect = _ensure_dict(effect_variant)
-		if str(effect.get("target", "target")) == "target" and _resolve_target_side(effect, "player", "enemy") == "enemy":
+		if str(effect.get("target", "target")) == "target" and battle_effects.resolve_target_side(effect, "player", "enemy") == "enemy":
 			return true
 	return false
 
@@ -4212,14 +2243,15 @@ func _living_enemy_indices() -> Array:
 			result.append(i)
 	return result
 
-func _current_enemy_index() -> int:
+func _current_enemy_index(repair_selection: bool = true) -> int:
 	var living = _living_enemy_indices()
 	if living.is_empty():
 		return -1
 	var selected = int(_battle().get("selected_enemy_index", living[0]))
 	if living.has(selected):
 		return selected
-	_battle()["selected_enemy_index"] = int(living[0])
+	if repair_selection:
+		_battle()["selected_enemy_index"] = int(living[0])
 	return int(living[0])
 
 func _current_enemy_state() -> Dictionary:
@@ -4297,29 +2329,12 @@ func _enemy_group_name() -> String:
 func _enemy_display_name(enemy_state: Dictionary) -> String:
 	var enemy = _ensure_dict(enemy_state.get("data", {}))
 	return "%s: %s" % [
-		_enemy_row_label(str(enemy_state.get("row", ""))),
+		encounter_builder.enemy_row_label(str(enemy_state.get("row", ""))),
 		str(enemy.get("name", "敵"))
 	]
 
 func _status_map(side: String) -> Dictionary:
-	if side == "enemy":
-		_sync_enemy_mirror_from_current()
-	return _ensure_dict(_battle().get("%s_statuses" % side, {}))
-
-func _apply_effect_to_enemy_group(effect: Dictionary, actor_side: String, default_target_side: String, card: Dictionary = {}) -> void:
-	var indices = _enemy_indices_for_target_rule(str(effect.get("target", "")), card)
-	if indices.is_empty():
-		return
-	if actor_side == "player":
-		state.log_event("対象ルール %s: %s" % [str(effect.get("target", "")), _enemy_names_for_indices(indices)])
-	var single = effect.duplicate(true)
-	single["target"] = "target"
-	for index_variant in indices:
-		if state.phase != "battle":
-			return
-		if _set_current_enemy_index(int(index_variant)):
-			_apply_battle_effect(single, actor_side, default_target_side, card)
-	_sync_enemy_mirror_from_current()
+	return battle_effects.status_map(side)
 
 func _enemy_indices_for_target_rule(target_rule: String, card: Dictionary = {}) -> Array:
 	var living = _living_enemy_indices()
@@ -4419,121 +2434,20 @@ func _enemy_names_for_indices(indices: Array) -> String:
 			names.append(_enemy_display_name(_ensure_dict(enemies[index])))
 	return ", ".join(names) if not names.is_empty() else "なし"
 
-func _set_status_map(side: String, value: Dictionary) -> void:
-	_battle()["%s_statuses" % side] = value
-	if side == "enemy":
-		_write_enemy_mirror_to_current()
-
 func _buff_map(side: String) -> Dictionary:
-	if side == "enemy":
-		_sync_enemy_mirror_from_current()
-	return _ensure_dict(_battle().get("%s_buffs" % side, {}))
+	return battle_effects.buff_map(side)
 
 func _set_buff_map(side: String, value: Dictionary) -> void:
-	_battle()["%s_buffs" % side] = value
-	if side == "enemy":
-		_write_enemy_mirror_to_current()
-
-func _resolve_target_side(effect: Dictionary, actor_side: String, default_target_side: String) -> String:
-	var target = str(effect.get("target", ""))
-	match target:
-		"actor":
-			return actor_side
-		"target":
-			return default_target_side
-		"all_enemies":
-			return default_target_side
-		"none":
-			return ""
-		_:
-			return default_target_side if actor_side == "enemy" else actor_side
+	battle_effects.set_buff_map(side, value)
 
 func _status_summary(side: String) -> String:
-	var statuses = _status_map(side)
-	var buffs = _buff_map(side)
-	var parts = []
-	for key in statuses.keys():
-		parts.append("%s:%d" % [str(key), int(statuses[key])])
-	for key in buffs.keys():
-		var buff = _ensure_dict(buffs[key])
-		if buff.has("mul"):
-			parts.append("%s:%.2fx" % [str(key), float(buff.get("mul", 1.0))])
-		else:
-			parts.append("%s:%d" % [str(key), int(buff.get("amount", 0))])
-	parts.sort()
-	return "なし" if parts.is_empty() else ", ".join(parts)
+	return run_text.status_summary(side)
 
 func _status_summary_for_ui(side: String) -> String:
-	var statuses = _status_map(side)
-	var buffs = _buff_map(side)
-	var parts = []
-	for key in statuses.keys():
-		parts.append("%s:%d" % [_status_label_for_ui(str(key)), int(statuses[key])])
-	for key in buffs.keys():
-		var buff = _ensure_dict(buffs[key])
-		var label = _status_label_for_ui(str(key))
-		if buff.has("mul"):
-			parts.append("%s:%.2fx" % [label, float(buff.get("mul", 1.0))])
-		else:
-			parts.append("%s:%d" % [label, int(buff.get("amount", 0))])
-	parts.sort()
-	return "なし" if parts.is_empty() else ", ".join(parts)
+	return run_text.status_summary_for_ui(side)
 
 func _status_label_for_ui(status_id: String) -> String:
-	match status_id:
-		"weak":
-			return "弱体"
-		"vulnerable":
-			return "脆弱"
-		"sedate":
-			return "鎮静"
-		"reflect":
-			return "反射"
-		"fury":
-			return "怒気"
-		"pursuit":
-			return "追撃"
-		"offense":
-			return "攻勢"
-		"defense":
-			return "守勢"
-		"next_turn_energy_add":
-			return "次ターンEnergy"
-		"next_turn_draw_add":
-			return "次ターンドロー"
-		"hand_limit_add":
-			return "手札上限"
-		"enemy_damage_mul":
-			return "敵ダメージ倍率"
-	return status_id
-
-func _intent_label_for_ui(intent_id: String) -> String:
-	match intent_id:
-		"attack":
-			return "攻撃"
-		"defend":
-			return "防御"
-		"debuff":
-			return "妨害"
-		"special":
-			return "特殊"
-		"heal":
-			return "回復"
-		"mixed":
-			return "複合"
-	return intent_id
-
-func _battle_kind_label(kind: String) -> String:
-	match kind:
-		"common":
-			return "通常戦"
-		"elite":
-			return "エリート"
-		"boss":
-			return "ボス"
-		"final":
-			return "Final"
-	return kind
+	return run_text.status_label_for_ui(status_id)
 
 func _shuffled_battle_deck() -> Array:
 	var cards = []
@@ -4571,7 +2485,7 @@ func _load_saved_run() -> bool:
 	_normalize_book_progress()
 	_normalize_completed_book_relics()
 	_migrate_loaded_battle_formation()
-	_sync_pending_forced_event_aliases()
+	backflow_service.sync_pending_forced_event_aliases()
 	if state.phase == "shop":
 		_ensure_shop_card_offers(true if state.shop_card_offers.size() < 6 else false)
 		_ensure_shop_relic_offers(true if state.shop_relic_offers.size() < 3 else false)
@@ -4641,16 +2555,11 @@ func _migrate_loaded_battle_formation() -> void:
 			if bool(enemy_state.get("is_encounter_leader", false)) and not enemies.has(enemy_state):
 				enemies[enemies.size() - 1] = enemy_state.duplicate(true)
 				break
-	_layout_enemy_states(enemies)
+	encounter_builder.layout_enemy_states(enemies)
 	state.battle["enemies"] = enemies
 	var selected = clampi(int(state.battle.get("selected_enemy_index", 0)), 0, enemies.size() - 1)
 	state.battle["selected_enemy_index"] = selected
 	_sync_enemy_mirror_from_current()
-
-func _sync_pending_forced_event_aliases() -> void:
-	if state.pending_forced_events.is_empty() and state.pending_forced_event_id != "":
-		state.pending_forced_events.append(state.pending_forced_event_id)
-	state.pending_forced_event_id = str(state.pending_forced_events[0]) if not state.pending_forced_events.is_empty() else ""
 
 func _sanitize_run_mode(value) -> String:
 	var candidate = str(value).to_lower()

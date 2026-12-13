@@ -36,6 +36,7 @@ else
     "${ROOT_DIR}/scenes"
     "${ROOT_DIR}/scripts/main.gd"
     "${ROOT_DIR}/scripts/core"
+    "${ROOT_DIR}/scripts/ui"
     "${ROOT_DIR}/data"
     "${ROOT_DIR}/assets/audio"
     "${ROOT_DIR}/assets/fonts"

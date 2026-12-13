@@ -7,7 +7,7 @@ const FICTION_DISTORTION_RESERVE = 12
 
 var state
 var director
-var save_manager = SaveManager.new()
+var save_manager
 
 var steps = 0
 var did_reload = false
@@ -25,7 +25,7 @@ var battle_kinds = {}
 var boss_names = []
 var last_retire_count = 0
 var sim_seed = 1337
-var sim_slot = 1
+var sim_slot = 80
 var sim_loop_index = 0
 var sim_run_mode = "hard"
 var verify_reload = true
@@ -52,7 +52,18 @@ var started_at_msec = 0
 func _init() -> void:
 	started_at_msec = Time.get_ticks_msec()
 	sim_seed = int(OS.get_environment("COGAME_SIM_SEED")) if OS.has_environment("COGAME_SIM_SEED") else 1337
-	sim_slot = int(OS.get_environment("COGAME_SIM_SLOT")) if OS.has_environment("COGAME_SIM_SLOT") else 1
+	if OS.has_environment("COGAME_SIM_SLOT"):
+		sim_slot = int(OS.get_environment("COGAME_SIM_SLOT"))
+	if sim_slot <= SaveManager.SLOT_COUNT or sim_slot > SaveManager.MAX_SLOT_ID:
+		push_error("Simulation requires a non-player save slot")
+		quit(1)
+		return
+	var user_root = OS.get_environment("COGAME_SIM_USER_ROOT")
+	if user_root != "" and not OS.get_user_data_dir().simplify_path().begins_with(user_root.simplify_path() + "/"):
+		push_error("Godot did not isolate the simulation save directory")
+		quit(1)
+		return
+	save_manager = SaveManager.new()
 	sim_loop_index = int(OS.get_environment("COGAME_SIM_LOOP_INDEX")) if OS.has_environment("COGAME_SIM_LOOP_INDEX") else 0
 	sim_run_mode = OS.get_environment("COGAME_SIM_RUN_MODE").strip_edges().to_lower() if OS.has_environment("COGAME_SIM_RUN_MODE") else "hard"
 	if not sim_run_mode in ["normal", "hard"]:

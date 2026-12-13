@@ -4,16 +4,18 @@ Godot 4 用のプロトタイプです。
 
 画像・音声・フォントは Git LFS で管理する。初回取得前に `git lfs install` を実行する。
 
-## 今回の更新
-- `/Users/tozawa/Downloads/memory_night_pack.zip` の `data/` と `docs/` を取り込み
-- JSON 駆動の進行に変更
-- 昼 2 行動、夜テンプレート、逆流値発火型の逆流、ボスメモリ選択、ラスボス分岐、エンディング判定を追加
-- 実カード戦闘と自動保存を追加
+開発再開時の調査結果と次の候補は [開発レビュー](docs/DEVELOPMENT_REVIEW_2026-12-13.md) を参照。
+
+## ゲームの構成
+
+昼に2回行動し、夜は分岐するマップを進んでカードで戦う。逆流の累計やボス戦後の記憶の選択が結末に影響する。ゲーム進行は JSON データで定義し、行動後に自動保存する。
 
 ## 含まれるもの
 - `project.godot`: プロジェクト設定
 - `scenes/main.tscn`: メインシーン
-- `scripts/main.gd`: UI と入力の制御
+- `scripts/main.gd` がメインシーンとゲーム進行を接続
+- `scripts/ui/builders/` が画面を組み立て、`scripts/ui/layout/` が画面サイズに合わせて配置を調整
+- `scripts/ui/game_input_router.gd` がダイアログとゲーム中の入力を振り分け
 - `scripts/core/data_store.gd`: JSON データ読込
 - `scripts/core/save_manager.gd`: 保存 / 読込
 - `scripts/core/run_state.gd`: 周回状態
@@ -21,7 +23,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/dev/simulate_run.gd`: 1 周自動検証
 - `scripts/dev/spec_regression.gd`: 仕様境界値の回帰検証
 - `scripts/dev/encounter_template_report.sh`: encounter template 別の戦闘ターン / 被ダメ / 敗北率レポート
-- `data/*.json`: ZIP から取り込んだゲームデータ
+- `data/*.json`: `memory_night_pack.zip` を元にしたゲームデータ
 - `docs/ED_*.txt`: エンディング本文
 - `docs/GAME_SPEC.md`: 人間向け仕様メモ
 - `docs/DATA_SCHEMA.md`: 効果 DSL メモ
@@ -36,7 +38,7 @@ Godot 4 用のプロトタイプです。
   - 中間マスは行き止まりにせず、宝箱 / ボス / 最終扉には直前の全ルートから合流可能
   - `E?` は確認フェーズを挟まず、危険候補列としてエリート / 戦闘 / 夜イベント / 小休止へ直接接続
   - Day1 / 3 / 5 は既存ルート終端の後に宝箱が追加され、レリック3択を1つ獲得
-- タイトル画面と 3 スロットのセーブ導線
+- タイトル画面から使えるセーブは 1 スロット
   - New Game 時に `Normal（推奨）` / `Hard` を選択。Normal は物語・ボス・宝箱を維持した短い夜ルートかつ敵HPが15%低いサクサク向け、Hard は敵の攻撃が10%強く、夜の減少HPを25%翌日に持ち越す高難度フルルート
   - New Game はラン進行だけを初期化し、チュートリアル完走などのプロフィール記録を保持
   - チュートリアル完走後の New Game は本編ルールの Loop2 から開始
@@ -85,7 +87,7 @@ Godot 4 用のプロトタイプです。
 - イベント選択肢はラベル上に主な効果を事前表示
 - カード報酬とショップのカード候補は tooltip でカード効果を確認可能
 - 内部パラメータ `Distortion` と逆流値によるラスボス分岐 / 逆流管理
-- Day7 の `TRUE / NORMAL / 虚構 / BAD1 / BAD2` 分岐と、三冊読了・高歪み・逆流25回で開く隠し結末
+- Day6 の夜をクリアすると本編のルートを判定。TRUE / 虚構は Day7 へ進み、NORMAL はその場で完結。指定の三冊を読了し、歪み12以上・累計逆流25回以上で隠し結末
 - FINAL 敗北時はリタイア処理せず、ルート専用EDへ直行
 - 勝敗 / 即時終了を含む 10 種エンディング
 - `ending_rules.json` / `ending_texts.json` ベースのエンディング表示
@@ -96,6 +98,9 @@ Godot 4 用のプロトタイプです。
   - 旧 `state` ベース save と旧 `user://run_save.json` は migration して読込
 
 ## 開発検証
+
+`scripts/dev/check.sh`、`scripts/dev/ui_phase_smoke.sh`、`scripts/dev/pixel_landscape_qa.sh` は一時ディレクトリ内に保存先を分け、Godot の実際の保存先を確認してから実行する。画面撮影には描画可能な環境が必要。
+
 - `scripts/dev/check.sh`: データ契約、全カード / 全レリック実行、保存復帰、ルート smoke
 - `scripts/dev/performance_budget_check.gd`: day / event / night map / battle のUI更新時間、Node・Object・Resource数、メモリ予算を検証し `outputs/performance_report.json` を生成
 - `scripts/dev/build_pixel_assets.py`: 全ランタイム画像を用途別の限定色ピクセル素材へ再生成・検証

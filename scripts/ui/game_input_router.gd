@@ -1,0 +1,170 @@
+extends RefCounted
+
+# Only the foremost dialog may receive shortcuts. Leave its own GUI events
+# to Godot, including scrolling and activation of focused controls.
+static func _active_overlay(host) -> Control:
+	for panel in [host.relic_detail_overlay, host.deck_preview_overlay, host.deck_overlay, host.config_overlay, host.tutorial_overlay]:
+		if panel != null and panel.is_visible_in_tree():
+			return panel
+	return null
+
+static func route(host, event: InputEvent) -> void:
+	if host.input_mode_manager.observe(event):
+		host.call_deferred("_ensure_phase_focus")
+		host._refresh_input_prompt()
+	var overlay = _active_overlay(host)
+	if overlay != null:
+		_reset_main_touch_scroll(host)
+		_route_overlay(host, overlay, event)
+		return
+	if _handle_semantic_input(host, event) or _handle_main_touch_scroll(host, event):
+		return
+	if host.event_preview_text_scroll_active:
+		if _is_motion(event):
+			host._update_event_preview_text_scroll(event.position)
+		elif _is_release(event):
+			host.event_preview_text_scroll_active = false
+		return
+	if host.mobile_battle_drag_button_index < 0:
+		return
+	if _is_motion(event):
+		if host.mobile_battle_text_scroll_active:
+			host._update_mobile_battle_card_text_scroll(event.position)
+		else:
+			host._update_mobile_battle_card_drag(event.position)
+	elif _is_release(event):
+		host._finish_mobile_battle_card_drag(event.position)
+
+static func _is_motion(event: InputEvent) -> bool:
+	return event is InputEventMouseMotion or event is InputEventScreenDrag
+
+static func _is_release(event: InputEvent) -> bool:
+	return (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) or (event is InputEventScreenTouch and not event.pressed)
+
+static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
+	var cancel = event.is_action_pressed("ui_cancel") or event.is_action_pressed("game_cancel")
+	if overlay == host.relic_detail_overlay and cancel:
+		host._hide_relic_detail_popup()
+	elif overlay == host.deck_preview_overlay and cancel:
+		host._hide_deck_card_preview()
+	elif overlay == host.deck_overlay and (cancel or (event.is_action_pressed("game_deck") and host.deck_overlay_source == "deck")):
+		host._on_deck_overlay_close_pressed()
+	elif overlay == host.deck_preview_overlay and host.deck_preview_text_scroll_active:
+		if _is_motion(event):
+			host._update_deck_preview_text_scroll(event.position)
+		elif _is_release(event):
+			host.deck_preview_text_scroll_active = false
+		return
+	elif event.is_action_pressed("game_confirm") or event.is_action_pressed("ui_accept"):
+		var focused = host.get_viewport().gui_get_focus_owner()
+		if focused != null and overlay.is_ancestor_of(focused) and focused.is_visible_in_tree():
+			return
+		if overlay == host.tutorial_overlay:
+			host._on_tutorial_guide_confirmed()
+	else:
+		return
+	host.get_viewport().set_input_as_handled()
+
+static func _handle_semantic_input(host, event: InputEvent) -> bool:
+	if not host.session_active or host.state == null or host.director == null:
+		return false
+	if event.is_action_pressed("game_confirm") and host.story_renderer.is_revealing():
+		host._complete_story_reveal()
+		host.get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_context_previous"):
+		if host._story_pagination_active() and host.story_paginator.has_previous():
+			host._change_story_page(-1)
+		else:
+			host._cycle_battle_enemy_target(-1)
+		host.get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_context_next"):
+		if host._story_pagination_active() and host.story_paginator.has_next():
+			host._change_story_page(1)
+		else:
+			host._cycle_battle_enemy_target(1)
+		host.get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_end_turn") and host.state.phase == "battle":
+		host._on_mobile_battle_end_turn_pressed()
+		host.get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_deck"):
+		host._on_deck_button_pressed()
+		host.get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_cancel") and host._story_pagination_active() and host.story_paginator.has_previous():
+		host._change_story_page(-1)
+		host.get_viewport().set_input_as_handled()
+		return true
+	if event.is_action_pressed("game_confirm"):
+		var focused = host.get_viewport().gui_get_focus_owner()
+		if focused is Button and focused.is_visible_in_tree() and not focused.disabled:
+			if focused in host.mobile_battle_card_buttons:
+				var action_index = int(focused.get_meta("action_index", -1))
+				if action_index >= 0:
+					host._on_action_pressed(action_index)
+			else:
+				focused.pressed.emit()
+			host.get_viewport().set_input_as_handled()
+			return true
+	return false
+
+static func ensure_phase_focus(host) -> void:
+	if not host.input_mode_manager.uses_focus_navigation() or not host.session_active or _active_overlay(host) != null:
+		return
+	var focused = host.get_viewport().gui_get_focus_owner()
+	if focused is Control and focused.is_visible_in_tree() and focused.focus_mode != Control.FOCUS_NONE:
+		if not (focused is BaseButton) or not focused.disabled:
+			return
+	var candidates = []
+	if host.state != null and host.state.phase == "battle":
+		candidates.append_array(host.mobile_battle_card_buttons)
+		candidates.append(host.mobile_battle_end_turn_button)
+	else:
+		candidates.append_array(host.mobile_adv_choice_buttons)
+		candidates.append_array(host.action_buttons)
+	for candidate in candidates:
+		if candidate is Control and candidate.is_visible_in_tree() and candidate.focus_mode != Control.FOCUS_NONE:
+			if not (candidate is BaseButton) or not candidate.disabled:
+				candidate.grab_focus()
+				return
+
+static func _handle_main_touch_scroll(host, event: InputEvent) -> bool:
+	if host.game_scroll == null or not host.game_scroll.is_visible_in_tree():
+		_reset_main_touch_scroll(host)
+		return false
+	if host.event_preview_text_scroll_active or host.deck_preview_text_scroll_active or host.mobile_battle_drag_button_index >= 0:
+		_reset_main_touch_scroll(host)
+		return false
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if not host.game_scroll.get_global_rect().has_point(event.position):
+				return false
+			host.main_touch_scroll_index = event.index
+			host.main_touch_scroll_start_pointer = event.position
+			host.main_touch_scroll_start_value = host.game_scroll.scroll_vertical
+			host.main_touch_scroll_dragging = false
+			return false
+		if event.index != host.main_touch_scroll_index:
+			return false
+		var consumed = host.main_touch_scroll_dragging
+		_reset_main_touch_scroll(host)
+		if consumed:
+			host.get_viewport().set_input_as_handled()
+		return consumed
+	if event is InputEventScreenDrag and event.index == host.main_touch_scroll_index:
+		var drag_delta = event.position - host.main_touch_scroll_start_pointer
+		if not host.main_touch_scroll_dragging:
+			if absf(drag_delta.y) < host.TOUCH_SCROLL_THRESHOLD or absf(drag_delta.y) <= absf(drag_delta.x):
+				return false
+			host.main_touch_scroll_dragging = true
+		host.game_scroll.scroll_vertical = host.main_touch_scroll_start_value - int(drag_delta.y)
+		host.get_viewport().set_input_as_handled()
+		return true
+	return false
+
+static func _reset_main_touch_scroll(host) -> void:
+	host.main_touch_scroll_index = -1
+	host.main_touch_scroll_dragging = false

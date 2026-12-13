@@ -1,6 +1,9 @@
 extends RefCounted
 class_name SaveManager
 
+const PhaseRegistryClass = preload("res://scripts/core/phase_registry.gd")
+const RunStateClass = preload("res://scripts/core/run_state.gd")
+
 const SAVE_DIR = "user://saves"
 const LEGACY_SAVE_PATH = "user://run_save.json"
 const SLOT_COUNT = 1
@@ -11,7 +14,12 @@ const SAVE_VERSION = 11
 var current_slot = DEFAULT_SLOT
 var suppress_recovery_warning = false
 
-func _init() -> void:
+var _save_dir: String
+var _legacy_save_path: String
+
+func _init(save_dir: String = SAVE_DIR, legacy_path: String = LEGACY_SAVE_PATH) -> void:
+	_save_dir = save_dir
+	_legacy_save_path = legacy_path
 	_ensure_save_dir()
 	_migrate_legacy_save_if_needed()
 
@@ -25,12 +33,14 @@ func has_save(slot_id: int = -1) -> bool:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	return _is_semantically_valid_save(_read_save_dictionary(_slot_path(resolved_slot))) or _is_semantically_valid_save(_read_save_dictionary(_backup_slot_path(resolved_slot)))
 
+func has_newer_save(slot_id: int) -> bool:
+	return _has_future_version(_read_save_dictionary(_slot_path(slot_id))) or _has_future_version(_read_save_dictionary(_backup_slot_path(slot_id)))
+
 func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 	_ensure_save_dir()
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
 	var path = _slot_path(resolved_slot)
-	var backup_path = _backup_slot_path(resolved_slot)
-	if _has_future_version(payload) or _has_future_version(_read_save_dictionary(path)) or _has_future_version(_read_save_dictionary(backup_path)):
+	if _has_future_version(payload) or has_newer_save(resolved_slot):
 		push_warning("Refusing to overwrite a save created by a newer version in slot %d." % resolved_slot)
 		return false
 	if not _is_semantically_valid_save(payload):
@@ -47,14 +57,7 @@ func save_game(payload: Dictionary, slot_id: int = -1) -> bool:
 	wrapped["meta"] = meta
 	var save_text = JSON.stringify(wrapped)
 	_remove_stale_temp_files(resolved_slot)
-	var file = FileAccess.open(temp_path, FileAccess.WRITE)
-	if file == null:
-		push_warning("Failed to open save file for write: %s" % temp_path)
-		return _write_save_direct(path, save_text)
-	file.store_string(save_text)
-	file.flush()
-	file = null
-	return _commit_temp_save(temp_path, path, save_text)
+	return _write_staged_save(path, temp_path, save_text)
 
 func load_game(slot_id: int = -1) -> Dictionary:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
@@ -273,7 +276,7 @@ func _normalize_run_mode(value, fallback: String) -> String:
 
 func _slot_path(slot_id: int = -1) -> String:
 	var resolved_slot = _sanitize_slot(slot_id if slot_id > 0 else current_slot)
-	return "%s/slot_%d.json" % [SAVE_DIR, resolved_slot]
+	return "%s/slot_%d.json" % [_save_dir, resolved_slot]
 
 func _temp_slot_path(slot_id: int) -> String:
 	return "%s.%d.%d.tmp" % [_slot_path(slot_id), Time.get_ticks_usec(), get_instance_id()]
@@ -288,50 +291,75 @@ func _sanitize_slot(slot_id: int) -> int:
 	return clampi(slot_id, 1, MAX_SLOT_ID)
 
 func _ensure_save_dir() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_save_dir))
+
+func _write_staged_save(path: String, temp_path: String, save_text: String) -> bool:
+	if not _write_temp_file(temp_path, save_text):
+		return false
+	return _commit_temp_save(temp_path, path, save_text)
+
+func _write_temp_file(temp_path: String, text: String) -> bool:
+	var file = FileAccess.open(temp_path, FileAccess.WRITE)
+	if file == null:
+		push_warning("Failed to open temporary save: %s" % temp_path)
+		return false
+	var stored = file.store_string(text)
+	file.flush()
+	var error = file.get_error()
+	file.close()
+	if not stored or error != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		push_warning("Failed to write temporary save: %s" % temp_path)
+		return false
+	return true
 
 func _commit_temp_save(temp_path: String, path: String, save_text: String) -> bool:
-	if FileAccess.file_exists(path):
-		var existing_payload = _read_save_dictionary(path)
-		if _is_semantically_valid_save(existing_payload):
-			_write_save_direct("%s.bak" % path, FileAccess.get_file_as_string(path))
-		var remove_error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-		if remove_error != OK:
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
-			if _write_save_direct(path, save_text):
-				return true
-			push_warning("Failed to remove old save before replace: %s" % path)
-			return false
-	var rename_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(path))
-	if rename_error == OK:
-		return true
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
-	if _write_save_direct(path, save_text):
-		return true
-	push_warning("Failed to move temp save file into place: %s" % path)
-	return false
-
-func _write_save_direct(path: String, save_text: String) -> bool:
-	var file = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		push_warning("Failed to open save file for direct write: %s" % path)
+	if FileAccess.get_file_as_string(temp_path) != save_text:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		push_warning("Temporary save verification failed: %s" % temp_path)
 		return false
-	file.store_string(save_text)
-	file.flush()
-	file = null
-	return true
+	# A recovered slot may have only one usable copy, in the backup.
+	if FileAccess.file_exists(path):
+		var previous = FileAccess.get_file_as_string(path)
+		if FileAccess.get_open_error() != OK or not _backup_previous_save(path, temp_path, previous):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+			push_warning("Failed to back up save: %s" % path)
+			return false
+	return _install_temp_file(temp_path, path, save_text)
+
+func _backup_previous_save(path: String, temp_path: String, previous: String) -> bool:
+	if not _is_semantically_valid_save(_parse_save_dictionary(previous)):
+		return true
+	var backup_temp = temp_path + ".bak.tmp"
+	if not _write_temp_file(backup_temp, previous):
+		return false
+	if FileAccess.get_file_as_string(backup_temp) != previous:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_temp))
+		return false
+	return _install_temp_file(backup_temp, path + ".bak", previous)
+
+func _install_temp_file(temp_path: String, path: String, expected: String) -> bool:
+	var source = ProjectSettings.globalize_path(temp_path)
+	if DirAccess.rename_absolute(source, ProjectSettings.globalize_path(path)) != OK:
+		DirAccess.remove_absolute(source)
+		push_warning("Failed to install save: %s" % path)
+		return false
+	return FileAccess.get_file_as_string(path) == expected
 
 func _read_save_dictionary(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
+	return _parse_save_dictionary(FileAccess.get_file_as_string(path))
+
+func _parse_save_dictionary(text: String) -> Dictionary:
 	var json = JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+	if json.parse(text) != OK:
 		return {}
 	var parsed = json.data
 	return _ensure_dict(parsed).duplicate(true) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 func _remove_stale_temp_files(slot_id: int) -> void:
-	var dir = DirAccess.open(SAVE_DIR)
+	var dir = DirAccess.open(_save_dir)
 	if dir == null:
 		return
 	var prefix = "slot_%d.json." % _sanitize_slot(slot_id)
@@ -345,11 +373,11 @@ func _remove_stale_temp_files(slot_id: int) -> void:
 	dir.list_dir_end()
 
 func _migrate_legacy_save_if_needed() -> void:
-	if not FileAccess.file_exists(LEGACY_SAVE_PATH):
+	if not FileAccess.file_exists(_legacy_save_path):
 		return
 	if _has_save_files(DEFAULT_SLOT):
 		return
-	var legacy_payload = _read_save_dictionary(LEGACY_SAVE_PATH)
+	var legacy_payload = _read_save_dictionary(_legacy_save_path)
 	if not _is_semantically_valid_save(legacy_payload):
 		return
 	var migrated_payload = normalize_payload(legacy_payload, DEFAULT_SLOT)
@@ -357,7 +385,7 @@ func _migrate_legacy_save_if_needed() -> void:
 		return
 	if not _is_semantically_valid_save(_read_save_dictionary(_slot_path(DEFAULT_SLOT))):
 		return
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(LEGACY_SAVE_PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_legacy_save_path))
 
 func _write_verified_legacy_migration(payload: Dictionary) -> bool:
 	_ensure_save_dir()
@@ -365,20 +393,7 @@ func _write_verified_legacy_migration(payload: Dictionary) -> bool:
 	if FileAccess.file_exists(path) or FileAccess.file_exists(_backup_slot_path(DEFAULT_SLOT)):
 		return false
 	_remove_stale_temp_files(DEFAULT_SLOT)
-	var temp_path = _temp_slot_path(DEFAULT_SLOT)
-	var save_text = JSON.stringify(payload)
-	var file = FileAccess.open(temp_path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(save_text)
-	file.flush()
-	file = null
-	if not _is_semantically_valid_save(_read_save_dictionary(temp_path)):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
-		return false
-	var rename_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(path))
-	if rename_error != OK:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	if not _write_staged_save(path, _temp_slot_path(DEFAULT_SLOT), JSON.stringify(payload)):
 		return false
 	if _is_semantically_valid_save(_read_save_dictionary(path)):
 		return true
@@ -406,9 +421,11 @@ func _is_usable_run_payload(run_payload: Dictionary) -> bool:
 	var day_value = run_payload.get("day")
 	if typeof(day_value) != TYPE_INT and typeof(day_value) != TYPE_FLOAT:
 		return false
-	if int(day_value) < 1:
+	if day_value < 1 or day_value > RunStateClass.MAX_DAY or day_value != int(day_value):
 		return false
-	return not run_payload.has("phase") or typeof(run_payload.get("phase")) == TYPE_STRING
+	# Older saves without a phase resume at the day hub, as in RunState.from_dict.
+	var phase = run_payload.get("phase", "day")
+	return typeof(phase) == TYPE_STRING and PhaseRegistryClass.has_phase(phase)
 
 func _has_supported_version(payload: Dictionary) -> bool:
 	if not payload.has("version"):

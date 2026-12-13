@@ -1,8 +1,13 @@
 extends SceneTree
 
+const TestSaveSlot = preload("res://scripts/dev/test_save_slot.gd")
+
 const SaveManagerClass = preload("res://scripts/core/save_manager.gd")
 
 func _init() -> void:
+	if not TestSaveSlot.valid_override("COGAME_AUTO_LOAD_SLOT"):
+		quit(1)
+		return
 	var width = int(OS.get_environment("COGAME_CAPTURE_WIDTH")) if OS.has_environment("COGAME_CAPTURE_WIDTH") else 1600
 	var height = int(OS.get_environment("COGAME_CAPTURE_HEIGHT")) if OS.has_environment("COGAME_CAPTURE_HEIGHT") else 1000
 	if OS.get_environment("COGAME_CAPTURE_FRESH_SLOT") == "1" and OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
@@ -186,7 +191,9 @@ func _capture() -> void:
 
 func _cleanup_and_quit(scene, exit_code: int) -> void:
 	if OS.get_environment("COGAME_CAPTURE_DELETE_SLOT") == "1" and scene != null and scene.director != null:
-		scene.director.delete_saved_run(scene.director.current_slot())
+		var slot = scene.director.current_slot()
+		if slot > SaveManagerClass.SLOT_COUNT and slot == int(OS.get_environment("COGAME_AUTO_LOAD_SLOT")):
+			scene.director.delete_saved_run(slot)
 	# The attack-impact fixture intentionally captures in the middle of an async
 	# enemy sequence. Let its queued lunges finish before freeing Main, otherwise
 	# Godot reports the suspended GDScript function states as leaked instances.
@@ -194,8 +201,8 @@ func _cleanup_and_quit(scene, exit_code: int) -> void:
 		await create_timer(5.0).timeout
 	if scene != null and is_instance_valid(scene):
 		scene.queue_free()
-	for _settle_frame in range(4):
-		await process_frame
+		# Frame counts can elapse before the mixer releases panel and card sounds.
+		await create_timer(0.25).timeout
 	quit(exit_code)
 
 func _assert_major_layout(scene) -> bool:

@@ -8,6 +8,10 @@ SLOT="${COGAME_PIXEL_QA_SLOT:-99}"
 WIDTH=1280
 HEIGHT=720
 
+source "${ROOT_DIR}/scripts/dev/isolated_home.sh"
+trap 'rm -rf "${COGAME_TEST_HOME}"' EXIT
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/verify_test_home.gd
+
 PHASES=(
   title
   run_mode
@@ -74,14 +78,6 @@ validate_image() {
 validate_log() {
   local log_path="$1"
   if rg -n "ERROR:|SCRIPT ERROR:|Parse Error:|Invalid call\.|Could not save UI screenshot|LAYOUT_QA:|ObjectDB instances leaked|resources still in use|RID allocations leaked" "${log_path}" >/dev/null; then
-    cat "${log_path}" >&2
-    return 1
-  fi
-}
-
-validate_check_log() {
-  local log_path="$1"
-  if rg -n "ERROR:|SCRIPT ERROR:|Parse Error:|Invalid call\.|LAYOUT_QA:" "${log_path}" >/dev/null; then
     cat "${log_path}" >&2
     return 1
   fi
@@ -175,10 +171,7 @@ script_check() {
     cat "${log_path}" >&2
     return 1
   fi
-  # Legacy interaction runners quit directly after their assertion and do not
-  # own screenshot-scene teardown. Their cleanup is tracked separately; keep
-  # strict leak rejection on every capture and journey run.
-  validate_check_log "${log_path}"
+  validate_log "${log_path}"
 }
 
 journey_check() {

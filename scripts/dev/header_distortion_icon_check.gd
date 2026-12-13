@@ -33,6 +33,14 @@ func _run_check(scene) -> void:
 		_fail("Landscape non-battle header distortion icon was not created")
 		return
 
+	for hud in [scene.landscape_day_hud, scene.landscape_adv_hud, scene.landscape_action_hud]:
+		if hud["route_guide"].visible:
+			_fail("Night route legend leaked into another landscape screen")
+			return
+	if not scene.landscape_night_hud["route_guide"].visible:
+		_fail("Night route legend is missing")
+		return
+
 	scene.state = RunState.new()
 	var texture_paths = {}
 	for level in range(scene.DISTORTION_ICON_MAX_LEVEL + 1):
