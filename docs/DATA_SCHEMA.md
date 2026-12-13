@@ -22,6 +22,7 @@ mp_add, pressure_add, st_add, st_sub, flag_add,
 buff_add, queue_backflow_roll.
 
 - `pressure_add` adds backflow pressure. Runtime converts it into the internal `st` value（表示名：逆流値）.
+- During combat, `battle.after_combat_effects` holds the memory costs until victory, defeat or escape. Any rolls they generate count toward `backflow_total_count` immediately and use the run's `pending_backflow_count` for the next battle. The separate `battle.pending_backflow_count` holds only current combat rolls. A completed run has no pending rolls.
 - `buff_add` with `buff_id:"offense"` or `buff_id:"defense"` stores its stack value in `meta.amount`; these stack values decay by 1 at that side's turn end.
 
 ## Conditions (MVP)

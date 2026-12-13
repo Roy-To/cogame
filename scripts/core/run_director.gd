@@ -1735,7 +1735,7 @@ func _stat_value(stat: String) -> int:
 			return state.max_hp
 	return 0
 
-func _apply_effects(effects: Array) -> void:
+func _apply_effects(effects: Array, reserve_backflow: bool = false) -> void:
 	for effect_variant in effects:
 		var effect = _ensure_dict(effect_variant)
 		match str(effect.get("op", "")):
@@ -1757,17 +1757,17 @@ func _apply_effects(effects: Array) -> void:
 			"distortion_sub":
 				backflow_service.change_distortion(-int(effect.get("amount", 0)), str(effect.get("reason", "")))
 			"pressure_add":
-				backflow_service.apply_backflow_pressure(int(effect.get("amount", 0)))
+				backflow_service.apply_backflow_pressure(int(effect.get("amount", 0)), reserve_backflow)
 			"st_add":
-				backflow_service.change_st(int(effect.get("amount", 0)))
+				backflow_service.change_st(int(effect.get("amount", 0)), reserve_backflow)
 			"st_sub":
-				backflow_service.change_st(-int(effect.get("amount", 0)))
+				backflow_service.change_st(-int(effect.get("amount", 0)), reserve_backflow)
 			"flag_add":
 				_add_flag(str(effect.get("flag_id", "")))
 			"buff_add":
 				_apply_buff(effect)
 			"queue_backflow_roll":
-				backflow_service.request_backflow_roll()
+				backflow_service.request_backflow_roll(reserve_backflow)
 			"card_add":
 				_add_card_to_deck(str(effect.get("card_id", "")), int(effect.get("count", 1)))
 			"card_upgrade":

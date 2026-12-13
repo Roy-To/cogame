@@ -138,8 +138,13 @@ static func show_aftermath(value: Label, cost: Dictionary, victory: bool = false
 	value.text = "逆流%+d" % cost.st_gain
 	var hint = "\n戦闘後の合計　逆流値%+d%s" % [cost.st_gain, mp]
 	if victory:
-		value.text = "逆流" + _pressure(cost.st_after, cost.rolls)
-		hint += "（報酬前の%s）" % value.text
+		value.text = "逆流%d" % cost.st_after
+		hint += "（報酬前の逆流値%d）" % cost.st_after
+		if cost.reserved > 0:
+			value.text += " 予約%d回" % cost.reserved
+			hint += "\n次の戦闘があれば、開始時に逆流を%d回抽選します。" % cost.reserved
+		elif cost.rolls > 0:
+			hint += "\n最終戦のため累計に%d回加算し、追加抽選はありません。" % cost.rolls
 	return hint
 
 static func _pressure(st: int, rolls: int) -> String:

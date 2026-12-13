@@ -122,14 +122,27 @@ class Simulation extends "res://scripts/core/run_director.gd":
 	# This is the last operation on the simulation. Preserve the immediate and
 	# turn-end snapshots above, and exclude rewards and defeat penalties.
 	func _project_aftermath() -> Dictionary:
-		if state.battle.get("after_combat_effects", []).is_empty():
+		var effects = _ensure_array(state.battle.get("after_combat_effects", []))
+		if effects.is_empty():
 			return {}
 		var st = state.st
 		var mp = state.mp
 		var count = state.backflow_total_count
+		var pending = state.pending_backflow_count
 		battle_specials.apply_after_combat_effects(state.battle)
 		var rolls = state.backflow_total_count - count
-		return {"st_gain": state.st - st + 100 * rolls, "st_after": state.st, "rolls": rolls, "mp_delta": state.mp - mp}
+		# Only crossing the meter threshold spends 100 pressure.
+		var thresholds = rolls
+		for effect in effects:
+			if _ensure_dict(effect).get("op") == "queue_backflow_roll":
+				thresholds -= 1
+		return {
+			"st_gain": state.st - st + 100 * thresholds,
+			"st_after": state.st,
+			"rolls": rolls,
+			"reserved": state.pending_backflow_count - pending,
+			"mp_delta": state.mp - mp
+		}
 
 	func _draw_cards(count: int) -> void:
 		# Split at the reshuffle boundary. Discard modifiers remain active until

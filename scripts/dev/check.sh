@@ -143,6 +143,7 @@ echo "== Audio assets =="
 
 echo "== Day 6 defeat and Normal tempo =="
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/day6_defeat_check.gd
+"$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/after_combat_backflow_check.gd
 "$GODOT_BIN" --headless --path "$ROOT_DIR" -s res://scripts/dev/normal_tempo_check.gd
 
 echo "== Spec regression =="
