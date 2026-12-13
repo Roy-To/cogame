@@ -10,6 +10,8 @@ var state = State.new()
 func _init() -> void:
 	game.setup(state, 88, false)
 	_run()
+	_compare_intents()
+	_check_lock_schedule()
 	_compare_encounters()
 	for message in failures:
 		push_error(message)
@@ -56,6 +58,9 @@ func _run() -> void:
 	var result = _forecast()
 	_expect(result.attack == 16 and result.blocked == 5 and result.hp_after == 39, "Multi-hit block resolution")
 	_expect(result.enemy_block == 7 and result.st_gain == 9 and result.st_after == 19, "Enemy guard and unused energy")
+	var actions = result.get("enemy_actions", {})
+	_expect(actions.get(0, {}).get("attack") == 12 and actions.get(0, {}).get("blocked") == 5, "First attacker must account for both hits")
+	_expect(actions.get(1, {}).get("attack") == 4 and actions.get(1, {}).get("block") == 7, "Mixed action lost its block or attack")
 	_expect(not result.lethal and not result.uncertain, "Ordinary forecast should be exact")
 	_compare_end(result)
 
@@ -86,10 +91,12 @@ func _run() -> void:
 	state.hp = 1
 	result = _forecast()
 	_expect(result.lethal and result.hp_after == 0 and result.attack == 6 and result.enemy_block == 0, "Stop at lethal hit")
+	_expect(result.get("enemy_actions", {}).keys() == [0], "Lethal hit should leave the second enemy without an action")
 	_battle()
 	state.battle.hand = [{"end_turn_effects": [{"op": "hp_damage", "target": "all_enemies", "amount": 100}]}]
 	result = _forecast()
 	_expect(result.attack == 0 and result.hp_after == 50 and game.run_history.is_empty(), "End-of-hand victory must stop before rewards")
+	_expect(result.get("enemy_actions", {}).is_empty(), "No enemy turn after end-of-hand victory")
 	_battle()
 	state.battle.hand = [{"end_turn_effects": [{"op": "st_add", "amount": 201}]}]
 	result = _forecast()
@@ -105,6 +112,56 @@ func _run() -> void:
 	result = _forecast()
 	_expect(result.hp_after > initial.hp_after and result.st_gain < initial.st_gain, "Guard must refresh both forecasts")
 	_compare_end(result)
+
+func _compare_intents() -> void:
+	state.reset(game.data.run_config, game.data.starting_deck(), 1, {}, true)
+	var tutorial = "tutorial_day1_basic"
+	game._start_battle_with_enemies("common", game.encounter_builder.build_battle_enemies_from_template("common", tutorial), tutorial)
+	var result = _forecast()
+	var entry = result.get("enemy_actions", {}).get(0, {})
+	_expect(result.attack == 4 and str(entry.get("text")).contains("攻撃 4") and str(entry.get("base")).contains("6ダメージ"), "Tutorial should project 4 and retain base 6")
+	_compare_end(result)
+	for example in [
+		["enm_paper_doll", "a_fold", 0, 8, "防御", "攻撃 0"],
+		["enm_nurse_call", "a_ring", 3, 0, "脆弱", "攻撃 3"],
+		["boss6_mirror_room", "b6_release", 9, 0, "攻撃 9", ""],
+		["boss7_fiction_world", "d2_release", 22, 0, "攻撃 22", ""]
+	]:
+		state.reset(game.data.run_config, game.data.starting_deck(), 2, {}, false)
+		var enemy = game.data.get_combatant(example[0])
+		# Isolate one real action and its modifiers from encounter multipliers.
+		if enemy.has("phases"):
+			enemy.specials = enemy.phases.back().specials
+			enemy.erase("phases")
+		enemy.pattern = [example[1]]
+		game._start_battle_with_enemies("common", [game._make_enemy_state(enemy, 50, 1, "front", "center")])
+		if example[0] == "enm_paper_doll":
+			state.relics = ["elite_unbroken_chain"]
+		if example[1].ends_with("release"):
+			game.battle_effects.add_status("enemy", "reflect", 3)
+		result = _forecast()
+		entry = result.get("enemy_actions", {}).get(0, {})
+		var text = str(entry.get("text", ""))
+		_expect(entry.get("attack") == example[2] and entry.get("block") == example[3], "Wrong adjusted action for %s" % example[1])
+		_expect(text.contains(example[4]) and (example[5].is_empty() or text.contains(example[5])) and text.count("攻撃") == 1, "Wrong intent for %s: %s" % [example[1], text])
+		if example[1] == "a_ring":
+			_expect(text.begins_with("脆弱 1, 攻撃 3"), "Vulnerability must precede the hit it modifies")
+		_compare_end(result)
+
+func _check_lock_schedule() -> void:
+	for turn in [1, 2]:
+		state.reset(game.data.run_config, game.data.starting_deck(), 2, {}, false)
+		var enemy = game.data.get_combatant("elv_keyring")
+		# The action name and the start-of-turn lock schedule deliberately disagree.
+		enemy.pattern = ["a_rattle" if turn == 1 else "a_lock"]
+		game._start_battle_with_enemies("common", [game._make_enemy_state(enemy, 50, 1, "front", "center")])
+		state.battle.turn = turn
+		var result = _forecast()
+		var text = str(result.enemy_actions[0].text)
+		_expect(text.contains("封鎖") == (turn == 1), "Lock warning follows the action name, not the turn: " + text)
+		game.end_battle_turn()
+		var locked = state.battle.hand.filter(func(card): return card.get("locked", false))
+		_expect(locked.size() == (1 if turn == 1 else 0), "Unexpected number of locked cards")
 
 func _compare_encounters() -> void:
 	var turns = 0
@@ -132,9 +189,23 @@ func _compare_encounters() -> void:
 				continue
 			var attack = 0
 			var blocked = 0
+			var hits = {}
 			for hit in state.battle.pending_enemy_attack_effects:
 				attack += hit.total_damage
 				blocked += hit.blocked_damage
+				var index = hit.source_enemy_index
+				if not hits.has(index):
+					hits[index] = {"attack": 0, "blocked": 0}
+				hits[index].attack += hit.total_damage
+				hits[index].blocked += hit.blocked_damage
+			var block = 0
+			for index in result.get("enemy_actions", {}):
+				var action = result.enemy_actions[index]
+				var actual = hits.get(index, {"attack": 0, "blocked": 0})
+				_expect(action.attack == actual.attack and action.blocked == actual.blocked, "Wrong attacker in %s turn %d enemy %d" % [template.id, turn + 1, index])
+				block += action.block
+				hits.erase(index)
+			_expect(hits.is_empty() and block == result.enemy_block, "Unaccounted enemy actions in %s" % template.id)
 			_expect(state.hp == result.hp_after and state.st == result.st_after and attack == result.attack and blocked == result.blocked, "Mismatch in %s turn %d" % [template.id, turn + 1])
 			turns += 1
 	_expect(turns >= game.data.encounter_templates.size(), "Insufficient deterministic coverage")

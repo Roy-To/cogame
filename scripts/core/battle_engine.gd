@@ -105,18 +105,10 @@ func execute_enemy_turn(host) -> void:
 		host._sync_enemy_phase()
 		var action_id = host._current_enemy_action_id()
 		var action_data = host._current_enemy_action_data(action_id)
-		var enemy_name = host._enemy_display_name(host._current_enemy_state())
-		if action_id == "":
-			host.state.log_event("%s は様子を見ている。" % enemy_name)
-		else:
-			host.state.log_event("%s の行動: %s" % [enemy_name, host._intent_text_for_action(action_id, action_data)])
-			for effect_variant in host._ensure_array(action_data.get("effects", [])):
-				host._apply_battle_effect(host._ensure_dict(effect_variant), "enemy", "player")
-				if host.state.phase != "battle":
-					return
-			host._apply_enemy_action_specials(action_id)
-			if host.state.phase != "battle":
-				return
+		host.battle_effects.apply_enemy_action(action_id, action_data)
+		if host.state.phase != "battle":
+			return
+		if not action_id.is_empty():
 			host._flush_battle_backflows()
 			battle["enemy_pattern_index"] = int(battle.get("enemy_pattern_index", 0)) + 1
 		host._write_enemy_mirror_to_current()

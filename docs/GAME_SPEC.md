@@ -48,7 +48,8 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 ## Turn forecast
 
 - The battle header projects incoming attacks, damage absorbed by player Block, remaining HP, Block gained by enemies and backflow pressure if the player ends the turn now.
-- The forecast includes modifiers, multi-hit attacks and end-of-hand effects. It stops at victory, defeat or the end of enemy actions, before the next player turn. Individual enemy intent labels show base actions.
+- The forecast includes modifiers, multi-hit attacks and end-of-hand effects. It stops at victory, defeat or the end of enemy actions, before drawing the next hand.
+- Each enemy label shows its projected action if the player ends the turn now. Attack is the total after modifiers and before player Block. The tooltip also gives absorbed damage and base values. A fully reduced attack shows zero. If the battle ends before an enemy acts, its label says so. A scheduled hand lock shows the maximum number of affected cards without drawing or revealing them.
 - `危険` indicates projected HP depletion. `目安` indicates uncertainty. The forecast counts backflow triggers without resolving their random effects. The tooltip explains how unused and carried EN affect pressure.
 
 ### Card preview

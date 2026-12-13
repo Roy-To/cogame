@@ -82,6 +82,7 @@ func _run() -> void:
 			var active_bar = scene.pixel_turn_forecast_bar if scene._use_landscape_pixel_battle() else scene.turn_forecast_bar
 			_expect(active_bar.is_visible_in_tree() and scene.get_viewport_rect().encloses(active_bar.get_global_rect()), "Forecast clipped after resize to %s" % size)
 			_expect(active_bar.hp.get_theme_font_size("font_size") == roundi((34 if portrait else 21) * 1.3), "Text scale lost on resize to %s" % size)
+		await _check_enemy_intents(scene, is_pixel)
 		scene.state.phase = "day"
 		scene._refresh_ui()
 		_expect(not bar.is_visible_in_tree(), "Forecast leaked out of combat")
@@ -93,6 +94,51 @@ func _run() -> void:
 	if failures.is_empty():
 		print("TURN_FORECAST_UI_OK")
 	quit(0 if failures.is_empty() else 1)
+
+func _check_enemy_intents(scene, pixel: bool) -> void:
+	var game = scene.director
+	var state = scene.state
+	for size in [Vector2i(390, 844), Vector2i(1280, 720)]:
+		root.size = size
+		DisplayServer.window_set_size(size)
+		await process_frame
+		var mobile = pixel or size.x < size.y
+		for template in ["tutorial_day1_basic", "tutorial_day1_formation", "common_full_future_five"]:
+			state.reset(game.data.run_config, game.data.starting_deck(), 1, {}, true)
+			var enemies = game.encounter_builder.build_battle_enemies_from_template("common", template)
+			game._start_battle_with_enemies("common", enemies, template)
+			state.battle.player_block = 3 if enemies.size() == 1 else 0
+			if enemies.size() == 5:
+				state.st = 99
+				state.hp = 1
+			scene._refresh_ui()
+			scene.tutorial_overlay.hide()
+			for i in range(6):
+				await process_frame
+			var forecast = scene.turn_forecast
+			for index in range(enemies.size()):
+				var slot = state.battle.enemies[index].slot_index
+				var button = scene.mobile_battle_enemy_buttons[slot] if mobile else scene.battle_enemy_slots.filter(func(item): return item.get_meta("slot_index") == slot).front()
+				var action = forecast.enemy_actions.get(index, {})
+				var expected = action.get("text", "行動前に終了")
+				var label = scene.mobile_battle_enemy_visuals[slot].intent
+				var text = label.text.replace("\n", ", ") if mobile else button.text
+				_expect(button.is_visible_in_tree() and text.contains(expected), "Intent for %s at %s should show %s, got %s" % [template, size, expected, text])
+				if mobile:
+					_expect(button.get_global_rect().grow(1).encloses(label.get_global_rect()), "Intent overflows its enemy at %s: %s" % [size, text])
+					if slot >= 3:
+						_expect(not button.tooltip_text.contains("対象に選べません"), "Rear targeting depends on the card")
+				if forecast.uncertain:
+					_expect(text.contains("目安"), "Uncertain action looks exact")
+				if enemies.size() == 1:
+					_expect(text.contains("攻撃 4") and not text.contains("6ダメージ"), "Tutorial intent still shows unadjusted attack")
+					_expect(button.tooltip_text.contains("基本値") and button.tooltip_text.contains("6ダメージ") and button.tooltip_text.contains("吸収 3"), "Missing attack breakdown")
+					if not mobile:
+						_expect(scene.battle_stage_intent_label.text.contains("攻撃 4") and scene.battle_text.text.contains("攻撃 4"), "Secondary panel disagrees with enemy")
+			var path = OS.get_environment("COGAME_ENEMY_QA_DIR")
+			if not path.is_empty():
+				var file = "intent-%d-%d-%d.png" % [int(pixel), size.x, enemies.size()]
+				_expect(root.get_texture().get_image().save_png(path.path_join(file)) == OK, "Cannot capture intent screen")
 
 func _expect(valid: bool, message: String) -> void:
 	if not valid:

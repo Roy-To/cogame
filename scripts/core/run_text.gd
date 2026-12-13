@@ -64,7 +64,7 @@ func deck_text() -> String:
 	var relic_block = host.data.relic_summary(host.state.relics)
 	return "枚数 %d\n%s\n\nRelics\n%s\n\nTouch %d" % [host.state.deck.size(), host.data.deck_summary(host.state.deck), relic_block, host.state.touch_count]
 
-func battle_summary_text() -> String:
+func battle_summary_text(projected_intent: String = "") -> String:
 	if host.state.phase != "battle":
 		return deck_text()
 	var battle = host._battle()
@@ -76,7 +76,7 @@ func battle_summary_text() -> String:
 	return "敵\n%s\n選択中状態: %s\n次行動: %s\n\nプレイヤー\nEnergy %d/%d  Block %d\n状態: %s\n発動中パワー: %s\n\nカード束\n手札 %d  山札 %d  捨て札 %d  廃棄 %d\n\n手札\n%s" % [
 		_enemy_group_status_text(),
 		status_summary_for_ui("enemy"),
-		str(battle.get("next_intent", "待機")),
+		projected_intent if not projected_intent.is_empty() else "基本値　%s" % str(battle.get("next_intent", "待機")),
 		int(battle.get("energy", 0)),
 		int(battle.get("max_energy", host.state.energy)),
 		int(battle.get("player_block", 0)),
@@ -239,7 +239,7 @@ func _battle_narrative_text() -> String:
 	return "%s\n種別: %s\n次の敵行動: %s\n\nプレイヤー状態: %s\n敵状態: %s\n特殊: %s\n\n%s" % [
 		_enemy_group_status_line(),
 		_battle_kind_label(str(battle.get("kind", "battle"))),
-		str(battle.get("next_intent", "不明")),
+		"基本値　%s" % str(battle.get("next_intent", "不明")),
 		player_status,
 		enemy_status,
 		special_text,
@@ -306,6 +306,36 @@ func status_label_for_ui(status_id: String) -> String:
 		"enemy_damage_mul":
 			return "敵ダメージ倍率"
 	return status_id
+
+func intent_detail(effect: Dictionary) -> String:
+	if effect.get("op") == "card_add":
+		var added = host.data.get_card(str(effect.get("card_id", "")))
+		return "「%s」を追加" % added.name if not added.is_empty() else "カード追加"
+	return "%s %d" % [status_label_for_ui(str(effect.get("status", "status"))), int(effect.get("stacks", 1))]
+
+func projected_action_text(action: Dictionary) -> String:
+	var parts = []
+	var seen = {}
+	for effect in action.effects:
+		var op = str(effect.get("op", ""))
+		if op in ["hp_damage", "block_add", "hp_heal"] and seen.has(op):
+			continue
+		seen[op] = true
+		match op:
+			"hp_damage":
+				parts.append("攻撃 %d" % action.attack)
+			"block_add":
+				parts.append("防御 +%d" % action.block)
+			"hp_heal":
+				parts.append("回復 +%d" % action.heal)
+			"status_add", "card_add":
+				parts.append(intent_detail(effect))
+	# A mirror release can be the only hit, or add to a normal attack.
+	if action.attacked and not seen.has("hp_damage"):
+		parts.append("攻撃 %d" % action.attack)
+	if action.has("next_lock"):
+		parts.append("次の手札 最大%d枚封鎖" % action.next_lock)
+	return ", ".join(parts) if not parts.is_empty() else "待機"
 
 func intent_label_for_ui(intent_id: String) -> String:
 	match intent_id:
