@@ -177,15 +177,23 @@ Windows実行ファイルのAuthenticode証明書テーブル有無は `python3 
 
 GitHub上の正式公開は `vMAJOR.MINOR.PATCH` タグで `.github/workflows/release.yml` を起動する。タグのcommitが `main` の系譜にあることを確認した後、バージョン入りのWeb／Windows ZIP、SPDX SBOM、manifest、統合SHA-256をGitHub Releaseへ添付する。workflowの手動実行は同じ成果物を14日間のActions artifactとして生成するだけで、Releaseは公開しない。現在のWindows実行ファイルはAuthenticode未署名であり、公開ノートにもその旨を記載する。
 
+## スマートフォン縦画面・Web版
+
+`Web Mobile Test` は `web/shell.html` を使い、スマートフォンではブラウザが表示できる領域から画面端の安全領域を引いたサイズをゲームに渡す。読み込み中は進捗を表示し、通信が止まった場合は再読み込みできる。
+
 Web版は `Web Mobile Test` プリセットで `build/web/` へ書き出した後、次で通常配布用・itch用ZIPとSHA-256を作成する。両ZIPに第三者表記とフォントのライセンスを同梱する。
 
 ```bash
 scripts/dev/package_web_release.sh
 ```
 
+- 通常版は ZIP 内の `web-current/` の中身を同じディレクトリに展開し、HTTPS で配信する。子ディレクトリにも置ける。itch 用 ZIP は直下に `index.html` がある。
+- `.wasm` を `application/wasm` で配信し、`.pck` と音声用の `.worklet.js` 2本を含む全ファイルを同時に更新する。古い HTML と新しいゲームが混在しないようキャッシュにも注意。ブラウザの保存データは配信元ごとに分かれる。
+- 公開前に iOS Safari と Android Chrome の実機で、縦持ちのまま起動、タップ、回転、アドレスバーの伸縮、タブ復帰、再読み込みからの再開を確認する。
+
 Web版とWindows版のZIP作成時に、配布ファイル内の `data/ending_texts.json`、そこから参照する全エンディング本文、クレジットを原本と照合する。欠落や不一致があれば書き出し直す。
 
-実ブラウザで起動・Canvas描画・フレーム進行・コンソールエラーを検査し、スクリーンショットとJSONレポートを保存するには次を実行する。
+Chromiumで起動・Canvas描画・フレーム進行・コンソールエラーを検査し、スクリーンショットとJSONレポートを保存するには次を実行する。1280×720のほか、390×844・端末倍率3の模擬環境で安全領域、表示高さの変更、回転、タイトルのタップも検査する。
 初回のみ `npm install` と `npx playwright install chromium` が必要。macOSでGoogle Chromeがある場合は自動利用する。
 
 ```bash

@@ -166,7 +166,7 @@ jobs:
             web-runtime.log
             web-package.log
             outputs/web_runtime_report.json
-            outputs/web_runtime.png
+            outputs/web_runtime*.png
             build/releases/*.zip
             build/releases/*.sha256
           if-no-files-found: ignore

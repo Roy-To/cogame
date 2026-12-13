@@ -6,12 +6,14 @@ import { isIgnorableBootstrapFailure, resolveBuildFile, validateBuild } from "./
 
 const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "cogame-web-smoke-contract-"));
 try {
-  for (const name of ["index.html", "index.js", "index.pck", "index.wasm"]) {
+  for (const name of ["index.html", "index.js", "index.pck", "index.wasm", "index.audio.worklet.js", "index.audio.position.worklet.js"]) {
     fs.writeFileSync(path.join(fixture, name), "fixture\n");
   }
   assert.deepEqual(validateBuild(fixture), []);
   fs.rmSync(path.join(fixture, "index.wasm"));
   assert.deepEqual(validateBuild(fixture), ["index.wasm"]);
+  fs.rmSync(path.join(fixture, "index.audio.worklet.js"));
+  assert.deepEqual(validateBuild(fixture), ["index.wasm", "index.audio.worklet.js"]);
   assert.equal(resolveBuildFile(fixture, "/index.js"), path.join(fixture, "index.js"));
   assert.equal(resolveBuildFile(fixture, "/../outside.txt"), null);
   assert.equal(resolveBuildFile(fixture, "/%2e%2e/outside.txt"), null);

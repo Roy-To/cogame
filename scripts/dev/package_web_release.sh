@@ -15,7 +15,7 @@ fail() {
   exit 1
 }
 
-for required in index.html index.js index.pck index.wasm; do
+for required in index.html index.js index.pck index.wasm index.audio.worklet.js index.audio.position.worklet.js; do
   [[ -s "${WEB_DIR}/${required}" ]] || {
     fail "missing ${WEB_DIR}/${required}"
   }
@@ -34,6 +34,7 @@ else
   release_inputs=(
     "${ROOT_DIR}/project.godot"
     "${ROOT_DIR}/export_presets.cfg"
+    "${ROOT_DIR}/web/shell.html"
     "${ROOT_DIR}/scenes"
     "${ROOT_DIR}/scripts/main.gd"
     "${ROOT_DIR}/scripts/core"

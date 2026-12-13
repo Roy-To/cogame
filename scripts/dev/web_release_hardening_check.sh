@@ -21,7 +21,7 @@ fi
 mkdir -p "${fixture_root}/build/web" "${fixture_root}/build/releases" "${fixture_root}/inputs"
 python3 "${ROOT_DIR}/scripts/dev/packed_text_contract.py" --web-fixture "$fixture_root"
 find "${fixture_root}" -type f -exec touch -t 202001010000 {} +
-for required in index.html index.js index.wasm; do
+for required in index.html index.js index.wasm index.audio.worklet.js index.audio.position.worklet.js; do
   printf 'fixture\n' >"${fixture_root}/build/web/${required}"
 done
 printf 'input\n' >"${fixture_root}/inputs/runtime.gd"
@@ -53,6 +53,13 @@ for suffix in "" "-itch"; do
   done
 done
 [[ ! -e "${fixture_root}/build/web/licenses" ]]
+mv "${fixture_root}/build/web/index.audio.position.worklet.js" "${fixture_root}/audio.js"
+if package_fixture >"${fixture_root}/audio.log" 2>&1; then
+  echo "Expected a missing audio worklet to prevent packaging." >&2
+  exit 1
+fi
+rg -q 'missing .*index.audio.position.worklet.js' "${fixture_root}/audio.log"
+mv "${fixture_root}/audio.js" "${fixture_root}/build/web/index.audio.position.worklet.js"
 
 # A supplied manifest must not hide an actual missing ending in the pack.
 mv "${fixture_root}/build/web/index.pck" "${fixture_root}/good.pck"
