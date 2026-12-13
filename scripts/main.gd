@@ -208,7 +208,7 @@ var card_copy_presenter = CardCopyPresenterClass.new()
 var desktop_battle_renderer = DesktopBattleRendererClass.new()
 var deck_controller = DeckControllerClass.new(self)
 var shop_preview = preload("res://scripts/ui/shop_preview.gd").new()
-var reward_touch = preload("res://scripts/ui/reward_touch.gd").new()
+var card_touch = preload("res://scripts/ui/card_touch.gd").new()
 var relic_purchase_button: Button
 var battle_feedback = BattleFeedbackClass.new(self)
 var mobile_battle_renderer = MobileBattleRendererClass.new()
@@ -536,7 +536,7 @@ func _ready() -> void:
 	story_preview.bind_layout()
 	menu_navigation.bind()
 	card_forecast.bind_buttons()
-	reward_touch.bind(self)
+	card_touch.bind(self)
 	night_preview.bind_buttons()
 	_apply_accessibility_settings()
 	if OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
@@ -560,13 +560,13 @@ func _exit_tree() -> void:
 		web_touch_cancel_callback = null
 
 func _on_web_touch_cancel(args: Array) -> void:
-	if mobile_battle_drag_touch_index < 0 and reward_touch.finger < 0:
+	if mobile_battle_drag_touch_index < 0 and card_touch.finger < 0:
 		return
 	var touches = args[0].changedTouches
 	for i in range(int(touches.length)):
 		var finger = int(touches.item(i).identifier)
-		if finger == reward_touch.finger:
-			reward_touch.cancel()
+		if finger == card_touch.finger:
+			card_touch.cancel()
 		if finger == mobile_battle_drag_touch_index:
 			_cancel_mobile_battle_drag()
 
@@ -695,11 +695,11 @@ func _notification(what: int) -> void:
 		if session_active and director != null:
 			director.save_run()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		reward_touch.cancel()
+		card_touch.cancel()
 		if mobile_battle_drag_button_index >= 0:
 			_cancel_mobile_battle_drag()
 	elif what == NOTIFICATION_RESIZED:
-		reward_touch.cancel()
+		card_touch.cancel()
 		if mobile_battle_drag_button_index >= 0:
 			_cancel_mobile_battle_drag()
 		night_preview.clear()

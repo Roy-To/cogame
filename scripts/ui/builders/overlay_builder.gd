@@ -300,6 +300,7 @@ static func build_deck_overlay(host) -> void:
 	host.deck_canvas = Control.new()
 	host.deck_canvas.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.add_child(host.deck_canvas)
+	host.deck_overlay.resized.connect(host.deck_controller.place_cards)
 
 	host.deck_preview_overlay = ColorRect.new()
 	host.deck_preview_overlay.color = Color(0.01, 0.015, 0.03, 0.90)
