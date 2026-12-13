@@ -27,6 +27,7 @@ func _run() -> void:
 		await _settle()
 		mobile = pixel or size.x < size.y
 		await _check_formation()
+		await _check_next_turn_target()
 		await _check_lethal()
 	scene.session_active = false
 	scene.queue_free()
@@ -144,6 +145,38 @@ func _check_formation() -> void:
 	await _inspect(0, true)
 	_expect([_label(0), _label(1), _label(2)] == original, "Unavailable card displayed a response")
 	await _inspect(0, false)
+
+func _check_next_turn_target() -> void:
+	await _formation()
+	var battle = scene.state.battle
+	var turn = battle.turn
+	var strike = scene.director.data.get_card("atk_strike")
+	battle.draw_pile = []
+	for i in range(5):
+		battle.draw_pile.append(strike.duplicate(true))
+	var input = InputEventKey.new()
+	input.keycode = KEY_T
+	input.physical_keycode = KEY_T
+	input.pressed = true
+	root.push_input(input, true)
+	await process_frame
+	input.pressed = false
+	root.push_input(input, true)
+	await _settle()
+	_expect(battle.turn == turn + 1 and battle.selected_enemy_index == 1, "Ending the turn moved the target behind the front row")
+	_expect(scene._battle_card_unavailable_reason(strike).is_empty(), "The new hand cannot hit the selected enemy")
+	if not mobile:
+		_expect(_button(1).text.begins_with("▶ "), "The selected enemy marker moved after the turn")
+	await _inspect(0, true)
+	_capture("retained")
+	await _inspect(0, false)
+	# Leave keyboard navigation before the next pointer-based inspection.
+	var motion = InputEventMouseMotion.new()
+	motion.position = Vector2.ZERO
+	motion.relative = Vector2(10, 1)
+	root.push_input(motion, true)
+	await _settle()
+	_expect(not scene.input_mode_manager.uses_focus_navigation(), "Pointer did not take over from the keyboard")
 
 func _check_lethal() -> void:
 	await _formation()

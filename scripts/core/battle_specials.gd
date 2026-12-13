@@ -29,13 +29,22 @@ func handle_player_turn_start_specials() -> void:
 					host.battle_effects.change_block("enemy", block)
 					host.state.log_event("理想の世界が敵を守る。")
 
+func _specials_of(enemy: Dictionary) -> Array:
+	return host._enemy_specials(host._ensure_dict(enemy.get("data", {})), int(enemy.get("phase_index", 0)))
+
 func handle_player_end_turn_specials() -> void:
-	for special_variant in host._active_enemy_specials():
-		var special = host._ensure_dict(special_variant)
-		if str(special.get("id", "")) == "pursuit_on_many_cards":
-			if int(host._battle().get("played_this_turn", 0)) >= int(special.get("threshold", 5)):
+	# Pursuit belongs to the enemy watching the player, not the last target.
+	var battle = host._battle()
+	var selected = host._current_enemy_index(false)
+	var played = int(battle.get("played_this_turn", 0))
+	for index in host._living_enemy_indices():
+		for special in _specials_of(battle.enemies[index]):
+			if special.get("id") == "pursuit_on_many_cards" and played >= int(special.get("threshold", 5)):
+				host._set_current_enemy_index(index)
 				host.battle_effects.add_status("enemy", "pursuit", int(special.get("stack_per_trigger", 1)))
 				host.state.log_event("敵の『追跡』が強まった。")
+	if selected >= 0 and selected != battle.get("selected_enemy_index"):
+		host._set_current_enemy_index(selected)
 
 func handle_enemy_turn_end_specials() -> void:
 	_record_player_damage_history()
@@ -188,19 +197,28 @@ func update_corridor_loop_after_turn() -> void:
 			host._battle()["corridor_section_index"] = (int(host._battle().get("corridor_section_index", 0)) + 1) % sections.size()
 		return
 
-# Read the schedule before drawing. The actual card is chosen only at turn start.
-func card_lock_limit() -> int:
+func _card_lock_rule() -> Dictionary:
 	for special_variant in host._active_enemy_specials():
 		var special = host._ensure_dict(special_variant)
-		if str(special.get("id", "")) != "card_locking":
-			continue
-		var turn = int(host._battle().get("turn", 1))
-		var every = maxi(1, int(special.get("lock_every", 1)))
-		return maxi(0, int(special.get("lock_count", 1))) if turn % every == 0 else 0
-	return 0
+		if special.get("id") == "card_locking":
+			return special
+	return {}
+
+# Read the schedule before drawing. The actual card is chosen only at turn start.
+func card_lock_limit() -> int:
+	return _scheduled_locks(_card_lock_rule())
+
+func _scheduled_locks(rule: Dictionary) -> int:
+	if rule.is_empty():
+		return 0
+	var turn = int(host._battle().get("turn", 1))
+	var every = maxi(1, int(rule.get("lock_every", 1)))
+	return maxi(0, int(rule.get("lock_count", 1))) if turn % every == 0 else 0
 
 func apply_card_locking_turn_start() -> void:
-	var lock_count = card_lock_limit()
+	host._battle().erase("lock_rule")
+	var rule = _card_lock_rule()
+	var lock_count = _scheduled_locks(rule)
 	if lock_count <= 0:
 		return
 	var hand = host._ensure_array(host._battle().get("hand", []))
@@ -208,6 +226,10 @@ func apply_card_locking_turn_start() -> void:
 	for i in range(hand.size()):
 		if not bool(host._ensure_dict(hand[i]).get("locked", false)):
 			candidates.append(i)
+	if candidates.is_empty():
+		return
+	# Switching targets must not change how this hand can be unlocked.
+	host._battle()["lock_rule"] = rule
 	for _i in range(mini(lock_count, candidates.size())):
 		var pick = host.rng.randi_range(0, candidates.size() - 1)
 		var hand_index = int(candidates[pick])
@@ -218,23 +240,36 @@ func apply_card_locking_turn_start() -> void:
 	host._battle()["hand"] = hand
 	host.state.log_event("鍵束の音で手札が封鎖された。")
 
+func _legacy_lock_rule() -> Dictionary:
+	# Older saves only recorded which cards were locked. The formation may
+	# still contain the source even if the player switched targets or killed it.
+	var source = {}
+	for enemy in host._ensure_array(host._battle().get("enemies", [])):
+		for rule in _specials_of(host._ensure_dict(enemy)):
+			if rule.get("id") == "card_locking":
+				if not source.is_empty():
+					return _card_lock_rule()
+				source = rule
+	return source if not source.is_empty() else _card_lock_rule()
+
 func try_unlock_locked_cards_from_block() -> void:
-	for special_variant in host._active_enemy_specials():
-		var special = host._ensure_dict(special_variant)
-		if str(special.get("id", "")) != "card_locking":
-			continue
-		var requirement = maxi(1, int(special.get("unlock_block_req", 1)))
-		var unlock_count = maxi(1, int(special.get("unlock_count", 1)))
-		var available_tiers = int(floor(float(int(host._battle().get("player_block", 0))) / float(requirement)))
-		var used_tiers = int(host._battle().get("lock_unlock_tiers_used", 0))
-		if available_tiers <= used_tiers:
-			return
-		var to_unlock = (available_tiers - used_tiers) * unlock_count
-		var unlocked = unlock_locked_cards(to_unlock)
-		if unlocked > 0:
-			host._battle()["lock_unlock_tiers_used"] = used_tiers + (available_tiers - used_tiers)
-			host.state.log_event("呼吸を整えて封鎖をこじ開けた。")
+	var battle = host._battle()
+	if not host._ensure_array(battle.get("hand", [])).any(func(card): return host._ensure_dict(card).get("locked", false)):
 		return
+	var rule = host._ensure_dict(battle.get("lock_rule", {}))
+	if rule.is_empty():
+		rule = _legacy_lock_rule()
+	if rule.is_empty():
+		return
+	var requirement = maxi(1, int(rule.get("unlock_block_req", 1)))
+	var unlock_count = maxi(1, int(rule.get("unlock_count", 1)))
+	var available_tiers = int(floor(float(int(battle.get("player_block", 0))) / float(requirement)))
+	var used_tiers = int(battle.get("lock_unlock_tiers_used", 0))
+	if available_tiers <= used_tiers:
+		return
+	if unlock_locked_cards((available_tiers - used_tiers) * unlock_count) > 0:
+		battle["lock_unlock_tiers_used"] = available_tiers
+		host.state.log_event("呼吸を整えて封鎖をこじ開けた。")
 
 func unlock_locked_cards(count: int) -> int:
 	var hand = host._ensure_array(host._battle().get("hand", []))
