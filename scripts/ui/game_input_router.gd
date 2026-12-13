@@ -129,6 +129,8 @@ static func ensure_phase_focus(host) -> void:
 	if host.state != null and host.state.phase == "battle":
 		candidates.append_array(host.mobile_battle_card_buttons)
 		candidates.append(host.mobile_battle_end_turn_button)
+	elif host.state != null and host.state.phase == "night_map" and host.mobile_night_panel.is_visible_in_tree():
+		candidates.append_array(host.mobile_night_buttons)
 	elif host.state != null and host.state.phase == "day" and host.mobile_day_panel.is_visible_in_tree():
 		candidates.append_array(host.mobile_day_buttons)
 	else:
