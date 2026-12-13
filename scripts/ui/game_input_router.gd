@@ -5,10 +5,10 @@ const DIRECTIONS = {"ui_left": SIDE_LEFT, "ui_up": SIDE_TOP, "ui_right": SIDE_RI
 # Only the foremost dialog may receive shortcuts. Leave its own GUI events
 # to Godot, including scrolling and activation of focused controls.
 static func _active_overlay(host) -> Control:
-	for panel in [host.relic_detail_overlay, host.deck_preview_overlay, host.deck_overlay, host.config_overlay, host.tutorial_overlay]:
+	for panel in [host.relic_detail_overlay, host.deck_preview_overlay, host.deck_overlay]:
 		if panel != null and panel.is_visible_in_tree():
 			return panel
-	return null
+	return host.menu_navigation.active_panel()
 
 static func route(host, event: InputEvent) -> void:
 	if host.input_mode_manager.observe(event):
@@ -47,10 +47,12 @@ static func _is_release(event: InputEvent) -> bool:
 	return (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) or (event is InputEventScreenTouch and not event.pressed)
 
 static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
+	if overlay not in [host.relic_detail_overlay, host.deck_preview_overlay, host.deck_overlay]:
+		if host.menu_navigation.route(overlay, event, _pressed_side(event)):
+			host.get_viewport().set_input_as_handled()
+		return
 	var cancel = event.is_action_pressed("ui_cancel") or event.is_action_pressed("game_cancel")
-	if overlay == host.config_overlay and cancel and host.config_tutorial_skip_confirm_panel.visible:
-		host._cancel_skip_tutorial_new_game()
-	elif overlay == host.relic_detail_overlay and cancel:
+	if overlay == host.relic_detail_overlay and cancel:
 		host._hide_relic_detail_popup()
 	elif overlay == host.deck_preview_overlay and cancel:
 		host._hide_deck_card_preview()
@@ -69,8 +71,6 @@ static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 		var focused = host.get_viewport().gui_get_focus_owner()
 		if focused != null and overlay.is_ancestor_of(focused) and focused.is_visible_in_tree():
 			return
-		if overlay == host.tutorial_overlay:
-			host._on_tutorial_guide_confirmed()
 	else:
 		return
 	host.get_viewport().set_input_as_handled()
@@ -83,8 +83,6 @@ static func _pressed_side(event: InputEvent) -> int:
 
 # Focus can otherwise escape to cards or phase buttons behind the dialog.
 static func _navigate_dialog(host, overlay: Control, event: InputEvent) -> bool:
-	if overlay not in [host.deck_overlay, host.deck_preview_overlay, host.relic_detail_overlay]:
-		return false
 	var side = _pressed_side(event)
 	var forward = event.is_action_pressed("ui_focus_next", true, true)
 	var back = event.is_action_pressed("ui_focus_prev", true)
@@ -122,6 +120,8 @@ static func _focus_dialog(host, overlay: Control) -> void:
 		host.relic_detail_close_button.grab_focus()
 	elif overlay in [host.deck_overlay, host.deck_preview_overlay]:
 		host.deck_controller.focus_default()
+	else:
+		host.menu_navigation.ensure_focus(overlay)
 
 # Godot's geometric focus search can pick labels inside a card or ignore
 # the second row while it is scrolled out of the hand. Use the hand order.
@@ -228,13 +228,15 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 	return false
 
 static func ensure_phase_focus(host) -> void:
-	if not host.input_mode_manager.uses_focus_navigation() or not host.session_active:
+	if not host.input_mode_manager.uses_focus_navigation():
 		return
 	var focused = host.get_viewport().gui_get_focus_owner()
 	var overlay = _active_overlay(host)
 	if overlay != null:
 		if focused == null or not overlay.is_ancestor_of(focused):
 			_focus_dialog(host, overlay)
+		return
+	if not host.session_active:
 		return
 	if focused is Control and focused.is_visible_in_tree() and focused.focus_mode != Control.FOCUS_NONE:
 		if not (focused is BaseButton) or not focused.disabled:

@@ -14,6 +14,7 @@ This project is a data-driven 7-day roguelike with:
 
 ## Run Modes
 
+- Title navigation starts on Continue when an active save is available. Run replacement and deletion default to Cancel. The topmost menu owns keyboard and controller focus. Escape or B closes that menu and discards unsaved Config edits. A Day 1 guide waits for an explicit OK.
 - New Game requires a run-mode choice. `Normal` is the recommended default presentation; `Hard` is the high-pressure full-route option.
 - Mode is scoped to the run, saved immediately, restored unchanged by Continue, and recorded in title metadata and completed-run history.
 - Tutorial rules take precedence over the selected mode.

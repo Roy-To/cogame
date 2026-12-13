@@ -90,6 +90,8 @@ static func build_achievements_panel(host) -> void:
 	host.achievements_overlay.add_child(host.achievements_panel)
 
 	var scroll = ScrollContainer.new()
+	scroll.follow_focus = true
+	host.menu_navigation.achievements_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	host.achievements_panel.add_child(scroll)

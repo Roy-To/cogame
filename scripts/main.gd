@@ -3,6 +3,7 @@ extends Control
 const GameInputRouter = preload("res://scripts/ui/game_input_router.gd")
 const ResponsiveLayout = preload("res://scripts/ui/layout/responsive_layout.gd")
 const ScreenLayout = preload("res://scripts/ui/layout/screen_layout.gd")
+const TutorialLayout = preload("res://scripts/ui/layout/tutorial_layout.gd")
 const MobileBattleLayout = preload("res://scripts/ui/layout/mobile_battle_layout.gd")
 const GameShellBuilder = preload("res://scripts/ui/builders/game_shell_builder.gd")
 const OverlayBuilder = preload("res://scripts/ui/builders/overlay_builder.gd")
@@ -25,6 +26,7 @@ const TitleScreenViewClass = preload("res://scripts/ui/views/title_screen_view.g
 const DayScreenViewClass = preload("res://scripts/ui/views/day_screen_view.gd")
 const ConfigScreenViewClass = preload("res://scripts/ui/views/config_screen_view.gd")
 const InputModeManagerClass = preload("res://scripts/core/input_mode_manager.gd")
+const MenuNavigation = preload("res://scripts/ui/menu_navigation.gd")
 const BgmPlayerClass = preload("res://scripts/core/bgm_player.gd")
 const PhaseCommandBusClass = preload("res://scripts/core/phase_command_bus.gd")
 const DiagnosticRecorderClass = preload("res://scripts/core/diagnostic_recorder.gd")
@@ -196,6 +198,7 @@ var title_screen_view = TitleScreenViewClass.new()
 var day_screen_view = DayScreenViewClass.new()
 var config_screen_view = ConfigScreenViewClass.new()
 var input_mode_manager = InputModeManagerClass.new()
+var menu_navigation = MenuNavigation.new(self)
 var phase_command_bus = PhaseCommandBusClass.new()
 var phase_action_presenter = PhaseActionPresenterClass.new()
 var phase_copy_presenter = PhaseCopyPresenterClass.new()
@@ -266,7 +269,6 @@ var tutorial_guide_kicker
 var tutorial_guide_label
 var tutorial_guide_button
 var tutorial_active_hint_id = ""
-var tutorial_focus_targets = []
 var delete_confirm_panel
 var delete_confirm_label
 var config_overlay
@@ -527,6 +529,7 @@ func _ready() -> void:
 	runtime_diagnostics = RuntimeDiagnosticsClass.new()
 	add_child(runtime_diagnostics)
 	_build_ui()
+	menu_navigation.bind()
 	card_forecast.bind_buttons()
 	night_preview.bind_buttons()
 	_apply_accessibility_settings()
@@ -675,6 +678,8 @@ func _notification(what: int) -> void:
 		elif state != null and state.phase == "battle" and director != null:
 			_render_mobile_battle()
 		_apply_title_responsive_layout()
+		if tutorial_overlay != null and tutorial_overlay.visible:
+			call_deferred("_position_tutorial_focus_ring")
 
 func _process(delta: float) -> void:
 	_track_active_playtime(delta)
@@ -1663,14 +1668,17 @@ func _show_run_mode_prompt(slot_id: int) -> void:
 		run_mode_prompt_label.text = "ランを最初から始めます。現在の続きは消えますが、プロフィール記録は保持されます。\nプレイモードを選択してください。"
 	else:
 		run_mode_prompt_label.text = "新しく始めます。プレイモードを選択してください。"
+	menu_navigation.replacing_run = summary.get("has_save", false) or summary.get("is_corrupt", false)
 	run_mode_prompt_panel.visible = true
 
 func _start_pending_run_mode(run_mode: String) -> void:
 	_start_slot_with_tutorial(pending_run_mode_slot, false, null, run_mode)
 
 func _cancel_run_mode_prompt() -> void:
-	if run_mode_prompt_panel != null:
+	if run_mode_prompt_panel != null and run_mode_prompt_panel.visible:
 		run_mode_prompt_panel.visible = false
+		if title_overlay.is_visible_in_tree():
+			_refresh_title_overlay()
 
 func _show_tutorial_prompt(slot_id: int) -> void:
 	pending_tutorial_slot = slot_id
@@ -1987,7 +1995,6 @@ func _refresh_tutorial_overlay() -> void:
 	tutorial_guide_kicker.text = str(hint.get("kicker", "TUTORIAL"))
 	tutorial_guide_label.text = str(hint.get("text", ""))
 	tutorial_guide_button.text = str(hint.get("button", "OK"))
-	tutorial_focus_targets = _tutorial_targets_for_hint(hint_id)
 	tutorial_overlay.visible = true
 	call_deferred("_position_tutorial_focus_ring")
 
@@ -2003,7 +2010,7 @@ func _current_tutorial_hint() -> Dictionary:
 			return {
 				"id": "night_map",
 				"kicker": "TUTORIAL  2/4 ・ 夜パート",
-				"text": "夜は夢の迷宮を進みます。淡い金色で浮かぶ場所をタップすると、その場所の出来事が始まります。\n\n今夜の最初の2地点は一本道の戦闘です。まずは『戦闘・基本』をタップしてください。"
+				"text": "夜は夢の迷宮を進みます。淡い金色の枠が進める場所の目印です。\n\n今夜の最初の2地点は一本道の戦闘です。まずは『戦闘・基本』を選んでください。"
 			}
 		"battle":
 			var step = int(state.battle.get("tutorial_step", 0))
@@ -2017,60 +2024,29 @@ func _current_tutorial_hint() -> Dictionary:
 				return {
 					"id": "battle_formation",
 					"kicker": "TUTORIAL  4/4 ・ 前列と後列",
-					"text": "敵には前列と後列があります。前列が後列を守っている間、通常の単体攻撃では奥を狙えません。\n\n『列』攻撃は、選んだ敵と同じ列をまとめて攻撃します。手札の『列を切る』を使い、対象表示と当たる範囲を確かめてみましょう。",
+					"text": "前列が後列を守っている間、通常の単体攻撃は奥の敵に届きません。\n『列を切る』は選んだ敵と同じ列をまとめて攻撃します。予測を見てみましょう。",
 					"button": "OK"
 				}
 	return {}
 
-func _tutorial_targets_for_hint(hint_id: String) -> Array:
-	match hint_id:
-		"day_intro":
-			return [header_resource_flow, distortion_badge.get("panel")]
-		"night_map":
-			if _is_portrait_mock_view():
-				var night_targets = []
-				for button in mobile_night_buttons:
-					if button.visible and not button.disabled:
-						night_targets.append(button)
-				return night_targets
-			return [route_panel_node]
-		"battle_basic":
-			if _is_portrait_mock_view():
-				var basic_targets = [mobile_battle_energy_label]
-				for button in mobile_battle_card_buttons:
-					if button.visible:
-						basic_targets.append(button)
-				return basic_targets
-			return [battle_hand_dock]
-		"battle_formation":
-			if _is_portrait_mock_view():
-				var formation_targets = []
-				for button in mobile_battle_enemy_buttons:
-					if button.visible:
-						formation_targets.append(button)
-				return formation_targets
-			return [battle_stage_enemy_row]
-	return []
-
 func _position_tutorial_focus_ring() -> void:
-	if tutorial_overlay == null or not tutorial_overlay.visible or tutorial_focus_ring == null:
+	# Wait for the new phase or orientation to finish laying out its controls.
+	var hint = tutorial_active_hint_id
+	await get_tree().process_frame
+	if not tutorial_overlay.visible or hint != tutorial_active_hint_id:
 		return
-	var focus_rect = Rect2()
-	var found = false
-	for target_variant in tutorial_focus_targets:
-		var target = target_variant as Control
-		if target == null or not target.is_visible_in_tree() or target.size.x <= 0.0 or target.size.y <= 0.0:
-			continue
-		var target_rect = target.get_global_rect()
-		focus_rect = target_rect if not found else focus_rect.merge(target_rect)
-		found = true
-	if not found:
-		tutorial_focus_ring.visible = false
-		return
-	var padding = Vector2(10, 10)
-	tutorial_focus_ring.visible = true
-	tutorial_focus_ring.position = focus_rect.position - tutorial_overlay.global_position - padding
-	tutorial_focus_ring.size = focus_rect.size + padding * 2.0
+	var targets = TutorialLayout.targets(self, hint)
+	if hint == "night_map" and not targets.is_empty():
+		# Keep the first playable node in view after dismissing the guide.
+		reset_scroll_frames = 0
+		var node = targets.front()
+		if action_scroll.is_ancestor_of(node):
+			action_scroll.ensure_control_visible(node)
+		game_scroll.ensure_control_visible(node)
+		await get_tree().process_frame
+		if not tutorial_overlay.visible or hint != tutorial_active_hint_id:
+			return
+	TutorialLayout.highlight(self, targets)
 
 func _on_tutorial_guide_confirmed() -> void:
 	if state == null or tutorial_active_hint_id == "":
@@ -2085,7 +2061,6 @@ func _hide_tutorial_overlay() -> void:
 	if tutorial_overlay != null:
 		tutorial_overlay.visible = false
 	tutorial_active_hint_id = ""
-	tutorial_focus_targets = []
 
 func _set_header_resource_value(metric_id: String, text_value: String) -> void:
 	var metric = _ensure_dict(header_resource_values.get(metric_id, {}))
