@@ -15,6 +15,8 @@ var energy: Label
 var pressure: Label
 var without: Label
 var with_card: Label
+var without_caption: Label
+var with_card_caption: Label
 var aftermath: Label
 var detail_hint := ""
 var reason: Label
@@ -46,7 +48,9 @@ func _init() -> void:
 	energy = _metric(metrics, "残りEN", GOLD)
 	pressure = _metric(metrics, "逆流値", Color.WHITE)
 	without = _metric(outcomes, "そのまま終了", MUTED)
+	without_caption = captions.back()
 	with_card = _metric(outcomes, "使って終了", MINT)
+	with_card_caption = captions.back()
 	aftermath = _metric(outcomes, "戦闘後", GOLD)
 	set_portrait(false, 1.0)
 
@@ -98,12 +102,14 @@ func show_result(card: Dictionary, target_text: String, result: Dictionary, base
 	energy.text = str(result.energy)
 	pressure.text = _pressure(result.st, result.rolls)
 	detail_hint = show_aftermath(aftermath, result.get("after_combat", {}), result.victory and not result.immediate_uncertain)
-	without.text = _end_text(baseline)
+	without.text = _end_text(baseline, without_caption)
 	without.add_theme_color_override("font_color", GOLD if baseline.get("unknown_draw", false) else (CORAL if baseline.lethal else MUTED))
 	if result.ending.is_empty():
+		with_card_caption.text = "使って終了"
+		with_card_caption.add_theme_color_override("font_color", MUTED)
 		with_card.text = "勝利" if result.victory else "HP0 危険"
 	else:
-		with_card.text = _end_text(result.ending)
+		with_card.text = _end_text(result.ending, with_card_caption)
 	if result.immediate_uncertain:
 		target.text += "・目安"
 		if result.ending.is_empty():
@@ -118,8 +124,8 @@ func summary(card: Dictionary) -> String:
 	var first = "%s ／ %s" % [card.name, target.text]
 	if reason.visible:
 		return first + "\n" + reason.text
-	return "%s\n敵のHP減少合計 %s ／ 防御 %s ／ 残りEN %s ／ 逆流値 %s\nそのまま終了　%s\n使って終了　%s" % [
-		first, damage.text, block.text, energy.text, pressure.text, without.text, with_card.text
+	return "%s\n敵のHP減少合計 %s ／ 防御 %s ／ 残りEN %s ／ 逆流値 %s\n%s　%s\n%s　%s" % [
+		first, damage.text, block.text, energy.text, pressure.text, without_caption.text, without.text, with_card_caption.text, with_card.text
 	] + detail_hint
 
 static func show_aftermath(value: Label, cost: Dictionary, victory: bool = false) -> String:
@@ -139,9 +145,16 @@ static func show_aftermath(value: Label, cost: Dictionary, victory: bool = false
 static func _pressure(st: int, rolls: int) -> String:
 	return str(st) + ("(%d回)" % rolls if rolls > 0 else "")
 
-func _end_text(forecast: Dictionary) -> String:
+func _end_text(forecast: Dictionary, caption: Label) -> String:
+	caption.text = "使って終了" if caption == with_card_caption else "そのまま終了"
+	caption.add_theme_color_override("font_color", MUTED)
 	if forecast.get("unknown_draw", false):
 		return "引く札で変動"
-	var prefix = "目安 " if forecast.uncertain else ""
-	var hp = "HP%d" % forecast.hp_after if not forecast.lethal else "HP0危険"
-	return "%s%s 逆流%s" % [prefix, hp, _pressure(forecast.st_after, forecast.rolls)]
+	# Keep the warning above the values so two simultaneous danger estimates
+	# and a queued memory cost still fit the desktop header at 130% text.
+	if forecast.lethal:
+		caption.text = "使用後・危険" if caption == with_card_caption else "そのまま・危険"
+		caption.add_theme_color_override("font_color", CORAL)
+	if forecast.uncertain:
+		caption.text += "・目安"
+	return "HP%d 逆流%s" % [forecast.hp_after, _pressure(forecast.st_after, forecast.rolls)]

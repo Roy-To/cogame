@@ -211,7 +211,10 @@ func _check_costs(scene, pixel: bool, portrait: bool) -> void:
 	state.day = 7
 	state.st = 99
 	state.battle.energy = 5
-	state.battle.hand = [data.get_card("atk_many_scratches")]
+	state.battle.hand = [data.get_card("atk_three_slices")]
+	state.battle.enemies[0].hp = 60
+	state.battle.enemies[0].max_hp = 60
+	scene.director._sync_enemy_mirror_from_current()
 	state.battle.after_combat_effects = data.get_card("mem_pressing_hand").after_combat_effects
 	scene._refresh_ui()
 	for frame in range(4):
@@ -224,6 +227,12 @@ func _check_costs(scene, pixel: bool, portrait: bool) -> void:
 	for frame in range(4):
 		await process_frame
 	_expect(scene.get_viewport_rect().encloses(row.get_global_rect()), "Long cost preview clipped at %s" % root.size)
+	_expect(row.without_caption.text.contains("危険") and row.without_caption.text.contains("目安") and row.with_card_caption.text.contains("危険"), "Both warning captions must be visible")
+	_expect(bar.tooltip_text.count("危険") == 2 and row.aftermath.is_visible_in_tree(), "A double warning hid the memory cost or tooltip")
+	var folder = OS.get_environment("COGAME_ENEMY_QA_DIR")
+	if folder != "":
+		var path = folder.path_join("cost-danger-%d-%d.png" % [int(pixel), root.size.x])
+		_expect(root.get_texture().get_image().save_png(path) == OK, "Could not capture double warning")
 	if mobile:
 		scene._toggle_mobile_battle_card_focus(0)
 	else:
