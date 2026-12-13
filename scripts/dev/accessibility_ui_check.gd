@@ -6,6 +6,8 @@ func _init() -> void:
 	_run.call_deferred(scene)
 
 func _run(scene) -> void:
+	# Use the desktop layout for the 20pt baseline. Headless defaults to 64x64.
+	root.size = Vector2i(1280, 720)
 	for _frame in range(3):
 		await process_frame
 	if scene.se_player != null:
@@ -32,6 +34,15 @@ func _run(scene) -> void:
 	if scene.title_quick_config_button.get_theme_font_size("font_size") != title_size:
 		_fail("text scale compounded after reapplication")
 		return
+	# 320px wide uses a 1280-unit canvas. A 16px menu label scales to 83 units.
+	for size in [Vector2i(320, 568), Vector2i(1280, 720)]:
+		root.size = size
+		for _frame in range(3):
+			await process_frame
+		var expected = 83 if size.x == 320 else 26
+		if scene.title_quick_config_button.get_theme_font_size("font_size") != expected:
+			_fail("text scale did not follow the title layout at %s" % size)
+			return
 	if scene.theme.get_constant("outline_size", "Button") < 2:
 		_fail("high contrast did not enable text outline")
 		return
