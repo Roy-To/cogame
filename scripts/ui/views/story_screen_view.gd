@@ -23,10 +23,19 @@ func render(host) -> void:
 	if host.mobile_adv_title_label != null:
 		host.mobile_adv_title_label.visible = not landscape_pixel
 		host.mobile_adv_title_label.text = host._scene_title()
+	# The landscape canvas cannot scroll. Give memory confirmation and its
+	# full card the space normally occupied by the story and choice rows.
+	var confirming_memory = landscape_pixel and host.state.phase == "memory_choice" and host.event_choice_confirm_index >= 0
 	if host.mobile_adv_body_text != null:
+		host.mobile_adv_body_text.visible = not confirming_memory
 		host.mobile_adv_body_text.text = body_text(host)
 		host.mobile_adv_body_text.visible_characters = host.story_renderer.visible_character_count() if host._story_presentation_active() else -1
 		host.mobile_adv_body_text.custom_minimum_size = Vector2(0, 80 if landscape_pixel and host.event_choice_confirm_index >= 0 else 170)
+	if confirming_memory:
+		host._configure_choice_rows(host.mobile_adv_choice_buttons, host.mobile_adv_choice_rows, 0)
+		if host.input_mode_manager.uses_focus_navigation():
+			host.mobile_event_choice_preview.back_button.grab_focus()
+		return
 	for i in range(host.mobile_adv_choice_buttons.size()):
 		var button = host.mobile_adv_choice_buttons[i]
 		if i >= host.current_actions.size():

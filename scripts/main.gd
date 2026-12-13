@@ -204,6 +204,8 @@ var title_slot_presenter = TitleSlotPresenterClass.new()
 var card_copy_presenter = CardCopyPresenterClass.new()
 var desktop_battle_renderer = DesktopBattleRendererClass.new()
 var deck_controller = DeckControllerClass.new(self)
+var shop_preview = preload("res://scripts/ui/shop_preview.gd").new()
+var relic_purchase_button: Button
 var battle_feedback = BattleFeedbackClass.new(self)
 var mobile_battle_renderer = MobileBattleRendererClass.new()
 var card_forecast = CardForecastController.new(self)
@@ -779,6 +781,9 @@ func _show_relic_detail_popup(relic_id: String) -> void:
 	relic_detail_overlay.visible = true
 
 func _hide_relic_detail_popup() -> void:
+	if relic_purchase_button != null:
+		relic_purchase_button.hide()
+	shop_preview.close(self)
 	if relic_detail_overlay != null and relic_detail_overlay.visible:
 		relic_detail_overlay.visible = false
 	relic_detail_id = ""
@@ -812,10 +817,14 @@ func _on_deck_overlay_close_pressed() -> void:
 	deck_controller.on_deck_overlay_close_pressed()
 
 func _hide_deck_card_preview() -> void:
+	shop_preview.close(self)
 	deck_controller.hide_deck_card_preview()
 
 func _confirm_card_reward_selection() -> void:
-	deck_controller.confirm_card_reward_selection()
+	if not shop_preview.pending.is_empty():
+		shop_preview.confirm(self)
+	else:
+		deck_controller.confirm_card_reward_selection()
 
 func _confirm_deck_delete_selection() -> void:
 	deck_controller.confirm_deck_delete_selection()
@@ -3516,12 +3525,12 @@ func _refresh_event_choice_previews() -> void:
 	if state != null and state.phase == "memory_choice" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
 		var memory_action = _ensure_dict(current_actions[event_choice_confirm_index])
 		var memory_choice = director.memory_choice_spec(str(memory_action.get("arg", ""))) if director != null else {}
-		var memory_effect_text = _memory_effect_summary(memory_choice)
+		var memory_effect_text = _memory_forecast(memory_choice) + "\n" + _memory_effect_summary(memory_choice)
 		if str(memory_action.get("arg", "")) == "touch":
 			var touch_card_name = _memory_touch_card_name()
 			if touch_card_name != "":
-				memory_effect_text += "\n記憶カード：「%s」" % touch_card_name
-		effect_text = "%s\n%s\n%s" % [
+				memory_effect_text += " / 記憶カード「%s」" % touch_card_name
+		effect_text = "%s / %s\n%s" % [
 			str(memory_choice.get("label", memory_action.get("label", "選択"))),
 			str(memory_choice.get("subtext", "")),
 			memory_effect_text
@@ -4310,11 +4319,26 @@ func _memory_choice_detail_text() -> String:
 
 func _memory_action_label(choice_id: String) -> String:
 	var choice = director.memory_choice_spec(choice_id)
-	return "%s\n%s / %s" % [
-		choice_id,
+	return "%s / %s\n%s" % [
 		str(choice.get("label", choice_id)),
-		str(choice.get("subtext", ""))
+		str(choice.get("subtext", "")),
+		_memory_forecast(choice)
 	]
+
+func _memory_forecast(choice: Dictionary) -> String:
+	var effects = _ensure_dict(choice.get("effects", {}))
+	var mp_after = state.mp + int(effects.get("mp", 0))
+	# BackflowService reserves each full 100 outside battle. The random effect is rolled later.
+	var total = maxi(0, state.st + int(effects.get("st", 0)))
+	var added = floori(total / 100.0)
+	var parts = ["MP %d→%d" % [state.mp, mp_after], "逆流値 %d→%d" % [state.st, total % 100]]
+	if added > 0:
+		parts.append("逆流予約 +%d回" % added)
+	var risk = _backflow_risk_state().label
+	if risk != "":
+		var next_risk = _backflow_risk_state(state.backflow_total_count + added).label
+		parts.append("危険度 " + (risk if risk == next_risk else "%s→%s" % [risk, next_risk]))
+	return "　".join(parts)
 
 func _memory_effect_summary(choice: Dictionary) -> String:
 	var explicit = str(choice.get("effect_summary", ""))
@@ -4396,6 +4420,13 @@ func _on_action_pressed(index: int) -> void:
 	if command == "story_previous" or command == "story_next":
 		_change_story_page(-1 if command == "story_previous" else 1)
 		return
+	if command == "shop" and str(item.get("arg", "")).begins_with("buy_"):
+		shop_preview.open(self, item.arg)
+		return
+	_perform_action(item)
+
+func _perform_action(item: Dictionary) -> void:
+	var command = str(item.get("cmd", ""))
 	var before = _audio_snapshot()
 	_play_action_se_before(item)
 	if command == "pick_card":

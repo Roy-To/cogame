@@ -11,6 +11,12 @@ var deck_preview_text_scroll_start_pointer = Vector2.ZERO
 var deck_preview_text_scroll_start_value = 0.0
 
 var host
+var filters
+
+func build_filters(box: VBoxContainer) -> void:
+	filters = preload("res://scripts/ui/deck_filters.gd").new()
+	filters.changed.connect(_rebuild_deck_overlay)
+	box.add_child(filters)
 
 func _init(scene) -> void:
 	host = scene
@@ -28,7 +34,7 @@ func _open_overlay(source: String) -> void:
 	deck_upgrade_mode = host.state.phase == "card_upgrade"
 	deck_delete_selected_choice = -1
 	deck_upgrade_selected_choice = -1
-	_rebuild_deck_overlay()
+	_rebuild_deck_overlay(true)
 	host.deck_preview_overlay.visible = false
 	host.deck_overlay.move_to_front()
 	host.deck_overlay.visible = true
@@ -99,7 +105,10 @@ func on_deck_overlay_close_pressed() -> void:
 		return
 	hide_deck_overlay()
 
-func _rebuild_deck_overlay() -> void:
+func _rebuild_deck_overlay(reset_filters: bool = false) -> void:
+	var scroll = host.deck_canvas.get_parent()
+	scroll.scroll_horizontal = 0
+	scroll.scroll_vertical = 0
 	for child in host.deck_canvas.get_children():
 		host.deck_canvas.remove_child(child)
 		child.queue_free()
@@ -122,6 +131,10 @@ func _rebuild_deck_overlay() -> void:
 		for card_variant in battle_pile_cards(host.deck_overlay_source):
 			cards.append(host._ensure_dict(card_variant).duplicate(true))
 	cards.sort_custom(_deck_card_less)
+	var total = cards.size()
+	if reset_filters:
+		filters.setup(host, cards, _deck_card_type_order)
+	cards = cards.filter(filters.matches)
 	var groups = {}
 	for card_variant in cards:
 		var card = host._ensure_dict(card_variant)
@@ -174,13 +187,21 @@ func _rebuild_deck_overlay() -> void:
 		empty_label.position = Vector2(0, 54)
 		empty_label.size = Vector2(620, 60)
 		empty_label.text = "強化できるカードはありません。自動で前の画面へ戻ります。" if deck_upgrade_mode else "カードはありません"
+		if total > 0:
+			empty_label.text = "条件に合うカードがありません。"
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_label.add_theme_font_size_override("font_size", 20)
 		empty_label.add_theme_color_override("font_color", host.TEXT_MUTE)
 		host.deck_canvas.add_child(empty_label)
 	var source_title = "山札" if host.deck_overlay_source == "draw" else ("捨て札" if host.deck_overlay_source == "discard" else ("廃棄札" if host.deck_overlay_source == "exhaust" else "保有デッキ"))
-	host.deck_summary_label.text = "削除するカードを選択  %d枚" % cards.size() if deck_delete_mode else ("強化するカードを選択  %d枚" % cards.size() if deck_upgrade_mode else "%s  %d枚" % [source_title, cards.size()])
-	host.deck_hint_label.text = "カードを選ぶと拡大します。内容を確認してから『このカードを削除』を押してください。" if deck_delete_mode else ("未強化カードから1枚選び、内容を確認して強化してください。キャンセルすると前の画面へ戻ります。" if deck_upgrade_mode else "コスト順。各コスト内は アタック → スキル → パワー。カードを押すと拡大します。")
+	if deck_delete_mode:
+		source_title = "削除するカードを選択"
+	elif deck_upgrade_mode:
+		source_title = "強化するカードを選択"
+	host.deck_summary_label.text = "%s  全%d枚" % [source_title, total]
+	if filters.selected_type != null or filters.selected_cost != null:
+		host.deck_summary_label.text += "   %d枚表示" % cards.size()
+	host.deck_hint_label.text = "カードを選ぶと拡大します。内容を確認してから『このカードを削除』を押してください。" if deck_delete_mode else ("未強化カードから1枚選び、内容を確認して強化してください。キャンセルすると前の画面へ戻ります。" if deck_upgrade_mode else "種類とコストを組み合わせて絞り込めます。カードを押すと拡大します。")
 	if deck_delete_mode:
 		host.deck_close_button.text = "削除をやめる"
 		host.deck_close_button.disabled = false
@@ -246,6 +267,8 @@ func _configure_deck_preview_comparison(show_comparison: bool) -> void:
 		return
 	if reward_fit != null:
 		reward_fit.hide()
+		for control in [host.deck_preview_card, host.deck_preview_close_button, host.deck_preview_reward_button]:
+			control.scale = Vector2.ONE
 		host.deck_preview_reward_button.position = host.deck_preview_overlay.size * 0.5 + Vector2(-140, 200)
 	host.deck_preview_card.offset_left = -304 if show_comparison else -140
 	host.deck_preview_card.offset_top = -187
@@ -275,6 +298,7 @@ func hide_deck_card_preview() -> void:
 		host.deck_preview_delete_button.visible = false
 	if host.deck_preview_reward_button != null:
 		host.deck_preview_reward_button.visible = false
+		host.deck_preview_reward_button.text = "このカードを取得"
 	host.deck_preview_overlay.visible = false
 	_restore_deck_preview_parent()
 
@@ -286,6 +310,9 @@ func show_card_reward_preview(choice_index: int) -> void:
 	if host.state == null or host.state.phase != "card_reward" or choice_index < 0 or choice_index >= host.state.pending_card_choices.size():
 		return
 	host.card_reward_preview_choice = choice_index
+	show_card_comparison(host._ensure_dict(host.state.pending_card_choices[choice_index]))
+
+func show_card_comparison(card: Dictionary) -> void:
 	host._play_se("se_ui_panel_open", -3.0, 0.02)
 	deck_delete_selected_choice = -1
 	deck_delete_mode = false
@@ -293,7 +320,6 @@ func show_card_reward_preview(choice_index: int) -> void:
 	deck_upgrade_mode = false
 	if host.deck_preview_overlay.get_parent() != host:
 		host.deck_preview_overlay.reparent(host, false)
-	var card = host._ensure_dict(host.state.pending_card_choices[choice_index])
 	_show_deck_card_preview(card)
 	if reward_fit == null:
 		reward_fit = RewardFit.new(host)
@@ -310,13 +336,16 @@ func _position_reward_fit() -> void:
 	# Tall virtual canvases leave room below the card for larger text.
 	var center = host.deck_preview_overlay.size * 0.5
 	var stack = host.deck_preview_overlay.size.y >= 1800
-	var origin = center + (Vector2(-140, -374) if stack else Vector2(-372, -187))
+	var zoom = 2.0 if stack else 1.0
+	for control in [host.deck_preview_card, host.deck_preview_close_button, host.deck_preview_reward_button]:
+		control.scale = Vector2.ONE * zoom
+	var origin = center + (Vector2(-280, -690) if stack else Vector2(-372, -187))
 	host.deck_preview_card.position = origin
-	host.deck_preview_close_button.position = origin - Vector2(0, 58)
-	host.deck_preview_reward_button.position = origin + Vector2(0, 387)
+	host.deck_preview_close_button.position = origin - Vector2(0, 58 * zoom)
+	host.deck_preview_reward_button.position = origin + Vector2(0, 387 * zoom)
 	reward_fit.size = Vector2(440, 374)
 	reward_fit.scale = Vector2.ONE * (1.5 if stack else 1.0)
-	reward_fit.position = center + (Vector2(-330, 94) if stack else Vector2(-68, -187))
+	reward_fit.position = center + (Vector2(-330, 230) if stack else Vector2(-68, -187))
 
 func confirm_card_reward_selection() -> void:
 	if host.director == null or host.state == null or host.state.phase != "card_reward" or host.card_reward_preview_choice < 0:
