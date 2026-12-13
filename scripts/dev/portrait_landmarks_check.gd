@@ -116,6 +116,17 @@ func _night() -> void:
 		rectangles.append(rect)
 		if i in available:
 			_expect(scene.game_scroll.get_global_rect().grow(1).encloses(rect), "Offscreen start " + note)
+	# The first touch starts with a zero-width, hidden Label. Measure the
+	# preview immediately, before any hover or second redraw can correct it.
+	for i in available:
+		scene.mobile_night_buttons[i].button_down.emit()
+		var hint = scene.night_preview.portrait_hint
+		var box = hint.get_global_rect()
+		_expect(hint.is_visible_in_tree() and box.size.y > 0 and hint.get_visible_line_count() == hint.get_line_count(), "Clipped route summary " + context)
+		_expect(scene.game_scroll.get_global_rect().grow(1).encloses(box), "Route summary outside screen " + context)
+		for rect in rectangles:
+			_expect(not box.intersects(rect), "Route summary hides a landmark " + context)
+		scene.night_preview.clear()
 
 func _capture(phase: String, tutorial: bool) -> void:
 	var dir = OS.get_environment("COGAME_OPTIONS_DIR")

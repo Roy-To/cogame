@@ -214,11 +214,16 @@ func redraw() -> void:
 	guide.modulate = NEXT_COLOR if active else Color.WHITE
 	portrait_hint.visible = active and portrait
 	if portrait_hint.visible:
-		portrait_hint.text = hint
 		var units = host.get_viewport_rect().size.x / maxf(320, host.get_window().size.x)
 		portrait_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		portrait_hint.custom_minimum_size.x = host.mobile_night_panel.size.x - 24
+		# Set the wrapping width before measuring the first visible line.
+		# Otherwise a hidden Label can reserve one row per character.
+		portrait_hint.size.x = portrait_hint.custom_minimum_size.x
 		host._set_ui_font(portrait_hint, maxf(18, 12 * units))
+		portrait_hint.text = hint
+		# Reflow before reset_size reads the cached height after rotation.
+		portrait_hint.get_line_count()
 		portrait_hint.reset_size()
 		_position_portrait_hint()
 	if not active or (not pixel and not portrait):
