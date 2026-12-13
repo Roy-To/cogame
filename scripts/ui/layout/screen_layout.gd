@@ -14,9 +14,9 @@ static func apply_screen_layout(host) -> void:
 		host.game_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		host.call_deferred("_clamp_game_root_to_viewport")
 	var kind = ResponsiveLayout.screen_layout_kind(host)
-	# Share spare portrait height with the battle panel inside the scroll view.
 	var tall_battle = kind == "battle" and ResponsiveLayout.is_portrait_mock_view(host)
-	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle else Control.SIZE_FILL
+	var card_rewards = host.state != null and host.state.phase == "card_reward" and ResponsiveLayout.is_portrait_mock_view(host)
+	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle or card_rewards else Control.SIZE_FILL
 	var kind_changed = kind != host.last_screen_layout_kind
 	host.last_screen_layout_kind = kind
 	_place_action_panel_for_layout(host)
@@ -280,7 +280,7 @@ static func _apply_mobile_panel_sizes(host, kind: String, surface: String) -> vo
 			"battle_hand":
 				host.action_panel_node.custom_minimum_size = Vector2(0, 300)
 			"shop_shelf", "reward_cards":
-				host.action_panel_node.custom_minimum_size = Vector2(0, 900)
+				host.action_panel_node.custom_minimum_size = Vector2.ZERO if host.state.phase == "card_reward" else Vector2(0, 900)
 			"option_list":
 				host.action_panel_node.custom_minimum_size = Vector2(0, 460)
 			"adv_choices":
@@ -298,7 +298,7 @@ static func _apply_mobile_panel_sizes(host, kind: String, surface: String) -> vo
 			"battle_hand":
 				host.action_scroll.custom_minimum_size = Vector2(0, 210)
 			"shop_shelf", "reward_cards":
-				host.action_scroll.custom_minimum_size = Vector2(0, 760)
+				host.action_scroll.custom_minimum_size = Vector2.ZERO if host.state.phase == "card_reward" else Vector2(0, 760)
 			"option_list":
 				host.action_scroll.custom_minimum_size = Vector2(0, 350)
 			"adv_choices":

@@ -78,22 +78,27 @@ static func place_card(host, panel: Button, visual: Dictionary, origin: Vector2,
 	panel.size = CARD * zoom
 	panel.position = origin
 	_font(host, visual.cost, 25 * zoom)
-	var name_size = roundi(22 * zoom)
-	_font(host, visual.name, name_size)
-	var font = visual.name.get_theme_font("font")
-	# Measure the final raster size. Rounding at 130% can wrap a trailing +.
-	while name_size > 1:
-		var width = font.get_string_size(visual.name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, visual.name.get_theme_font_size("font_size")).x
-		if width <= panel.size.x * 0.69:
-			break
-		name_size = mini(name_size - 1, floori(name_size * panel.size.x * 0.69 / width))
-		_font(host, visual.name, maxi(1, name_size))
+	_fit_line(host, visual.name, 22 * zoom, panel.size.x * 0.69)
+	# The rules panel spans 88% of the face with eight pixels of padding on
+	# each side. Long target names should not leave a single character below.
+	_fit_line(host, visual.type, 17 * zoom, panel.size.x * 0.88 - 18)
 	for label in [visual.name, visual.cost]:
 		label.add_theme_constant_override("outline_size", ceili(3 * zoom))
 		label.add_theme_color_override("font_outline_color", Color("0b121f"))
-	_font(host, visual.type, 17 * zoom)
 	_font(host, visual.effect, 18 * zoom, "normal_font_size")
 	_font(host, visual.preview_cost, 16 * zoom)
+
+static func _fit_line(host, label: Label, points: float, limit: float) -> void:
+	var base = maxi(1, roundi(points))
+	var font = label.get_theme_font("font")
+	_font(host, label, base)
+	# Measure the final raster size. Rounding at 130% can wrap a trailing +.
+	while base > 1:
+		var width = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		if width <= limit:
+			break
+		base = clampi(floori(base * limit / width), 1, base - 1)
+		_font(host, label, base)
 
 static func _heading(host, label: Label, origin: Vector2, zoom: float) -> void:
 	_font(host, label, 20 * zoom)
