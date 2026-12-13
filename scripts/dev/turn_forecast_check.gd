@@ -62,7 +62,12 @@ func _run() -> void:
 	_expect(actions.get(0, {}).get("attack") == 12 and actions.get(0, {}).get("blocked") == 5, "First attacker must account for both hits")
 	_expect(actions.get(1, {}).get("attack") == 4 and actions.get(1, {}).get("block") == 7, "Mixed action lost its block or attack")
 	_expect(not result.lethal and not result.uncertain, "Ordinary forecast should be exact")
+	# _battle selected the second enemy while the temporary action fields
+	# still describe the first one. Neither turn may overwrite its action.
+	var mixed_action = state.battle.enemies[1].data.actions.act.duplicate(true)
 	_compare_end(result)
+	_expect(state.battle.enemies[1].data.actions.act == mixed_action and state.battle.enemies[1].block == 7, "Changing actors overwrote the second enemy's action")
+	_expect(state.battle.selected_enemy_index == 1 and state.battle.enemy == state.battle.enemies[1].data, "Selection and actor fields disagree after the turn")
 
 	_battle()
 	state.battle.active_powers = [game.data.get_card("pwr_hold_breath")]

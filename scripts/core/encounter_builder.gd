@@ -98,6 +98,9 @@ func start_battle_with_enemies(kind: String, enemies: Array, template_id: String
 		host.state.battle["tutorial_step"] = 2
 		_set_tutorial_opening_hand(["atk_line_cut", "def_defend", "atk_strike", "skl_breath", "atk_heavy_strike"])
 	host.backflow_service.resolve_pending_backflows()
+	# Opening effects can visit every enemy. Keep their original resolution
+	# order, then give the player a target an ordinary attack can reach.
+	host.battle_engine.restore_player_target(host)
 	host.state.log_event("%s 戦開始。" % host._enemy_group_name())
 	host._update_enemy_intent()
 

@@ -59,7 +59,7 @@ func play_card(host, index: int) -> void:
 		host._flush_battle_backflows()
 		host._sync_enemy_phase()
 		host._update_enemy_intent()
-		_restore_target(host, selected)
+		restore_player_target(host, selected)
 		return
 	host._queue_card_after_combat_effects(card)
 	host._apply_battle_effects(host._ensure_array(card.get("effects", [])), "player", "enemy", card)
@@ -78,7 +78,7 @@ func play_card(host, index: int) -> void:
 	host._flush_battle_backflows()
 	host._sync_enemy_phase()
 	host._update_enemy_intent()
-	_restore_target(host, selected)
+	restore_player_target(host, selected)
 
 func end_turn(host) -> void:
 	if host.state.phase != "battle":
@@ -88,7 +88,7 @@ func end_turn(host) -> void:
 	host._apply_hand_end_turn_effects()
 	if host.state.phase != "battle":
 		return
-	_restore_target(host, selected)
+	restore_player_target(host, selected)
 	host._discard_hand_all()
 	host._handle_player_end_turn_specials()
 	host._tick_statuses("player")
@@ -129,14 +129,18 @@ func execute_enemy_turn(host) -> void:
 		return
 	battle["turn"] = int(battle.get("turn", 1)) + 1
 	host._begin_player_turn()
-	_restore_target(host, selected)
+	restore_player_target(host, selected)
 
 # Group effects and enemy actions temporarily use the targeting slot. Let
 # reactions and turn-start effects finish on their own targets first.
-func _restore_target(host, selected: int) -> void:
-	if host.state.phase != "battle" or host._battle().get("selected_enemy_index") == selected:
+func restore_player_target(host, selected: int = -1) -> void:
+	if host.state.phase != "battle":
 		return
-	if not host._set_current_enemy_index(selected):
-		var living = host._living_enemy_indices()
-		if not living.is_empty():
-			host._set_current_enemy_index(int(living[0]))
+	if selected >= 0 and host._set_current_enemy_index(selected):
+		return
+	# At the start of a fight or after a kill, prefer a reachable enemy.
+	# An explicit choice, including a protected back row, takes priority above.
+	for index in host._living_enemy_indices():
+		if host.enemy_target_blocked_reason(index).is_empty():
+			host._set_current_enemy_index(index)
+			return

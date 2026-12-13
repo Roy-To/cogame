@@ -96,6 +96,18 @@ func _encounter(id: String):
 	return director
 
 func _check_retained_target(failures: Array) -> void:
+	# Warps visit the back row last. Only the player's aim returns to the
+	# primary enemy after all start-of-battle effects have been resolved.
+	var warped = _encounter("common_front_back")
+	warped.state.relics = ["elite_eternal_hourglass"]
+	warped.backflow_service.queue_pending_enemy_warp({"block": 8, "fury": 1})
+	warped.debug_start_encounter_template("common_front_back")
+	if warped.state.battle.selected_enemy_index != 0 or not warped.enemy_target_blocked_reason(warped._current_enemy_index()).is_empty():
+		failures.append("applying a warp left the initial target behind the front row")
+	for index in range(2):
+		var enemy = warped.state.battle.enemies[index]
+		if enemy.block != (8 if index == 0 else 5) or int(enemy.statuses.get("fury", 0)) < 1:
+			failures.append("restoring the initial target changed a warp or the opening relic hit")
 	for index in [1, 3]:
 		var director = _encounter("common_full_future_five")
 		var battle = director.state.battle
@@ -142,6 +154,18 @@ func _check_retained_target(failures: Array) -> void:
 	defeated.play_battle_card(0)
 	if battle.selected_enemy_index != 1 or battle.enemies[0].alive:
 		failures.append("a defeated target must not be restored")
+	# Enemy array order is not a guarantee of reachability after a defeat.
+	var group = []
+	for row in ["front", "back", "front"]:
+		group.append(defeated._make_enemy_state({"name": row, "pattern": []}, 20, group.size(), row, "center"))
+	defeated._start_battle_with_enemies("common", group)
+	battle = defeated.state.battle
+	battle.hand = [defeated.data.get_card("atk_strike")]
+	battle.enemies[0].hp = 1
+	defeated._sync_enemy_mirror_from_current()
+	defeated.play_battle_card(0)
+	if battle.selected_enemy_index != 2 or battle.enemies[0].alive or battle.enemy_hp != battle.enemies[2].hp:
+		failures.append("a defeated target should give way to a reachable enemy")
 
 func _check_pursuit_source(failures: Array) -> void:
 	var director = _encounter("boss_day6_keyring_formation")

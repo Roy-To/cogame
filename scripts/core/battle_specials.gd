@@ -34,6 +34,9 @@ func _specials_of(enemy: Dictionary) -> Array:
 
 func handle_player_end_turn_specials() -> void:
 	# Pursuit belongs to the enemy watching the player, not the last target.
+	# Switching actors writes the current mirror back. Refresh it from the
+	# selected enemy first, even when nobody has a pursuit effect.
+	host._sync_enemy_mirror_from_current()
 	var battle = host._battle()
 	var selected = host._current_enemy_index(false)
 	var played = int(battle.get("played_this_turn", 0))
