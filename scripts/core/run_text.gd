@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CardText = preload("res://scripts/core/card_text.gd")
+
 var _host_ref: WeakRef
 var host:
 	get:
@@ -128,7 +130,7 @@ func _battle_hand_summary_line(index: int, card: Dictionary) -> String:
 	var cost = int(card.get("cost", -1))
 	var cost_text = "X" if cost < 0 else "%dE" % cost
 	var lock_text = " [LOCK]" if bool(card.get("locked", false)) else ""
-	var text = str(card.get("text", ""))
+	var text = CardText.description(card, host.data.backflow_events)
 	if text != "":
 		text = " - %s" % text
 	return "%d. [%s]%s %s%s" % [

@@ -57,6 +57,7 @@ func _init() -> void:
 	_expect(presenter.shop_label(card, host).contains("[rare / 2E / MP 5]") and presenter.shop_label(card, host).ends_with("MP不足 2/5"), "shop label includes price and reason")
 	_expect(presenter.shop_tooltip({}, host) == "この枠は売り切れ。", "sold-out tooltip is stable")
 	_expect(presenter.shop_tooltip(card, host).begins_with("MP不足 2/5\n\n境界札"), "shop tooltip leads with reason")
+	_check_memory_copy(presenter, host)
 	if failures.is_empty():
 		print("Card copy presenter checks: ok")
 		quit(0)
@@ -64,6 +65,48 @@ func _init() -> void:
 	for failure in failures:
 		push_error(str(failure))
 	quit(1)
+
+func _check_memory_copy(presenter, host) -> void:
+	var data = preload("res://scripts/core/data_store.gd").new()
+	var director = preload("res://scripts/core/run_director.gd").new(data, false)
+	director.state = preload("res://scripts/core/run_state.gd").new()
+	director.state.phase = "battle"
+	host.director = director
+	var checked = 0
+	for original in data.cards:
+		if not original.has("after_combat_effects"):
+			continue
+		checked += 1
+		var restored = JSON.parse_string(JSON.stringify(data.upgrade_card(original)))
+		for card in [original, restored]:
+			var before = card.duplicate(true)
+			director.state.st = 0
+			director.state.mp = 10
+			director.state.battle = {"hand": [card]}
+			director.battle_specials.apply_after_combat_effects(card)
+			var outcome = "逆流値+%d" % director.state.st
+			var face = presenter.card_face(card, host)
+			var texts = [
+				face.effect + "\n" + face.aftermath, presenter.card_tooltip(card, host), presenter.battle_label(card, "", "", host),
+				presenter.reward_label(card, host), presenter.shop_label(card, host), director.battle_summary_text()
+			]
+			for text in texts:
+				_expect(text.count("戦闘後") == 1 and text.contains(outcome) and not text.contains("逆流+1"), "Wrong combat aftermath on %s" % card.name)
+				_expect(text.count("MP-1") == int(director.state.mp == 9), "Wrong memory MP on %s" % card.name)
+			_expect(card == before, "Rendering altered %s" % card.name)
+	_expect(checked == 12, "Missing memory card fixtures")
+	data.backflow_events["pressure_to_st_multiplier"] = 4
+	var pressing = data.upgrade_card(data.get_card("mem_pressing_hand"))
+	var tooltip = presenter.card_tooltip(pressing, host)
+	_expect(tooltip.contains("逆流値+22") and tooltip.contains("32ダメージ") and tooltip.count("弱体") == 1 and tooltip.contains("弱体2"), "Upgraded effect, stacks or current multiplier missing")
+	pressing.after_combat_effects = [{"op": "pressure_add", "amount": 2}, {"op": "st_sub", "amount": 1}, {"op": "mp_add", "amount": -2}]
+	_expect(presenter.card_face(pressing, host).aftermath == "戦闘後 逆流値+7 MP-2", "Must read the saved effects, not a catalog lookup")
+	for id in ["mem_presence_behind", "mem_mirror_shard"]:
+		var original = data.get_card(id)
+		var upgraded = data.upgrade_card(original)
+		_expect(presenter.card_face(upgraded, host).effect.begins_with("単体に") and not presenter.target_badge(upgraded).contains("列妨害"), "Use the upgraded damage target on %s" % id)
+	var regular = data.get_card("def_defend")
+	_expect(presenter.card_face(regular, host) == {"effect": regular.text, "aftermath": ""}, "Ordinary card face changed")
 
 func _expect(condition: bool, label: String) -> void:
 	if not condition:

@@ -592,6 +592,7 @@ static func _build_action_panel(host) -> void:
 		button.mouse_entered.connect(host._on_action_hovered.bind(i))
 		button.mouse_exited.connect(host._on_action_unhovered.bind(i))
 		button.focus_entered.connect(host._on_action_hovered.bind(i))
+		button.focus_exited.connect(host._on_action_unhovered.bind(i))
 		UiStyles.style_button(host, button, "neutral")
 		host.action_grid.add_child(button)
 		host.action_buttons.append(button)

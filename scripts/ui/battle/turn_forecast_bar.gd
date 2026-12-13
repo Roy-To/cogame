@@ -6,7 +6,7 @@ const WARNING = Color("ffcf76")
 const DANGER = Color("ff8c84")
 
 var card_row = CardForecastRow.new()
-var turn_row = HBoxContainer.new()
+var turn_row = BoxContainer.new()
 var turn_tooltip := ""
 var captions: Array[Label] = []
 var heading: Label
@@ -15,6 +15,7 @@ var blocked: Label
 var hp: Label
 var enemy_block: Label
 var backflow: Label
+var aftermath: Label
 
 func _init() -> void:
 	visible = false
@@ -34,12 +35,23 @@ func _init() -> void:
 	turn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	turn_row.add_theme_constant_override("separation", 16)
 	add_child(turn_row)
-	heading = _label(turn_row, 16, Color.WHITE)
-	attack = _metric(turn_row, "敵の攻撃", DANGER)
-	blocked = _metric(turn_row, "防ぐ量", Color("89d5fa"))
-	hp = _metric(turn_row, "残りHP", Color.WHITE)
-	enemy_block = _metric(turn_row, "敵の防御", Color("cfc2ff"))
-	backflow = _metric(turn_row, "逆流値", Color.WHITE)
+	var incoming = _group()
+	var effects = _group()
+	heading = _label(incoming, 16, Color.WHITE)
+	attack = _metric(incoming, "敵の攻撃", DANGER)
+	blocked = _metric(incoming, "防ぐ量", Color("89d5fa"))
+	hp = _metric(incoming, "残りHP", Color.WHITE)
+	enemy_block = _metric(effects, "敵の防御", Color("cfc2ff"))
+	backflow = _metric(effects, "逆流値", Color.WHITE)
+	aftermath = _metric(effects, "戦闘後", WARNING)
+
+func _group() -> HBoxContainer:
+	var group = HBoxContainer.new()
+	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	group.alignment = BoxContainer.ALIGNMENT_CENTER
+	group.add_theme_constant_override("separation", 16)
+	turn_row.add_child(group)
+	return group
 
 func _label(parent: Container, font_size: int, color: Color) -> Label:
 	var label = Label.new()
@@ -65,10 +77,12 @@ func set_portrait(portrait: bool, text_scale: float) -> void:
 	var size_px = 26 if portrait else 16
 	if heading.get_meta(&"accessibility_base_font_size", 0) == size_px:
 		return
+	turn_row.vertical = portrait
+	turn_row.add_theme_constant_override("separation", 4 if portrait else 16)
 	card_row.set_portrait(portrait, text_scale)
 	for title in captions + [heading]:
 		_set_base_size(title, size_px, text_scale)
-	for value in [attack, blocked, hp, enemy_block, backflow]:
+	for value in [attack, blocked, hp, enemy_block, backflow, aftermath]:
 		_set_base_size(value, 34 if portrait else 21, text_scale)
 
 func _set_base_size(label: Label, size_px: int, text_scale: float) -> void:
@@ -100,7 +114,10 @@ func refresh(forecast: Dictionary) -> void:
 	enemy_block.text = "+%d" % forecast.enemy_block
 	hp.text = "%d→%d" % [forecast.hp_before, forecast.hp_after]
 	hp.modulate = DANGER if forecast.hp_after < forecast.hp_before else SAFE
-	if forecast.lethal:
+	if forecast.get("unknown_draw", false):
+		hp.text = "引く札で変動"
+		hp.modulate = WARNING
+	elif forecast.lethal:
 		hp.text += " 危険"
 	backflow.text = "%d→%d" % [forecast.st_before, forecast.st_after]
 	backflow.modulate = WARNING if forecast.rolls > 0 else Color.WHITE
@@ -109,8 +126,11 @@ func refresh(forecast: Dictionary) -> void:
 	tooltip_text = "今ターンを終了した場合の予測\n敵の攻撃合計 %s ／ ブロックで防ぐ量 %s ／ 敵の防御 %s\nHP %s\n未使用ENによる逆流値 +%d（EN持ち越し %d）\n逆流値 %s" % [
 		attack.text, blocked.text, enemy_block.text, hp.text, forecast.st_gain, forecast.carried, backflow.text
 	]
-	if forecast.lethal:
+	if forecast.lethal and not forecast.get("unknown_draw", false):
 		tooltip_text += "\nHPが尽きる時点までの予測です。"
-	if forecast.uncertain:
+	tooltip_text += CardForecastRow.show_aftermath(aftermath, forecast.get("after_combat", {}))
+	if forecast.get("unknown_draw", false):
+		tooltip_text += "\n途中で引く札の効果で結果が変わります。"
+	elif forecast.uncertain:
 		tooltip_text += "\n逆流などのランダムな効果で結果が変わるため、数値は目安です。"
 	turn_tooltip = tooltip_text
