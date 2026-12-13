@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Memory Night</title>
+  $GODOT_HEAD_INCLUDE
+  <style>
+    :root { color-scheme: dark; background: #070e1e; color: #f9f1d9; font-family: system-ui, sans-serif; }
+    body { margin: 0; overflow: hidden; overscroll-behavior: none; }
+    #viewport {
+      position: fixed; inset: 0; box-sizing: border-box;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+               env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    #game { position: relative; width: 100%; height: 100%; }
+    canvas {
+      display: block; width: 100%; height: 100%; outline: none; touch-action: none;
+      -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+    }
+    #loading {
+      position: absolute; inset: 0; display: flex; overflow: auto; text-align: center;
+      background: radial-gradient(ellipse at 50% 70%, #153353, #081529 60%, #040a18);
+    }
+    #intro { margin: auto; padding: 20px 0; width: min(84%, 350px); }
+    svg { width: 66px; height: 66px; }
+    h1 {
+      margin: 16px 0 36px; font: 500 clamp(22px, 6.5vw, 32px) ui-monospace, monospace;
+      color: #d3e7ef; letter-spacing: .105em; text-indent: .105em;
+    }
+    progress { display: block; width: 100%; height: 6px; accent-color: #f0ca7c; border: 0; }
+    progress::-webkit-progress-bar { background: #294362; }
+    progress::-webkit-progress-value { background: #f0ca7c; }
+    p { margin: 15px 0 0; font-size: 14px; line-height: 1.75; }
+    #amount { color: #9fbcd4; font: 14px ui-monospace, monospace; min-height: 1.25em; margin-top: 5px; }
+    button {
+      min-height: 48px; margin-top: 18px; padding: 0 28px; background: #17324b;
+      color: #fff5dc; border: 1px solid #eabf73; border-radius: 5px; font: inherit; cursor: pointer;
+    }
+    @media (max-height: 420px) {
+      svg { width: 36px; height: 36px; }
+      h1 { margin: 4px 0 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main id="viewport">
+    <div id="game">
+      <canvas id="canvas" inert aria-label="Memory Night" tabindex="0"></canvas>
+      <div id="loading">
+        <div id="intro">
+          <svg viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#ecc97a" d="M13 3h5v2h-4v2h-2v4h-1v5h2v3h3v2h5v-1h4v-2h2v4h-2v3h-3v2h-4v1h-8v-2H7v-2H5v-3H3V10h2V7h3V5h5z"/>
+            <path fill="#bde4ef" d="M23 3h2v3h3v2h-3v3h-2V8h-3V6h3zM17 13h2v2h-2zM29 22h2v2h-2z"/>
+          </svg>
+          <h1>MEMORY NIGHT</h1>
+          <progress aria-label="読み込み状況"></progress>
+          <p id="message" role="status">ゲームの準備をしています</p>
+          <p id="amount"></p>
+          <noscript>プレイするには JavaScript を有効にしてください。</noscript>
+          <button id="retry" type="button" hidden>再読み込み</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const viewport = document.getElementById("viewport");
+    const game = document.getElementById("game");
+    const canvas = document.getElementById("canvas");
+    const loading = document.getElementById("loading");
+    const message = document.getElementById("message");
+    const progress = document.querySelector("progress");
+    const amount = document.getElementById("amount");
+    const retry = document.getElementById("retry");
+    retry.onclick = () => location.reload();
+
+    // Use the visible part of the page. The game area excludes screen cutouts.
+    function resize() {
+      const area = window.visualViewport;
+      viewport.style.left = (area?.offsetLeft ?? 0) + "px";
+      viewport.style.top = (area?.offsetTop ?? 0) + "px";
+      viewport.style.width = (area?.width ?? innerWidth) + "px";
+      viewport.style.height = (area?.height ?? innerHeight) + "px";
+      const width = game.clientWidth;
+      const height = game.clientHeight;
+      if (!width || !height) return;
+      // The game uses the window size for its 900px breakpoint and touch targets.
+      const portrait = width <= 900 && width <= height;
+      const scale = portrait || matchMedia("(pointer: coarse)").matches ? 1 : window.devicePixelRatio || 1;
+      const w = Math.round(width * scale);
+      const h = Math.round(height * scale);
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+    }
+    resize();
+    document.addEventListener("visibilitychange", resize);
+    window.addEventListener("resize", resize);
+    window.addEventListener("pageshow", resize);
+    window.visualViewport?.addEventListener("resize", resize);
+    window.visualViewport?.addEventListener("scroll", resize);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(game);
+
+    let stalled;
+    let last = -1;
+    let stopped = false;
+    function watchDownload() {
+      clearTimeout(stalled);
+      stalled = setTimeout(() => {
+        message.textContent = "読み込みに時間がかかっています。通信環境をご確認ください。";
+        retry.hidden = false;
+      }, 30000);
+    }
+    function failed(text) {
+      stopped = true;
+      clearTimeout(stalled);
+      message.textContent = text;
+      amount.textContent = "";
+      progress.remove();
+      retry.hidden = false;
+    }
+    function onProgress(current, total) {
+      if (stopped || current <= last) return;
+      last = current;
+      watchDownload();
+      retry.hidden = true;
+      if (total > 0) {
+        progress.max = total;
+        progress.value = current;
+        amount.textContent = (current / 1e6).toFixed(1) + " / " + (total / 1e6).toFixed(1) + " MB";
+      }
+      message.textContent = total > 0 && current >= total ? "ゲームを起動しています" : "ゲームを読み込んでいます";
+    }
+    async function start() {
+      try {
+        const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+        if (missing.length) {
+          failed("この環境では起動できません。" + missing.join("、") + " をご確認ください。");
+          return;
+        }
+        const engine = new Engine($GODOT_CONFIG);
+        await engine.startGame({ canvas, onProgress });
+        function firstFrame() {
+          if (!window.__cogameRuntimeReady) return requestAnimationFrame(firstFrame);
+          clearTimeout(stalled);
+          loading.remove();
+          canvas.removeAttribute("inert");
+          canvas.focus({ preventScroll: true });
+        }
+        requestAnimationFrame(firstFrame);
+      } catch (error) {
+        console.error(error);
+        failed("ゲームを起動できませんでした。通信環境を確認して再度お試しください。");
+      }
+    }
+    watchDownload();
+    const runtime = document.createElement("script");
+    runtime.src = "$GODOT_URL";
+    runtime.onload = start;
+    runtime.onerror = () => failed("ゲームを読み込めませんでした。通信環境を確認して再度お試しください。");
+    document.head.appendChild(runtime);
+  </script>
+</body>
+</html>

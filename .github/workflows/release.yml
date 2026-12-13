@@ -123,7 +123,7 @@ jobs:
             windows-release.log
             windows-package.log
             outputs/web_runtime_report.json
-            outputs/web_runtime.png
+            outputs/web_runtime*.png
             build/releases/*.zip
             build/releases/*.sha256
             build/releases/CoGame-SBOM.spdx.json
