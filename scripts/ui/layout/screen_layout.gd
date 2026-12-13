@@ -21,7 +21,7 @@ static func apply_screen_layout(host) -> void:
 	# The reward panel already asks for a choice. Preserve space for its
 	# second row on short phone screens, including at 130% text size.
 	host.header_blurb.visible = kind != "battle" and not card_rewards
-	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle or card_rewards else Control.SIZE_FILL
+	host.main_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL if tall_battle or card_rewards or (portrait and kind == "story") else Control.SIZE_FILL
 	var kind_changed = kind != host.last_screen_layout_kind
 	host.last_screen_layout_kind = kind
 	_place_action_panel_for_layout(host)
@@ -204,7 +204,7 @@ static func _apply_screen_panel_sizes(host, kind: String) -> void:
 	if ResponsiveLayout.use_landscape_pixel_surface(host):
 		var landscape_panel = ResponsiveLayout.landscape_pixel_panel(host)
 		if landscape_panel != null:
-			landscape_panel.custom_minimum_size = Vector2(0, maxf(560.0, bounds.y - 16.0))
+			landscape_panel.custom_minimum_size = Vector2(0, maxf(560.0, host.get_viewport_rect().size.y - 16.0))
 		return
 	if portrait_mock:
 		_apply_mobile_panel_sizes(host, kind, surface)

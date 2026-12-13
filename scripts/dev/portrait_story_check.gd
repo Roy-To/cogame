@@ -85,10 +85,10 @@ func _ending(tutorial: bool) -> void:
 			var button = buttons[i]
 			_expect(button.is_visible_in_tree() and button.size.y * pixels >= 43.9, "Small story button: " + context)
 			_expect(button.get_theme_font_size("font_size") * pixels >= 12 * scale, "Tiny choice text: " + context)
-		var last = buttons[scene.current_actions.size() - 1]
-		await _show(last)
 		if index < count - 1:
-			await _tap(last)
+			_expect(scene.current_actions[0].cmd == "story_next", "Next changed position: " + context)
+			await _show(buttons[0])
+			await _tap(buttons[0])
 		else:
 			_expect(scene.current_actions[0].cmd == ("back_to_title" if tutorial else "new_run"), "Wrong ending action")
 	_expect(before == scene.state.to_dict() and rng == scene.director.rng.state, "Reading changed the run")

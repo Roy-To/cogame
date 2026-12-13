@@ -127,7 +127,7 @@ func _render(preview: Dictionary, index: int, mobile: bool) -> void:
 	if mobile:
 		# At phone width the illustration is a thumbnail. Repeat the rules
 		# beside it so the cost after battle can be read before confirming.
-		var show_rules = host._is_portrait_mock_view() and not card.is_empty()
+		var show_rules = host.story_screen_view.body_scrolls_with_page(host) and not card.is_empty()
 		preview.card_detail.visible = show_rules
 		preview.hint.visible = not show_rules
 		if show_rules:

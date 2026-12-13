@@ -67,6 +67,9 @@ static func build_landscape_pixel_hud(host, parent: Control, show_route_guide: b
 	UiStyles.style_button(host, title_button, "neutral")
 	title_button.add_theme_font_size_override("font_size", 18)
 	row.add_child(title_button)
+	var controls = [deck_button, config_button, title_button]
+	for button in controls:
+		host.card_touch.watch(button)
 	var route_guide = Label.new()
 	route_guide.visible = show_route_guide
 	route_guide.text = "◆ 現在地　▶ 移動可能　✓ 通過済み　— 未到達"
@@ -77,6 +80,8 @@ static func build_landscape_pixel_hud(host, parent: Control, show_route_guide: b
 	var relic_flow = make_landscape_relic_strip(host, header_box, 0, 48)
 	return {
 		"panel": panel,
+		"controls": controls,
+		"resource_row": resource_row,
 		"title": title_label,
 		"resources": resource_label,
 		"resource_values": resource_values,
@@ -85,6 +90,52 @@ static func build_landscape_pixel_hud(host, parent: Control, show_route_guide: b
 		"meta": meta_label,
 		"route_guide": route_guide,
 	}
+
+# Compact headers use text labels so the player need not recognise the icons.
+# Every change has a desktop counterpart for rotation and window resizing.
+static func fit(host, hud: Dictionary, short: bool) -> int:
+	var unit = host.get_viewport_rect().size.x / maxf(320, host.get_window().size.x)
+	var narrow = host.get_window().size.x < 760
+	var value_size = 12 if narrow else 13
+	var values = hud.resource_values
+	hud.meta.visible = not short
+	hud.title.custom_minimum_size.x = ceilf(49 * unit) if short and not narrow else 0 if short else 205
+	hud.title.visible = not (short and narrow)
+	if short:
+		hud.title.text = "Day %d" % host.state.day
+	host._set_ui_font(hud.title, 14 * unit if short else 20)
+	hud.resource_row.add_theme_constant_override("separation", ceili(9 * unit) if short else 12)
+	for key in values:
+		var value = values[key]
+		var group = value.get_parent()
+		group.visible = not short or key != "count"
+		group.get_child(0).visible = not short
+		host._set_ui_font(value, value_size * unit if short else 20)
+	if short:
+		values.hp.text = "HP " + values.hp.text
+		values.mp.text = "MP " + values.mp.text
+		values.backflow.text = "逆流 " + values.backflow.text + "\n累計 " + str(host.state.backflow_total_count) + "回"
+		hud.distortion_icon.custom_minimum_size = Vector2.ONE * ceilf(23 * unit)
+	else:
+		hud.distortion_icon.custom_minimum_size = Vector2(34, 34)
+	var captions = ["デッキ", "設定", "タイトル"] if short else ["デッキ", "⚙", "↩"]
+	var sizes = [Vector2(64, 34), Vector2(46, 34), Vector2(42, 34)]
+	var points = [14, 20, 18]
+	for i in hud.controls.size():
+		var button = hud.controls[i]
+		button.text = captions[i]
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if short else HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size = Vector2.ONE * ceilf(44 * unit) if short else sizes[i]
+		host._set_ui_font(button, 12.5 * unit if short else points[i])
+	var icon_size = ceili(44 * unit) if short else 48
+	var scroll = hud.relic_flow.get_parent()
+	var strip = scroll.get_parent()
+	strip.visible = not short or not host.state.relics.is_empty()
+	scroll.custom_minimum_size.y = icon_size + 2
+	var heading = strip.get_child(0)
+	heading.text = "レリック" if short else "RELIC"
+	host._set_ui_font(heading, 12 * unit if short else 12)
+	return icon_size
 
 static func make_landscape_distortion_icon(parent: Node, icon_size: int) -> TextureRect:
 	var icon = TextureRect.new()
