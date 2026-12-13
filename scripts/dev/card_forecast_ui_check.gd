@@ -94,10 +94,12 @@ func _run() -> void:
 	scene.state.battle.energy = 3
 	await _check_group(scene, pixel)
 	scene.settings["text_scale"] = 1.3
+	await _check_statuses(scene, pixel, false)
 	await _check_costs(scene, pixel, false)
 	root.size = Vector2i(540,900)
 	DisplayServer.window_set_size(root.size)
 	await process_frame
+	await _check_statuses(scene, pixel, true)
 	await _check_costs(scene, pixel, true)
 	state.battle.hand = [scene.director.data.get_card("def_defend")]
 	scene._refresh_ui()
@@ -158,6 +160,81 @@ func _run() -> void:
 	if failures.is_empty():
 		print("CARD_FORECAST_UI_OK")
 	quit(0 if failures.is_empty() else 1)
+
+func _check_statuses(scene, pixel: bool, portrait: bool) -> void:
+	var game = scene.director
+	game.debug_start_encounter_template("common_full_future_five")
+	var battle = scene.state.battle
+	battle.hand = [game.data.get_card("skl_all_breathe"), game.data.get_card("atk_heavy_strike"), game.data.get_card("rare_flash")]
+	battle.energy = 3
+	battle.active_powers = [game.data.get_card("pwr_record_wound")]
+	battle.enemies[0].hp = 1
+	battle.enemies[0].block = 0
+	for i in range(1, battle.enemies.size()):
+		battle.enemies[i].block = 3
+	battle.enemies[1].statuses = {"weak": 1}
+	game.select_enemy_target(0)
+	game._sync_enemy_mirror_from_current()
+	scene._refresh_ui()
+	scene.tutorial_overlay.hide()
+	var before = battle.duplicate(true)
+	var mobile = pixel or portrait
+	for index in [0, 1, 2]:
+		if mobile:
+			scene._toggle_mobile_battle_card_focus(index)
+		else:
+			scene.action_buttons[index].mouse_entered.emit()
+		for frame in range(4):
+			await process_frame
+		var markers = scene.mobile_battle_enemy_visuals
+		var first = markers[battle.enemies[0].slot_index].forecast
+		var second = markers[battle.enemies[1].slot_index].forecast
+		var hint = scene.action_hint_label.text
+		if mobile:
+			var regions = [scene.mobile_battle_card_buttons[index].get_global_rect()]
+			if not portrait:
+				regions.append(scene.landscape_battle_top_bar.get_global_rect())
+			for visual in markers:
+				var badge = visual.forecast
+				if not badge.is_visible_in_tree():
+					continue
+				var rect = badge.get_global_rect()
+				_expect(scene.get_viewport_rect().encloses(rect), "Status marker clipped")
+				for previous in regions:
+					_expect(not previous.intersects(rect), "Overlapping preview for card %d: %s and %s" % [index, rect, previous])
+				regions.append(rect)
+		if index == 0:
+			if mobile:
+				_expect(second.text.contains("弱体 1→2") and first.text.contains("脆弱 0→2"), "Missing status-only change or power")
+				for visual in markers:
+					var badge = visual.forecast
+					_expect(badge.is_visible_in_tree() and not badge.loss.visible, "Status marker missing or showing damage")
+			else:
+				_expect(hint.count("弱体") == 5 and hint.contains("脆弱 0→2") and hint.contains("弱体 1→2"), "Missing desktop group statuses")
+		elif index == 1:
+			if mobile:
+				_expect(first.text.contains("撃破") and not first.text.contains("脆弱"), "Do not attach the follow-up to a defeated enemy")
+				_expect(second.visible and second.text.contains("脆弱 0→2") and not second.loss.visible, "Show the actual recipient of the follow-up")
+			else:
+				_expect(hint.contains("撃破") and hint.contains("前中 脆弱 0→2"), "Missing desktop follow-up")
+		elif mobile:
+			for visual in markers:
+				_expect(visual.forecast.is_visible_in_tree(), "Combined status marker missing")
+			_expect(second.loss.visible and second.text.contains("弱体 1→2") and second.text.contains("防御 3→0"), "Missing combined HP, block or weak change")
+		else:
+			_expect(hint.contains("撃破") and hint.count("弱体") == 4 and hint.contains("防御 3→0"), "Missing combined group changes")
+			_expect(hint.contains("\n後左"), "Desktop hint split a target between lines")
+			_expect(scene.action_hint_label.get_visible_line_count() == scene.action_hint_label.get_line_count(), "Combined changes were cut off")
+		var output = OS.get_environment("COGAME_ENEMY_QA_DIR")
+		if not output.is_empty():
+			var file = "status-%d-%d-%d.png" % [int(pixel), int(portrait), index]
+			_expect(root.get_texture().get_image().save_png(output.path_join(file)) == OK, "Cannot capture statuses")
+		if mobile:
+			scene._toggle_mobile_battle_card_focus(index)
+		else:
+			scene.action_buttons[index].mouse_exited.emit()
+		_expect(not second.visible and scene.card_forecast.enemy_hint.is_empty(), "Stale status after cancelling")
+	_expect(battle == before, "Inspecting statuses must not change battle")
 
 func _check_reserved_reward(scene, pixel: bool) -> void:
 	var game = scene.director

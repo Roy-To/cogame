@@ -31,25 +31,27 @@ func clear() -> void:
 	hide()
 	loss.hide()
 
-func show_change(enemy: Dictionary, after: Dictionary, summary: String, portrait: bool) -> void:
+func show_change(enemy: Dictionary, after: Dictionary, summary: String) -> void:
 	text = summary
 	var accent = DEFEAT if after.hp == 0 else HIT if after.hp < enemy.hp else GUARD
 	add_theme_color_override("font_color", accent)
 	panel.border_color = accent
 	show()
 	reset_size()
-	var parent = get_parent()
-	# Small formations scale the whole enemy button, including its children.
-	var desired = 1.45 if portrait else 1.0 / parent.scale.x
-	scale = Vector2.ONE * minf(desired, (parent.size.x - 12.0) / size.x)
-	# Leave the expanded card's title unobscured in the center front slot.
-	var y = 12.0
-	if not portrait and enemy.get("slot_index") == 1:
-		y = minf(y, 42.0 / parent.scale.y - size.y * scale.y)
-	position = Vector2((parent.size.x - size.x * scale.x) / 2.0, y)
 	if after.hp < enemy.hp:
 		var maximum = float(maxi(1, int(enemy.get("max_hp", enemy.hp))))
 		loss.color = accent
 		loss.anchor_right = enemy.hp / maximum
 		loss.anchor_left = after.hp / maximum
 		loss.show()
+
+func place(portrait: bool, bounds: Vector2) -> void:
+	var parent = get_parent()
+	# Small formations scale the whole enemy button, including its children.
+	var desired = 1.45 if portrait else 1.0 / parent.scale.x
+	var fit_width = (parent.size.x - 12.0) / size.x
+	var fit_height = maxf(1.0, bounds.y - bounds.x) / (parent.scale.y * size.y)
+	scale = Vector2.ONE * minf(desired, minf(fit_width, fit_height))
+	var top = (bounds.x - parent.position.y) / parent.scale.y
+	var bottom = (bounds.y - parent.position.y) / parent.scale.y - size.y * scale.y
+	position = Vector2((parent.size.x - size.x * scale.x) / 2.0, clampf(12.0, top, maxf(top, bottom)))

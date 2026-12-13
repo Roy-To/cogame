@@ -46,7 +46,7 @@ func play_card(host, index: int) -> void:
 	battle["played_this_turn"] = int(battle.get("played_this_turn", 0)) + 1
 	battle["attacks_played_this_turn"] = int(battle.get("attacks_played_this_turn", 0)) + (1 if str(card.get("type", "")) == "attack" else 0)
 	battle["skills_played_this_turn"] = int(battle.get("skills_played_this_turn", 0)) + (1 if str(card.get("type", "")) == "skill" else 0)
-	host.state.log_event("『%s』を使用。%s" % [str(card.get("name", "カード")), host._card_target_debug_text(card)])
+	host.state.log_event("『%s』を使用。%s" % [str(card.get("name", "カード")), host._card_target_text(card)])
 	if str(card.get("type", "")) == "power":
 		host._append_battle_card("exhaust_pile", card)
 		host._activate_power(card)

@@ -58,10 +58,15 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		var rng_before = rng.state
 		play_battle_card(hand_index)
 		# The battle array keeps its indices even when survivors move to the front.
-		# Snapshot scalar values before the simulated enemy turn resets Block.
+		# The enemy turn can consume Block and tick statuses. Preserve the
+		# immediate state, including effects transferred after a lethal hit.
 		var enemies = []
 		for enemy in state.battle.enemies:
-			enemies.append({"hp": int(enemy.hp), "block": int(enemy.get("block", 0))})
+			enemies.append({
+				"hp": int(enemy.hp),
+				"block": int(enemy.get("block", 0)),
+				"statuses": _ensure_dict(enemy.get("statuses", {})).duplicate()
+			})
 		var immediate_uncertain = _unknown_draw or _rolls > 0 or rng.state != rng_before
 		var result = {
 			"enemies": enemies,

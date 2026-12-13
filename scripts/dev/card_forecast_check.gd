@@ -10,9 +10,11 @@ var failures = []
 func _init() -> void:
 	game.setup(state, 88, false)
 	_expect(_cases(), "Targeted card forecast checks did not finish")
+	_expect(_statuses(), "Enemy status checks did not finish")
 	_expect(_hidden_draws(), "Hidden draw checks did not finish")
 	_expect(_aftermath(), "After-combat checks did not finish")
-	_expect(_catalog(), "Card catalog comparison did not finish")
+	_expect(_catalog(false), "Card catalog comparison did not finish")
+	_expect(_catalog(true), "Upgraded catalog comparison did not finish")
 	for message in failures:
 		push_error(message)
 	if failures.is_empty():
@@ -56,9 +58,9 @@ func _cases() -> bool:
 	_expect(_preview().damage == 6 and _preview(0, 1).damage == 2, "Multi-hit damage must use the requested target's block")
 	var original_hp = state.battle.enemies[1].hp
 	var hits = _preview(0, 1).enemies
-	_expect(hits == [{"hp": original_hp, "block": 0}, {"hp": original_hp - 2, "block": 0}], "Predict remaining HP and consumed Block per enemy")
+	_expect(hits == [{"hp": original_hp, "block": 0, "statuses": {}}, {"hp": original_hp - 2, "block": 0, "statuses": {}}], "Predict remaining HP and consumed Block per enemy")
 	state.battle.enemies[1].block = 10
-	_expect(_preview(0, 1).enemies[1] == {"hp": original_hp, "block": 4}, "Show full absorption without HP loss")
+	_expect(_preview(0, 1).enemies[1] == {"hp": original_hp, "block": 4, "statuses": {}}, "Show full absorption without HP loss")
 	_expect(_preview(0, 99).has("reason"), "Invalid target must not fall back to the selected enemy")
 	state.battle.enemies[1].row = "back"
 	_expect(_preview(0, 1).has("reason"), "Attack cannot reach protected back row")
@@ -100,6 +102,44 @@ func _cases() -> bool:
 	_battle("atk_three_slices")
 	result = _preview()
 	_expect(result.immediate_uncertain and result.uncertain and result.ending.uncertain, "Random target must mark the projection as an estimate")
+	return true
+
+func _statuses() -> bool:
+	_battle("skl_lower_voice")
+	state.battle.enemies[1].statuses = {"weak": 1}
+	var result = _preview(0, 1)
+	_expect(result.enemies[1].get("statuses") == {"weak": 3}, "Show status-only effects before the enemy turn ticks")
+	game.select_enemy_target(1)
+	game.play_battle_card(0)
+	_expect(state.battle.enemies[1].statuses == result.enemies[1].get("statuses"), "Status-only prediction differed from play")
+
+	_battle("skl_all_breathe")
+	state.battle.active_powers = [game.data.get_card("pwr_record_wound")]
+	result = _preview()
+	_expect(result.enemies[0].get("statuses") == {"weak": 1, "vulnerable": 2}, "Power extends first application only")
+	_expect(result.enemies[1].get("statuses") == {"weak": 1, "vulnerable": 1}, "Second enemy must not receive the power bonus")
+	game.play_battle_card(0)
+	for i in range(2):
+		_expect(state.battle.enemies[i].statuses == result.enemies[i].get("statuses"), "Group effect mismatch")
+
+	for id in ["atk_heavy_strike", "atk_alarm_spike", "mem_mirror_shard"]:
+		_battle(id)
+		if id != "atk_heavy_strike":
+			state.battle.hand[0] = game.data.upgrade_card(state.battle.hand[0])
+		state.battle.enemies[0].hp = 1
+		state.battle.enemies[1].data.name = "二体目"
+		state.battle.enemies[1].row = "back"
+		state.battle.enemies[1].slot_index = 3
+		game._sync_enemy_mirror_from_current()
+		result = _preview()
+		var expected = {"weak": 2} if id == "atk_alarm_spike" else {"vulnerable": 1}
+		_expect(result.enemies[0].hp == 0 and result.enemies[1].get("statuses") == expected, "Missing follow-up on promoted survivor " + id)
+		game.play_battle_card(0)
+		_expect(state.battle.enemies[1].statuses == expected, "Actual follow-up differs " + id)
+		var log_text = "\n".join(state.log)
+		var change = "弱体 0→2" if id == "atk_alarm_spike" else "脆弱 0→1"
+		_expect(log_text.contains("二体目の" + change), "Log the enemy receiving the follow-up " + id)
+		_expect(not log_text.contains("role=") and not log_text.contains("target=") and log_text.contains("使用。対象　前列"), "Card use should describe the selected enemy")
 	return true
 
 func _hidden_draws() -> bool:
@@ -168,10 +208,13 @@ func _aftermath() -> bool:
 	_expect(Forecast.predict(game) == result.ending, "Queued cost changed after selecting a card")
 	return true
 
-func _catalog() -> bool:
+func _catalog(upgraded: bool) -> bool:
 	var compared = 0
-	for card in game.data.cards:
-		_battle(card.id)
+	for original in game.data.cards:
+		_battle(original.id)
+		if upgraded:
+			state.battle.hand[0] = game.data.upgrade_card(state.battle.hand[0])
+		var card = state.battle.hand[0]
 		var result = _preview(0, 1)
 		if result.has("reason"):
 			_expect(not game.battle_card_unavailable_reason(card).is_empty(), "Unexpected rejection for %s" % card.id)
@@ -185,14 +228,14 @@ func _catalog() -> bool:
 		_expect(result.damage == damage and result.block == state.battle.player_block - 2 and result.energy == state.battle.energy, "Card effect mismatch for %s" % card.id)
 		for i in range(state.battle.enemies.size()):
 			var actual = state.battle.enemies[i]
-			_expect(result.enemies[i] == {"hp": actual.hp, "block": actual.block}, "Target %d mismatch for %s" % [i, card.id])
+			_expect(result.enemies[i] == {"hp": actual.hp, "block": actual.block, "statuses": actual.statuses}, "Target %d mismatch for %s" % [i, card.id])
 		_expect(result.hp == state.hp and result.st == state.st, "Immediate HP/ST mismatch for %s" % card.id)
 		_expect(result.ending == Forecast.predict(game), "End forecast changed after playing %s" % card.id)
 		# Draw only neutral cards so the next hand cannot change HP or ST.
 		game.end_battle_turn()
 		_expect(result.ending.hp_after == state.hp and result.ending.st_after == state.st, "Enemy turn mismatch for %s" % card.id)
 		compared += 1
-	print("Compared %d deterministic previews across %d cards" % [compared, game.data.cards.size()])
+	print("Compared %d deterministic previews across %d cards (upgraded=%s)" % [compared, game.data.cards.size(), upgraded])
 	return compared >= 90
 
 func _expect(ok: bool, message: String) -> void:
