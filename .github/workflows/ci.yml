@@ -33,18 +33,21 @@ jobs:
         run: |
           npm run --silent validate:data
           npm audit --audit-level=moderate
-      - name: Import Godot assets and register script classes
-        run: '"$GODOT_BIN" --headless --path . --import'
-      - name: Run focused phase and replay checks
+      - name: Import assets and run focused phase and replay checks
         run: |
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/phase_boundaries_check.gd
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/deterministic_replay_fuzz_check.gd
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/story_pagination_ui_check.gd
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/gamepad_ui_check.gd
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/bgm_system_check.gd
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/diagnostic_bundle_check.gd
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/data_reference_check.gd
-          "${GODOT_BIN}" --headless --path . -s res://scripts/dev/spec_regression.gd
+          ROOT_DIR="$PWD"
+          source scripts/dev/isolated_home.sh
+          trap 'rm -rf "${COGAME_TEST_HOME}"' EXIT
+          source scripts/dev/godot_check.sh
+          run_godot_check --import
+          run_godot_check -s res://scripts/dev/phase_boundaries_check.gd
+          run_godot_check -s res://scripts/dev/deterministic_replay_fuzz_check.gd
+          run_godot_check -s res://scripts/dev/story_pagination_ui_check.gd
+          run_godot_check -s res://scripts/dev/gamepad_ui_check.gd
+          run_godot_check -s res://scripts/dev/bgm_system_check.gd
+          run_godot_check -s res://scripts/dev/diagnostic_bundle_check.gd
+          run_godot_check -s res://scripts/dev/data_reference_check.gd
+          run_godot_check -s res://scripts/dev/spec_regression.gd
       - name: Check patch whitespace
         run: git diff --check
 
