@@ -226,6 +226,9 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 		host._complete_story_reveal()
 		host.get_viewport().set_input_as_handled()
 		return true
+	if host.mobile_adv_panel.is_visible_in_tree() and host._is_portrait_mock_view() and host.story_screen_view.read_page(host, event):
+		host.get_viewport().set_input_as_handled()
+		return true
 	if event.is_action_pressed("game_context_previous"):
 		if host._story_pagination_active() and host.story_paginator.has_previous():
 			host._change_story_page(-1)
@@ -383,6 +386,10 @@ static func _handle_main_touch_scroll(host, event: InputEvent) -> bool:
 			if absf(drag_delta.y) < host.TOUCH_SCROLL_THRESHOLD or absf(drag_delta.y) <= absf(drag_delta.x):
 				return false
 			host.main_touch_scroll_dragging = true
+			# The page can scroll in canvas units before the gesture crosses
+			# the button's threshold in display pixels. Cancel its click now.
+			if host.card_touch.finger == event.index and host._story_phase_supported():
+				host.card_touch.cancel()
 		host.game_scroll.scroll_vertical = host.main_touch_scroll_start_value - int(drag_delta.y)
 		host.get_viewport().set_input_as_handled()
 		return true
