@@ -9,6 +9,9 @@ func _init() -> void:
 	_run_check.call_deferred(scene)
 
 func _run_check(scene) -> void:
+	# Use a portrait screen where the next-page button fits. The headless
+	# default (64x64) exercises scroll-to-reveal instead of activation.
+	root.size = Vector2i(320, 480)
 	for _frame in range(3):
 		await process_frame
 	scene.session_active = true
@@ -52,6 +55,9 @@ func _run_check(scene) -> void:
 		await process_frame
 	if scene.story_renderer.is_revealing():
 		_fail("gamepad confirm did not reveal the current story page")
+		return
+	if not scene.game_scroll.get_global_rect().encloses(focused.get_global_rect()):
+		_fail("the focused next-page button is not fully visible")
 		return
 	scene._input(confirm)
 	await process_frame

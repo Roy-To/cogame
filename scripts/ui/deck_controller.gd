@@ -114,7 +114,6 @@ func update_deck_button_state() -> void:
 	host.deck_button.text = "デッキ"
 	host.deck_button.tooltip_text = "現在保有しているカードを見る"
 	host.deck_button.visible = host.state == null or host.state.phase != "battle"
-	host._style_button(host.deck_button, "memory")
 	if host.discard_pile_button != null:
 		host.discard_pile_button.visible = false
 		host._style_button(host.discard_pile_button, "neutral")

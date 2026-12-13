@@ -17,6 +17,8 @@ func bind(game) -> void:
 		watch(button, true)
 	for button in host.mobile_adv_choice_buttons:
 		watch(button)
+	for button in [host.deck_button, host.title_button, host.header_config_button]:
+		watch(button)
 	for button in [host.mobile_event_choice_preview.back_button, host.mobile_event_choice_preview.execute_button]:
 		watch(button)
 	for button in [host.deck_close_button, host.deck_preview_close_button, host.deck_preview_reward_button, host.deck_preview_delete_button]:

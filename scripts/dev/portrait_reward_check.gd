@@ -34,6 +34,19 @@ func _run() -> void:
 				_offer(count)
 				await _settle()
 				_check_grid(bounds, count, scale)
+			if bounds.x == 320:
+				var relics = scene.state.relics
+				var pending = scene.state.pending_backflow_count
+				scene.state.relics = ["shared_worn_coin", "elite_eternal_hourglass"]
+				scene.state.pending_backflow_count = 3
+				for count in [4, 5]:
+					_offer(count)
+					await _settle()
+					_check_grid(bounds, count, scale)
+				_expect(scene.header_relic_section.is_visible_in_tree() and scene.header_relic_buttons.size() == 2, "Missing relics")
+				_expect(scene.header_resource_values.backflow.value.text.contains("予約×3"), "Missing reservation")
+				scene.state.relics = relics
+				scene.state.pending_backflow_count = pending
 		_offer(3)
 		await _resize(Vector2i(1280, 720))
 		_expect(original == _metrics(), "Landscape sizing wrong immediately after rotation at %s" % scale)
@@ -66,7 +79,9 @@ func _metrics() -> Array:
 			scene.action_header_label.get_theme_font_size("font_size"), scene.action_hint_label.get_theme_font_size("font_size")]
 
 func _check_grid(bounds: Vector2i, count: int, scale: float) -> void:
+	_check_portrait_header(scene)
 	var label = "%s, %d cards, %s" % [bounds, count, scale]
+	_expect(scene.phase_badge.panel.is_visible_in_tree() and scene.phase_badge.label.text == scene.action_header_label.text, "Missing reward heading at " + label)
 	var area = scene.get_viewport_rect()
 	var meter = scene.header_resource_values.backflow
 	_expect(area.encloses(meter.panel.get_global_rect()) and meter.value.text.contains("あと1回で危険"), "Clipped risk warning at " + label)

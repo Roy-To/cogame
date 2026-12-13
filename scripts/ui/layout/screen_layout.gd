@@ -23,8 +23,11 @@ static func apply_screen_layout(host) -> void:
 	host.last_screen_layout_kind = kind
 	_place_action_panel_for_layout(host)
 	_show_core_panels(host, kind)
+	if card_rewards:
+		# Keep the autosave path out of the portrait card grid.
+		host.footer_label.hide()
 	ResponsiveLayout.apply_responsive_layout(host)
-	PortraitBattleLayout.configure_header(host, portrait, tall_battle, card_rewards)
+	PortraitBattleLayout.configure_header(host, portrait, tall_battle)
 	_apply_screen_panel_sizes(host, kind)
 	if kind_changed and host.game_scroll != null:
 		host.game_scroll.scroll_vertical = 0
