@@ -4495,9 +4495,11 @@ func _on_mobile_event_choice_back_pressed() -> void:
 	var index = event_choice_confirm_index
 	_reset_event_choice_confirmation()
 	_refresh_ui()
-	if input_mode_manager.uses_focus_navigation() and index >= 0 and index < mobile_adv_choice_buttons.size():
+	if index >= 0 and index < mobile_adv_choice_buttons.size():
 		var button = mobile_adv_choice_buttons[index]
-		if button.is_visible_in_tree() and not button.disabled:
+		if _is_portrait_mock_view():
+			story_screen_view.reveal_button(self, button)
+		if input_mode_manager.uses_focus_navigation() and button.is_visible_in_tree() and not button.disabled:
 			button.grab_focus()
 
 func _on_mobile_event_choice_execute_pressed() -> void:

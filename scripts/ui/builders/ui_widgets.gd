@@ -113,8 +113,19 @@ static func build_event_choice_preview(host, parent: Control, mobile: bool) -> D
 
 	var center = CenterContainer.new()
 	center.visible = false
+	var card_detail: Label
 	if mobile:
-		box.add_child(center)
+		var card_row = HBoxContainer.new()
+		card_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		card_row.add_theme_constant_override("separation", 24)
+		box.add_child(card_row)
+		card_row.add_child(center)
+		card_detail = Label.new()
+		card_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		card_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card_detail.modulate = host.TEXT_MAIN
+		card_detail.hide()
+		card_row.add_child(card_detail)
 	else:
 		box.get_parent().add_child(center)
 
@@ -132,6 +143,8 @@ static func build_event_choice_preview(host, parent: Control, mobile: bool) -> D
 
 	var result = {"panel": panel, "effect_label": effect_label, "card_center": center, "card": card_button, "visual": visual}
 	if mobile:
+		result["hint"] = hint
+		result["card_detail"] = card_detail
 		var controls = HBoxContainer.new()
 		controls.add_theme_constant_override("separation", 10)
 		box.add_child(controls)

@@ -233,7 +233,11 @@ func _inspect(index: int, expected: Array, prefix: String, shows_card: bool = tr
 	await _settle()
 	var preview = scene.mobile_event_choice_preview if _mobile() else scene.desktop_event_choice_preview
 	_expect(preview.panel.is_visible_in_tree(), "No choice preview")
-	_expect(preview.effect_label.get_theme_font_size("font_size") == roundi((18 if _mobile() else 16) * 1.3), "Lost preview text scale")
+	if scene._is_portrait_mock_view():
+		var pixels = float(root.size.x) / scene.get_viewport_rect().size.x
+		_expect(preview.effect_label.get_theme_font_size("font_size") == roundi(roundi(13.0 / pixels) * 1.3), "Lost portrait preview text scale")
+	else:
+		_expect(preview.effect_label.get_theme_font_size("font_size") == roundi((18 if _mobile() else 16) * 1.3), "Lost preview text scale")
 	for token in expected:
 		_expect(preview.effect_label.text.contains(token), "%s missing from %s preview" % [token, prefix])
 	_expect(preview.card_center.is_visible_in_tree() == shows_card, "Wrong reward card visibility")

@@ -15,16 +15,20 @@ func bind(game) -> void:
 	host = game
 	for button in host.action_buttons:
 		watch(button, true)
+	for button in host.mobile_adv_choice_buttons:
+		watch(button)
+	for button in [host.mobile_event_choice_preview.back_button, host.mobile_event_choice_preview.execute_button]:
+		watch(button)
 	for button in [host.deck_close_button, host.deck_preview_close_button, host.deck_preview_reward_button, host.deck_preview_delete_button]:
 		watch(button)
 
-func watch(button: Button, rewards_only: bool = false) -> void:
-	button.gui_input.connect(_begin.bind(button, rewards_only))
+func watch(button: Button, shared_action: bool = false) -> void:
+	button.gui_input.connect(_begin.bind(button, shared_action))
 
-func _begin(event: InputEvent, button: Button, rewards_only: bool) -> void:
+func _begin(event: InputEvent, button: Button, shared_action: bool) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION or button.disabled:
 		return
-	if rewards_only and (host.state == null or host.state.phase != "card_reward"):
+	if shared_action and (host.state == null or (host.state.phase != "card_reward" and not host._story_phase_supported())):
 		return
 	if event is InputEventScreenTouch and event.pressed and not event.canceled:
 		target = button

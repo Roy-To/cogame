@@ -10,10 +10,10 @@ func _gesture(button: Button, kind: String) -> void:
 	if kind == "rotate":
 		await _resize(Vector2i(1280, 720))
 		await _resize(Vector2i(390, 844))
-	elif kind == "swipe":
+	elif kind in ["swipe", "scroll"]:
 		var drag = InputEventScreenDrag.new()
 		drag.index = 0
-		drag.position = point + Vector2(50, 10)
+		drag.position = point + (Vector2(0, -24) if kind == "scroll" else Vector2(50, 10))
 		root.push_input(drag, true)
 		await process_frame
 	await _touch(point, 0, false, kind == "cancel")

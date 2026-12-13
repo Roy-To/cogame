@@ -124,6 +124,18 @@ func _render(preview: Dictionary, index: int, mobile: bool) -> void:
 	preview.panel.show()
 	var card = card_at(index)
 	preview.card_center.visible = not card.is_empty()
+	if mobile:
+		# At phone width the illustration is a thumbnail. Repeat the rules
+		# beside it so the cost after battle can be read before confirming.
+		var show_rules = host._is_portrait_mock_view() and not card.is_empty()
+		preview.card_detail.visible = show_rules
+		preview.hint.visible = not show_rules
+		if show_rules:
+			var face = host.card_copy_presenter.card_face(card, host)
+			preview.card_detail.text = ("%s　%s\n%s\n%s" % [
+				host.card_copy_presenter.cost_label(card), host._card_type_label(card.get("type", "skill")),
+				face.effect, face.aftermath
+			]).strip_edges()
 	if card.is_empty():
 		return
 	var visual = preview.visual

@@ -43,6 +43,13 @@ func _run_check(scene) -> void:
 	if scene.current_actions.size() != 1 or str(scene.current_actions[0].get("cmd", "")) != "story_next":
 		_fail("gameplay choices were visible before the final page")
 		return
+	# The ordinary desktop view does not render the inactive phone panel.
+	# Rotate to it and verify the reader still presents the same page.
+	if not scene.mobile_adv_panel.is_visible_in_tree():
+		root.size = Vector2i(390, 844)
+		DisplayServer.window_set_size(root.size)
+		await process_frame
+		await process_frame
 	if not scene.scene_body_text.text.contains("1 / 2") or not scene.mobile_adv_body_text.text.contains("1 / 2"):
 		_fail("desktop and mobile story surfaces do not share page progress")
 		return
