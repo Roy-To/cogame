@@ -2543,14 +2543,22 @@ func _apply_landscape_night_node_style(button: Button, edge: Color, enabled: boo
 	button.add_theme_stylebox_override("disabled", disabled)
 
 func _refresh_collection_panel() -> void:
-	var relic_icons = []
+	# A raw WebP is not a ResourceLoader path for a BBCode image tag.
+	relics_text.clear()
+	relics_text.add_text("Relics\n")
+	var has_icon = false
 	for relic_id_variant in state.relics:
 		var relic = director.data.get_relic(str(relic_id_variant))
-		var image_path = _runtime_image_path(_relic_image_path(relic))
-		if not image_path.is_empty() and ResourceLoader.exists(image_path, "Texture2D"):
-			relic_icons.append("[img=32x32]%s[/img]" % image_path)
-	var relic_text = "Relics\n%s\n%s" % [" ".join(relic_icons), director.data.relic_summary(state.relics)] if not state.relics.is_empty() else "Relics\nなし"
-	relics_text.text = relic_text
+		var icon = _load_image_texture(_relic_image_path(relic))
+		if icon == null:
+			continue
+		if has_icon:
+			relics_text.add_text(" ")
+		relics_text.add_image(icon, 32, 32)
+		has_icon = true
+	if not state.relics.is_empty():
+		relics_text.newline()
+	relics_text.add_text(director.data.relic_summary(state.relics))
 
 	var memory_flags = []
 	for key in state.flags.keys():
@@ -2838,7 +2846,7 @@ func _finish_background_crossfade(target_modulate: Color) -> void:
 
 func _image_asset_exists(path: String) -> bool:
 	var runtime_path = _runtime_image_path(path)
-	return ResourceLoader.exists(runtime_path) or FileAccess.file_exists(runtime_path)
+	return FileAccess.file_exists(runtime_path) or ResourceLoader.exists(runtime_path)
 
 func _runtime_image_path(path: String) -> String:
 	return _runtime_image_path_for_platform(path, OS.has_feature("web"))
@@ -2847,7 +2855,7 @@ func _runtime_image_path_for_platform(path: String, web_enabled: bool) -> String
 	var resolved_path = _pixel_runtime_image_path(path)
 	if web_enabled and resolved_path.begins_with("res://assets/generated/"):
 		var generated_web_path = resolved_path.replace("res://assets/generated/", "res://assets_web/generated/").get_basename() + ".webp"
-		if ResourceLoader.exists(generated_web_path) or FileAccess.file_exists(generated_web_path):
+		if FileAccess.file_exists(generated_web_path):
 			return generated_web_path
 	if not web_enabled or not resolved_path.begins_with("res://assets/images/"):
 		return resolved_path
@@ -2868,12 +2876,19 @@ func _load_image_texture(path: String) -> Texture2D:
 	var runtime_path = _runtime_image_path(path)
 	if background_texture_cache.has(runtime_path):
 		return background_texture_cache[runtime_path]
-	var loaded = ResourceLoader.load(runtime_path) if ResourceLoader.exists(runtime_path) else null
+	var web_image = runtime_path.begins_with("res://assets_web/") and runtime_path.ends_with(".webp")
+	var loaded = ResourceLoader.load(runtime_path) if not web_image and ResourceLoader.exists(runtime_path) else null
 	if loaded is Texture2D:
 		background_texture_cache[runtime_path] = loaded
 		return loaded
 	var image = Image.new()
-	if image.load(runtime_path) != OK:
+	if web_image:
+		if not FileAccess.file_exists(runtime_path) or image.load_webp_from_buffer(FileAccess.get_file_as_bytes(runtime_path)) != OK:
+			return null
+		# Match the texture importer's fix_alpha_border on transparent art.
+		if image.detect_alpha() != Image.ALPHA_NONE:
+			image.fix_alpha_edges()
+	elif image.load(runtime_path) != OK:
 		return null
 	var texture = ImageTexture.create_from_image(image)
 	background_texture_cache[runtime_path] = texture

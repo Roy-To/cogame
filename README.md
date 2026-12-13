@@ -142,7 +142,7 @@ Godot 4 用のプロトタイプです。
 - `scripts/dev/route_margin_report.sh`: ルート条件の到達余裕度
 - `scripts/dev/long_run_report.sh`: 100 seed 以上の長時間勝率検証
 - `scripts/dev/content_meta_report.sh`: カード提示/取得/使用/強化、パワー発動ターン、レリック所持/パワー連携発動量を集計
-- `scripts/dev/build_web_assets.mjs`: 原本画像を保持したまま、Web版専用の縮小 WebP を `assets_web/images/` と `assets_web/generated/` に生成
+- `scripts/dev/build_web_assets.mjs`: 原本画像を保持したまま、Web版専用の縮小 WebP と再変換を防ぐ `importer="keep"` の設定を `assets_web/images/` と `assets_web/generated/` に生成
 
 ## Windows リリース候補
 
@@ -191,7 +191,7 @@ scripts/dev/package_web_release.sh
 - `.wasm` を `application/wasm` で配信し、`.pck` と音声用の `.worklet.js` 2本を含む全ファイルを同時に更新する。古い HTML と新しいゲームが混在しないようキャッシュにも注意。ブラウザの保存データは配信元ごとに分かれる。
 - 公開前に iOS Safari と Android Chrome の実機で、縦持ちのまま起動、タップ、回転、アドレスバーの伸縮、タブ復帰、再読み込みからの再開を確認する。
 
-Web版とWindows版のZIP作成時に、配布ファイル内の `data/ending_texts.json`、そこから参照する全エンディング本文、クレジットを原本と照合する。欠落や不一致があれば書き出し直す。
+Web版とWindows版のZIP作成時に、配布ファイル内の `data/ending_texts.json`、そこから参照する全エンディング本文、クレジットを原本と照合する。Web版ではさらに、PCK 内の画像が `assets_web/` の WebP とバイト単位で一致することを検査する。欠落や不一致があれば Git LFS の取得状態とインポート設定を確認して書き出し直す。
 
 Chromiumで起動・Canvas描画・フレーム進行・コンソールエラーを検査し、スクリーンショットとJSONレポートを保存するには次を実行する。1280×720のほか、390×844・端末倍率3の模擬環境で安全領域、表示高さの変更、回転、タイトルのタップも検査する。
 初回のみ `npm install` と `npx playwright install chromium` が必要。macOSでGoogle Chromeがある場合は自動利用する。

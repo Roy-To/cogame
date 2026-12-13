@@ -70,12 +70,16 @@ def run(web_fixture: Path | None) -> None:
         (base / ending).write_text("  \n", encoding="utf-8")
         check({**files, ending: b"  \n"}, ending)
     if web_fixture:
+        files["assets_web/images/cards/test.webp"] = bytes.fromhex(
+            "524946461a000000574542505650384c0d0000002f00000010071011118888fe0700"  # 1px WebP
+        )
         for name, content in files.items():
             dest = web_fixture / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(content)
         (web_fixture / "build/web/index.pck").write_bytes(pack(files))
         (web_fixture / "missing.pck").write_bytes(pack({k: v for k, v in files.items() if k != ending}))
+        (web_fixture / "no-images.pck").write_bytes(pack({k: v for k, v in files.items() if not k.endswith(".webp")}))
     print("Packed text checks: ok")
 
 

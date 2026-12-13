@@ -71,6 +71,31 @@ fi
 rg -q 'missing packed text: docs/ED_FIXTURE.txt' "${fixture_root}/ending.log"
 mv "${fixture_root}/good.pck" "${fixture_root}/build/web/index.pck"
 
+# An old manifest cannot stand in for the actual WebP payload.
+mv "${fixture_root}/build/web/index.pck" "${fixture_root}/good.pck"
+cp "${fixture_root}/no-images.pck" "${fixture_root}/build/web/index.pck"
+if package_fixture >"${fixture_root}/image.log" 2>&1; then
+  echo "Expected a missing WebP to prevent packaging." >&2
+  exit 1
+fi
+rg -q 'missing packed image: assets_web/images/cards/test.webp' "${fixture_root}/image.log"
+mv "${fixture_root}/good.pck" "${fixture_root}/build/web/index.pck"
+image="${fixture_root}/assets_web/images/cards/test.webp"
+cp "$image" "${fixture_root}/good.webp"
+printf '\001' | dd of="$image" bs=1 seek=28 conv=notrunc 2>/dev/null
+if package_fixture >"${fixture_root}/changed.log" 2>&1; then
+  echo "Expected different WebP bytes of the same length to prevent packaging." >&2
+  exit 1
+fi
+rg -q 'packed image differs from source: assets_web/images/cards/test.webp' "${fixture_root}/changed.log"
+printf 'version https://git-lfs.github.com/spec/v1\n' >"$image"
+if package_fixture >"${fixture_root}/pointer.log" 2>&1; then
+  echo "Expected a Git LFS pointer to prevent packaging." >&2
+  exit 1
+fi
+rg -q 'invalid WebP file:' "${fixture_root}/pointer.log"
+mv "${fixture_root}/good.webp" "$image"
+
 # Runtime builders must invalidate a package even with the default input list.
 mkdir -p "${fixture_root}/scripts/ui/builders"
 printf 'extends RefCounted\n' >"${fixture_root}/scripts/ui/builders/title_builder.gd"
@@ -123,6 +148,7 @@ env \
   COGAME_WEB_SUPPLEMENTAL_ASSETS= \
   node "${ROOT_DIR}/scripts/dev/build_web_assets.mjs" >/dev/null
 [[ -s "${asset_fixture}/assets_web/images/cards/test.webp" ]]
+printf '[remap]\n\nimporter="keep"\n' | cmp - "${asset_fixture}/assets_web/images/cards/test.webp.import"
 [[ ! -e "${asset_fixture}/assets_web/sentinel.txt" ]]
 
 echo "Web release hardening check: ok"
