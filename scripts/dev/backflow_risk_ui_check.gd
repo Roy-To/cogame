@@ -55,6 +55,13 @@ func _run_check(scene) -> void:
 	scene._refresh_ui()
 	var header_value = str(scene.header_resource_values.get("backflow", {}).get("value").text)
 	_expect(header_value.contains("注意・あと1回で危険"), "persistent header shows the Backflow risk phrase")
+	state.pending_backflow_count = 2
+	scene._refresh_ui()
+	var meter = scene.header_resource_values.backflow
+	_expect(meter.value.text.contains("予約×2") and meter.panel.tooltip_text.contains("次の戦闘"), "Header should show how the reservations resolve")
+	state.pending_backflow_count = 0
+	scene._refresh_ui()
+	_expect(not meter.value.text.contains("予約"), "Stale reservation in header")
 	var tooltip = scene._backflow_count_tooltip()
 	_expect(tooltip.contains("安定 0–7") and tooltip.contains("危険 15–24") and tooltip.contains("あと1回の逆流で「危険」"), "Backflow tooltip explains bands and the next boundary")
 

@@ -46,6 +46,9 @@ func finish_instant_ending(ending_id: String, message: String) -> void:
 	_apply_ending(ending_id, "終幕")
 
 func _apply_ending(ending_id: String, result_label: String) -> void:
+	# Day 6 decisions have already used the cumulative count. A completed
+	# run cannot resolve any remaining reservations.
+	host.state.pending_backflow_count = 0
 	var ending_info = host._ensure_dict(host.data.ending_texts.get(ending_id, {}))
 	host.state.ending_id = ending_id
 	host.state.ending_title = str(ending_info.get("title", "Ending"))

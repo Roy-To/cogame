@@ -8,11 +8,11 @@ var host:
 func _init(run_director) -> void:
 	_host_ref = weakref(run_director)
 
-func apply_backflow_pressure(amount: int) -> void:
+func apply_backflow_pressure(amount: int, reserve_for_next_battle: bool = false) -> void:
 	if amount == 0:
 		return
 	var st_amount = amount * max(1, int(host.data.backflow_events.get("pressure_to_st_multiplier", 6)))
-	change_st(st_amount)
+	change_st(st_amount, reserve_for_next_battle)
 	host.state.log_event("逆流圧 %s%d。逆流値 %s%d。" % [
 		"+" if amount >= 0 else "",
 		amount,
@@ -20,12 +20,12 @@ func apply_backflow_pressure(amount: int) -> void:
 		st_amount
 	])
 
-func change_st(amount: int) -> void:
+func change_st(amount: int, reserve_for_next_battle: bool = false) -> void:
 	host.state.st = maxi(0, host.state.st + amount)
 	host.state.log_event("逆流値 %s%d。" % ["+" if amount >= 0 else "", amount])
 	while host.state.st >= 100:
 		host.state.st -= 100
-		request_backflow_roll()
+		request_backflow_roll(reserve_for_next_battle)
 
 func resolve_pending_backflows() -> void:
 	var count = maxi(0, host.state.pending_backflow_count)
@@ -33,10 +33,13 @@ func resolve_pending_backflows() -> void:
 	for _i in range(count):
 		enqueue_backflow_roll()
 
-func request_backflow_roll() -> void:
+func request_backflow_roll(reserve_for_next_battle: bool = false) -> void:
 	host.state.backflow_total_count += 1
-	if host.state.phase == "battle":
+	if host.state.phase == "battle" and not reserve_for_next_battle:
 		host._battle()["pending_backflow_count"] = int(host._battle().get("pending_backflow_count", 0)) + 1
+	elif reserve_for_next_battle and host.state.battle.get("kind", "") == "final":
+		# The last battle has no successor. Its threshold still counts.
+		return
 	else:
 		host.state.pending_backflow_count += 1
 		host.state.log_event("逆流が次の戦闘に予約された。予約 ×%d。" % host.state.pending_backflow_count)

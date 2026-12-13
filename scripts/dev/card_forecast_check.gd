@@ -154,9 +154,9 @@ func _aftermath() -> bool:
 	game._sync_enemy_mirror_from_current()
 	var win = _preview()
 	_expect(win.victory and win.st == 90 and win.ending.is_empty(), "Winning card must stop at victory")
-	_expect(win.get("after_combat") == {"st_gain": 18, "st_after": 8, "rolls": 1, "mp_delta": 0}, "Missing winning card pressure at threshold")
+	_expect(win.get("after_combat") == {"st_gain": 18, "st_after": 8, "rolls": 1, "reserved": 1, "mp_delta": 0}, "Missing winning card pressure at threshold")
 	game.play_battle_card(0)
-	_expect(state.st == 8 and state.backflow_total_count == 1, "Victory projection should agree with the real reward transition")
+	_expect(state.st == 8 and state.backflow_total_count == 1 and state.pending_backflow_count == 1, "Victory projection should agree with the real reward transition")
 	_battle("mem_pressing_hand")
 	state.battle.after_combat_effects = game.data.get_card("mem_closed_door").after_combat_effects
 	var before = Forecast.predict(game)

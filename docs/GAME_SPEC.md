@@ -60,7 +60,13 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 - Targeting, hand and RNG changes occur on a private copy. An unavailable card shows the reason. Confirm and end-turn shortcuts are ignored while holding a card.
 - Changes in enemy HP and Block are attributed to the original enemy positions, including when a back-row unit advances. The UI marks defeated targets and omits individual predictions for randomized targets.
 - A draw that could trigger different on-draw, end-of-turn or passive effects uses neutral placeholders. The UI shows `引く札で変動` in place of an exact final HP. Identical triggers, a known last card and whole-pile draws without on-draw effects retain their effects. This also applies to power draws and reshuffles.
-- Memory cards show their current use-time effects and the pressure and MP due after combat. The header totals all queued costs, including the inspected card. On a guaranteed win it gives the pressure remaining after crossing any thresholds, before rewards. Cancelling restores the existing queue.
+- Memory cards show their immediate effects and the pressure and MP due after combat. The header totals all queued costs, including the inspected card. On a guaranteed win it shows the remaining pressure before rewards and the number of rolls reserved for the next battle. Cancelling restores the existing queue.
+
+### Backflow after combat
+
+- On victory, escape or defeat, each 100 points reached by the queued memory effects consumes 100 pressure and adds one to the cumulative count immediately. A blocked escape leaves the queue untouched.
+- These rolls join daytime reservations. The HUD shows the pending count. Saving and continuing preserves it. Each roll resolves once at the start of the next battle using that day's table, without increasing the count again. Ordinary in-battle rolls still resolve in combat.
+- The updated cumulative count applies to the Day 6 route decision. Entering Day 7 preserves reservations. Ending a run clears any outstanding reservations and retains the cumulative count and remaining pressure. The final battle preview never promises another roll.
 
 ## Card rewards and night paths
 

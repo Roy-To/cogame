@@ -149,6 +149,7 @@ func _run() -> void:
 	scene.state.phase = "day"
 	scene._refresh_ui()
 	_expect(not portrait.is_visible_in_tree(), "Preview leaked beyond battle")
+	await _check_reserved_reward(scene, pixel)
 	scene.session_active = false
 	scene.queue_free()
 	await create_timer(0.25).timeout
@@ -157,6 +158,36 @@ func _run() -> void:
 	if failures.is_empty():
 		print("CARD_FORECAST_UI_OK")
 	quit(0 if failures.is_empty() else 1)
+
+func _check_reserved_reward(scene, pixel: bool) -> void:
+	var game = scene.director
+	var state = scene.state
+	var enemy = game.data.get_enemy("enm_small_shadow")
+	game._start_battle_with_enemies("common", [game._make_enemy_state(enemy, 10, 0, "front", "center")])
+	state.backflow_total_count = 12
+	state.st = 90
+	state.battle.hand = [game.data.get_card("mem_pressing_hand")]
+	for i in range(4):
+		game.battle_specials.queue_card_after_combat_effects(state.battle.hand[0])
+	game.play_battle_card(0)
+	_expect(state.phase == "card_reward" and state.pending_backflow_count == 2, "Winning card did not reserve two rolls")
+	for bounds in [Vector2i(540, 900), Vector2i(1280, 720)]:
+		root.size = bounds
+		DisplayServer.window_set_size(bounds)
+		scene._refresh_ui()
+		scene.tutorial_overlay.hide()
+		# Wait for the defeat effect to finish and a frame at the new size.
+		await create_timer(0.75 if bounds.x < bounds.y else 0.2).timeout
+		await RenderingServer.frame_post_draw
+		var meter = scene.header_resource_values.backflow.value
+		if pixel and bounds.x > bounds.y:
+			meter = scene.landscape_action_hud.resource_values.backflow
+		_expect(meter.is_visible_in_tree() and meter.text.contains("予約×2") and meter.tooltip_text.contains("次の戦闘"), "Missing reward reservation at %s" % bounds)
+		_expect(scene.get_viewport_rect().encloses(meter.get_global_rect()) and meter.size.x >= meter.get_minimum_size().x, "Clipped reward reservation at %s" % bounds)
+		var folder = OS.get_environment("COGAME_ENEMY_QA_DIR")
+		if folder != "":
+			var path = folder.path_join("reserved-%d-%d.png" % [int(pixel), bounds.x])
+			_expect(root.get_texture().get_image().save_png(path) == OK, "Could not capture reservation")
 
 func _check_costs(scene, pixel: bool, portrait: bool) -> void:
 	var data = scene.director.data
@@ -190,7 +221,8 @@ func _check_costs(scene, pixel: bool, portrait: bool) -> void:
 			1:
 				_expect(row.with_card.text.contains("勝利") and row.pressure.text == "90", "Winning card should still show immediate ST")
 				_expect(bar.tooltip_text.contains("戦闘後") and bar.tooltip_text.contains("+42") and bar.tooltip_text.contains("MP-1"), "Missing total cost on the winning card")
-				_expect(row.get("aftermath") != null and row.aftermath.is_visible_in_tree() and row.aftermath.text.contains("32") and row.aftermath.text.contains("1回"), "Missing ST and threshold on victory")
+				_expect(row.get("aftermath") != null and row.aftermath.is_visible_in_tree() and row.aftermath.text.contains("32") and row.aftermath.text.contains("予約1回"), "Missing ST and reservation on victory")
+				_expect(bar.tooltip_text.contains("次の戦闘") and row.get_global_rect().encloses(row.aftermath.get_global_rect()), "Missing or clipped reservation hint")
 			2:
 				_expect(row.with_card.text.contains("HP") and not bar.tooltip_text.contains("MP-1"), "Reselection retained a stale cost")
 		var folder = OS.get_environment("COGAME_ENEMY_QA_DIR")
@@ -202,6 +234,19 @@ func _check_costs(scene, pixel: bool, portrait: bool) -> void:
 		else:
 			scene.action_buttons[i].mouse_exited.emit()
 		_expect(bar.tooltip_text.contains("+18") and not bar.tooltip_text.contains("MP-1"), "Cancel must restore previously queued costs")
+	state.battle.kind = "final"
+	scene._refresh_ui()
+	if mobile:
+		scene._toggle_mobile_battle_card_focus(1)
+	else:
+		scene.action_buttons[1].mouse_entered.emit()
+	await process_frame
+	_expect(row.aftermath.text.contains("32") and not row.aftermath.text.contains("予約") and bar.tooltip_text.contains("最終戦"), "Final battle should count the threshold without a reservation")
+	if mobile:
+		scene._toggle_mobile_battle_card_focus(1)
+	else:
+		scene.action_buttons[1].mouse_exited.emit()
+	state.battle.kind = "common"
 	state.battle.after_combat_effects = []
 	scene._refresh_ui()
 	_expect(not bar.tooltip_text.contains("戦闘後"), "Stale cost when the queue is cleared")

@@ -130,7 +130,9 @@ func apply_after_combat_effects(battle_snapshot: Dictionary) -> void:
 	if effects.is_empty():
 		return
 	host.state.log_event("戦闘後の余波が残る。")
-	host._apply_effects(effects)
+	# The encounter still exists while its snapshot is settled. It will be
+	# discarded next, so these rolls belong to the next battle's queue.
+	host._apply_effects(effects, true)
 
 func _record_player_damage_history() -> void:
 	var battle = host._battle()

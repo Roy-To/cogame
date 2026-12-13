@@ -982,7 +982,8 @@ func _update_landscape_pixel_hud(hud: Dictionary, title_text: String) -> void:
 	if not resource_values.is_empty():
 		resource_values["hp"].text = "%d/%d" % [state.hp, state.max_hp]
 		resource_values["mp"].text = str(state.mp)
-		resource_values["backflow"].text = "%d/100" % state.st
+		resource_values["backflow"].text = "%d/100" % state.st + _backflow_reservation_text()
+		resource_values["backflow"].tooltip_text = _st_tooltip_text()
 		resource_values["count"].text = _backflow_compact_count_text()
 	var distortion_icon = hud.get("distortion_icon")
 	if distortion_icon != null:
@@ -1525,7 +1526,7 @@ func _distortion_icon_tooltip() -> String:
 func _st_tooltip_text() -> String:
 	var value = int(state.st) if state != null else 0
 	var pending = int(state.pending_backflow_count) if state != null else 0
-	var pending_text = "\n逆流予約 ×%d：次の戦闘開始時に発生します。" % pending if pending > 0 else ""
+	var pending_text = "\n予約した%d回分は次の戦闘開始時に抽選します。周回を終えると予約は消えます。" % pending if pending > 0 else ""
 	return "逆流値 %d/100　%s\n100に達すると100消費して逆流が1回発生します。\nターン終了時、持ち越さず失うEN × Dayだけ増加します。%s\n\n%s" % [value, _backflow_cumulative_text(), pending_text, _backflow_count_tooltip()]
 
 func _backflow_risk_thresholds() -> Dictionary:
@@ -1593,7 +1594,7 @@ func _backflow_compact_count_text(count: int = -1) -> String:
 	return text
 
 func _backflow_count_tooltip() -> String:
-	var base = "逆流の累計発生回数\nこの周回で逆流が発生した合計回数です。"
+	var base = "逆流の累計発生回数\nこの周回の合計です。次の戦闘への予約も含みます。"
 	if state != null and bool(state.tutorial_mode):
 		return base
 	var thresholds = _backflow_risk_thresholds()
@@ -1622,13 +1623,8 @@ func _resource_tooltip_text(metric_id: String) -> String:
 			return "ブロック\n受けるダメージを軽減し、基本的に次のターンへ持ち越しません。"
 	return ""
 
-func _backflow_status_text() -> String:
-	if state == null:
-		return "逆流 0/100"
-	var text = "逆流 %d/100 %s" % [state.st, _backflow_cumulative_text()]
-	if state.pending_backflow_count > 0:
-		text += " 予約×%d" % state.pending_backflow_count
-	return text
+func _backflow_reservation_text() -> String:
+	return " 予約×%d" % state.pending_backflow_count if state != null and state.pending_backflow_count > 0 else ""
 
 func _max_energy_for_ui() -> int:
 	if state == null:
@@ -1906,7 +1902,7 @@ func _refresh_ui() -> void:
 	_set_header_resource_value("hp", "%d/%d" % [state.hp, state.max_hp])
 	_set_header_resource_value("mp", str(state.mp))
 	_set_header_resource_value("energy", "%d/%d" % [_current_energy_for_ui(), _max_energy_for_ui()])
-	_set_header_resource_value("backflow", "%d/100  %s" % [state.st, _backflow_cumulative_text()])
+	_set_header_resource_value("backflow", "%d/100  %s" % [state.st, _backflow_cumulative_text()] + _backflow_reservation_text())
 	var energy_metric = _ensure_dict(header_resource_values.get("energy", {}))
 	var energy_panel = energy_metric.get("panel")
 	if energy_panel != null:
@@ -1921,9 +1917,7 @@ func _refresh_ui() -> void:
 	battle_feedback.refresh_enemy_defeat_effect()
 
 	_update_metric(hp_metric, state.hp, state.max_hp, "%d / %d" % [state.hp, state.max_hp])
-	var backflow_value_text = "%d / 100  %s" % [state.st, _backflow_cumulative_text()]
-	if state.pending_backflow_count > 0:
-		backflow_value_text += "  予約 ×%d" % state.pending_backflow_count
+	var backflow_value_text = "%d / 100  %s" % [state.st, _backflow_cumulative_text()] + _backflow_reservation_text()
 	_update_metric(st_metric, state.st, 100, backflow_value_text)
 	if not st_metric.is_empty():
 		st_metric["row"].tooltip_text = _st_tooltip_text()
@@ -2095,7 +2089,7 @@ func _apply_backflow_risk_presentation() -> void:
 		return
 	var risk = _backflow_risk_state()
 	var color = risk.get("color", TEXT_MUTE)
-	var tooltip = _backflow_count_tooltip()
+	var tooltip = _st_tooltip_text()
 	var header_metric = _ensure_dict(header_resource_values.get("backflow", {}))
 	var header_panel = header_metric.get("panel")
 	var header_value = header_metric.get("value")
