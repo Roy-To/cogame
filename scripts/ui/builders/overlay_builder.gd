@@ -308,6 +308,7 @@ static func build_deck_overlay(host) -> void:
 	host.deck_preview_overlay.z_index = 1000
 	host.deck_preview_overlay.visible = false
 	host.deck_overlay.add_child(host.deck_preview_overlay)
+	host.get_viewport().size_changed.connect(host.deck_controller.place_preview)
 
 	host.deck_preview_card = Button.new()
 	host.deck_preview_card.anchor_left = 0.5
@@ -322,7 +323,7 @@ static func build_deck_overlay(host) -> void:
 	host.deck_preview_card.z_index = 1
 	UiStyles.style_button(host, host.deck_preview_card, "memory")
 	host.deck_preview_overlay.add_child(host.deck_preview_card)
-	host.deck_preview_visual = CardWidgets.attach_card_visual(host.deck_preview_card, true)
+	host.deck_preview_visual = CardWidgets.attach_preview_visual(host.deck_preview_card)
 
 	host.deck_preview_upgrade_card = Button.new()
 	host.deck_preview_upgrade_card.anchor_left = 0.5
@@ -339,7 +340,7 @@ static func build_deck_overlay(host) -> void:
 	host.deck_preview_upgrade_card.visible = false
 	UiStyles.style_button(host, host.deck_preview_upgrade_card, "memory")
 	host.deck_preview_overlay.add_child(host.deck_preview_upgrade_card)
-	host.deck_preview_upgrade_visual = CardWidgets.attach_card_visual(host.deck_preview_upgrade_card, true)
+	host.deck_preview_upgrade_visual = CardWidgets.attach_preview_visual(host.deck_preview_upgrade_card)
 
 	host.deck_preview_before_label = Label.new()
 	host.deck_preview_before_label.text = "強化前"

@@ -19,6 +19,7 @@ var hint: Label
 var deck_size: Label
 var kind_name: Label
 var cost_name: Label
+var label_sizes := {}
 
 func _init(host) -> void:
 	hide()
@@ -57,6 +58,7 @@ func _label(parent: Container, caption: String, points: int, color: Color) -> La
 	label.text = caption
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", points)
+	label_sizes[label] = points
 	label.add_theme_color_override("font_color", color)
 	if caption.is_empty() and parent is HBoxContainer:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

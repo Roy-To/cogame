@@ -1,6 +1,7 @@
 extends RefCounted
 
 const RewardFit = preload("res://scripts/ui/reward_fit.gd")
+const DeckPreviewLayout = preload("res://scripts/ui/layout/deck_preview_layout.gd")
 
 var reward_fit
 var deck_delete_mode = false
@@ -313,48 +314,39 @@ func _show_deck_card_preview(card: Dictionary, deck_choice_index: int = -1) -> v
 			confirm.text = "%sで削除　残り %d MP" % [price, host.state.mp - remove_cost]
 		host._style_button(confirm, "shop" if deck_upgrade_mode else "danger")
 		confirm.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		confirm.add_theme_font_size_override("font_size", 16)
 	if host.deck_preview_reward_button != null:
 		host.deck_preview_reward_button.visible = host.card_reward_preview_choice >= 0
 	host.deck_preview_overlay.move_to_front()
 	host.deck_preview_overlay.visible = true
+	place_preview()
 	focus_default()
 
 func _render_preview(visual: Dictionary, panel: Button, card: Dictionary) -> void:
 	host._render_card_visual(visual, card, false)
-	visual["cost"].add_theme_font_size_override("font_size", 25)
-	visual["name"].add_theme_font_size_override("font_size", 22)
-	visual["type"].add_theme_font_size_override("font_size", 17)
-	visual["effect"].add_theme_font_size_override("normal_font_size", 19)
+	visual.effect.text = visual.effect.text.replace("。", "。\n").strip_edges()
 	visual["effect"].scroll_active = true
 	visual["effect"].get_v_scroll_bar().value = 0.0
 	host._style_button(panel, host._battle_card_tone(card))
 
 func _configure_deck_preview_comparison(show_comparison: bool) -> void:
-	if host.deck_preview_card == null:
-		return
 	if reward_fit != null:
 		reward_fit.hide()
-		for control in [host.deck_preview_card, host.deck_preview_close_button, host.deck_preview_reward_button]:
-			control.scale = Vector2.ONE
-		host.deck_preview_reward_button.position = host.deck_preview_overlay.size * 0.5 + Vector2(-140, 200)
-	host.deck_preview_card.offset_left = -304 if show_comparison else -140
-	host.deck_preview_card.offset_top = -187
-	host.deck_preview_card.offset_right = -24 if show_comparison else 140
-	host.deck_preview_card.offset_bottom = 187
-	if host.deck_preview_upgrade_card != null:
-		host.deck_preview_upgrade_card.visible = show_comparison
-	if host.deck_preview_before_label != null:
-		host.deck_preview_before_label.visible = show_comparison
-	if host.deck_preview_after_label != null:
-		host.deck_preview_after_label.visible = show_comparison
-	if host.deck_preview_upgrade_arrow != null:
-		host.deck_preview_upgrade_arrow.visible = show_comparison
-	if host.deck_preview_close_button != null:
-		host.deck_preview_close_button.offset_left = -140
-		host.deck_preview_close_button.offset_right = 140
-		host.deck_preview_close_button.offset_top = -320 if show_comparison else -245
-		host.deck_preview_close_button.offset_bottom = -272 if show_comparison else -197
+	for item in [host.deck_preview_upgrade_card, host.deck_preview_before_label, host.deck_preview_after_label, host.deck_preview_upgrade_arrow]:
+		item.visible = show_comparison
+
+func place_preview() -> void:
+	if not host.deck_preview_overlay.is_visible_in_tree():
+		return
+	_place_preview()
+	# Remeasure once after wrapped labels have adopted the new width.
+	# Reacting to every minimum-size change would feed back into layout.
+	var frame = host.get_tree().process_frame
+	if not frame.is_connected(_place_preview):
+		frame.connect(_place_preview, CONNECT_ONE_SHOT)
+
+func _place_preview() -> void:
+	if is_instance_valid(host):
+		DeckPreviewLayout.place(host, reward_fit)
 
 func hide_deck_card_preview() -> void:
 	host.deck_preview_text_scroll_active = false
@@ -395,27 +387,9 @@ func show_card_comparison(card: Dictionary) -> void:
 		reward_fit = RewardFit.new(host)
 		host.deck_preview_overlay.add_child(reward_fit)
 		reward_fit.set_anchors_preset(Control.PRESET_CENTER)
-		host.deck_preview_overlay.resized.connect(_position_reward_fit)
 	reward_fit.compare(card, host.state.deck, host._card_type_label(card.get("type", "")), host.state.energy)
 	host._apply_accessibility_to_node(reward_fit, float(host.settings.get("text_scale", 1.0)))
-	_position_reward_fit()
-
-func _position_reward_fit() -> void:
-	if not reward_fit.visible:
-		return
-	# Tall virtual canvases leave room below the card for larger text.
-	var center = host.deck_preview_overlay.size * 0.5
-	var stack = host.deck_preview_overlay.size.y >= 1800
-	var zoom = 2.0 if stack else 1.0
-	for control in [host.deck_preview_card, host.deck_preview_close_button, host.deck_preview_reward_button]:
-		control.scale = Vector2.ONE * zoom
-	var origin = center + (Vector2(-280, -690) if stack else Vector2(-372, -187))
-	host.deck_preview_card.position = origin
-	host.deck_preview_close_button.position = origin - Vector2(0, 58 * zoom)
-	host.deck_preview_reward_button.position = origin + Vector2(0, 387 * zoom)
-	reward_fit.size = Vector2(440, 374)
-	reward_fit.scale = Vector2.ONE * (1.5 if stack else 1.0)
-	reward_fit.position = center + (Vector2(-330, 230) if stack else Vector2(-68, -187))
+	place_preview()
 
 func confirm_card_reward_selection() -> void:
 	if host.director == null or host.state == null or host.state.phase != "card_reward" or host.card_reward_preview_choice < 0:

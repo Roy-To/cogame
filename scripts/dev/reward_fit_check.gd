@@ -29,9 +29,17 @@ func _run() -> void:
 	scene.state.pending_card_choices = [card, power, data.get_card("atk_scratch_all")]
 	scene.settings["text_scale"] = 1.3
 	scene._refresh_ui()
+	# Compare the normal preview before and after in the same orientation.
+	root.size = Vector2i(540, 900)
+	DisplayServer.window_set_size(root.size)
+	await process_frame
+	scene._show_deck_overlay()
+	scene.deck_card_buttons[0].pressed.emit()
 	var original = []
 	for item in [scene.deck_preview_card, scene.deck_preview_close_button, scene.deck_preview_reward_button]:
-		original.append(Vector2(item.offset_left, item.offset_top))
+		original.append(item.get_global_rect())
+	scene.deck_preview_close_button.pressed.emit()
+	scene._hide_deck_overlay()
 	var before = scene.state.to_dict()
 	var rng = scene.director.rng.state
 	scene._show_card_reward_preview(0)
@@ -77,7 +85,7 @@ func _run() -> void:
 	_expect(not panel.is_visible_in_tree() and not scene.deck_preview_reward_button.visible, "Reward comparison leaked into ordinary deck")
 	var restored = []
 	for item in [scene.deck_preview_card, scene.deck_preview_close_button, scene.deck_preview_reward_button]:
-		restored.append(Vector2(item.offset_left, item.offset_top))
+		restored.append(item.get_global_rect())
 	_expect(original == restored, "Ordinary deck card or buttons shifted after leaving rewards")
 	scene.session_active = false
 	scene.queue_free()
