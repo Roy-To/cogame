@@ -16,7 +16,8 @@ static func apply_responsive_layout(host) -> void:
 	if host.main_shell != null:
 		host.main_shell.add_theme_constant_override("separation", 0 if landscape_pixel_surface else 16)
 	if host.game_scroll != null:
-		host.game_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if landscape_pixel_surface else ScrollContainer.SCROLL_MODE_AUTO
+		var fixed_surface = landscape_pixel_surface and not (use_landscape_pixel_story(host) and small_landscape(host))
+		host.game_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fixed_surface else ScrollContainer.SCROLL_MODE_AUTO
 		host.game_scroll.follow_focus = desktop or portrait_options
 	if host.action_scroll != null:
 		host.action_scroll.follow_focus = desktop
@@ -30,7 +31,7 @@ static func apply_responsive_layout(host) -> void:
 			host.game_margin.add_theme_constant_override(side, 8)
 		var landscape_panel = landscape_pixel_panel(host)
 		if landscape_panel != null:
-			landscape_panel.custom_minimum_size = Vector2(0, maxf(560.0, bounds.y - 16.0))
+			landscape_panel.custom_minimum_size = Vector2(0, maxf(560.0, host.get_viewport_rect().size.y - 16.0))
 		_order_columns_for_layout(host, false)
 		return
 	var margin = 14 if tight else 18 if compact else 24
@@ -274,13 +275,22 @@ static func use_landscape_pixel_battle(host) -> bool:
 	return host._pixel_art_prototype_enabled() and host.state != null and host.state.phase == "battle" and not is_portrait_mock_view(host)
 
 static func use_landscape_pixel_day(host) -> bool:
-	return host._pixel_art_prototype_enabled() and host.state != null and host.state.phase == "day" and not is_portrait_mock_view(host)
+	return host.state != null and host.state.phase == "day" and _illustrated_landscape(host)
 
 static func use_landscape_pixel_night_map(host) -> bool:
 	return host._pixel_art_prototype_enabled() and host.state != null and host.state.phase == "night_map" and not is_portrait_mock_view(host)
 
 static func use_landscape_pixel_story(host) -> bool:
-	return host._pixel_art_prototype_enabled() and host.state != null and ["event", "memory_choice", "final_choice", "ended"].has(host.state.phase) and not is_portrait_mock_view(host)
+	if host.state == null or host.state.phase not in ["event", "memory_choice", "final_choice", "ended"]:
+		return false
+	# Keep a pending choice on the same controls until the player dismisses
+	# it. Swapping the back button for a desktop action would redirect Enter.
+	return _illustrated_landscape(host) or (host.event_choice_confirm_index >= 0 and not is_portrait_mock_view(host))
+
+# Phones reuse the full-width panels and the same confirmation controls
+# after rotation. Large non-pixel windows keep the desktop columns.
+static func _illustrated_landscape(host) -> bool:
+	return small_landscape(host) or (host._pixel_art_prototype_enabled() and not is_portrait_mock_view(host))
 
 static func use_landscape_pixel_action_surface(host) -> bool:
 	return host._pixel_art_prototype_enabled() and host.state != null and ["card_reward", "relic_reward", "shop", "card_delete", "card_upgrade", "rest"].has(host.state.phase) and not is_portrait_mock_view(host)

@@ -84,11 +84,26 @@ static func build_mobile_adventure_panel(host) -> void:
 	host.mobile_adv_panel.add_child(box)
 	host.landscape_adv_hud = LandscapeHudBuilder.build_landscape_pixel_hud(host, box)
 
+	# Keep a single set of buttons and focus targets as the phone rotates.
+	var columns = BoxContainer.new()
+	columns.vertical = true
+	columns.add_theme_constant_override("separation", 12)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(columns)
+	var frame = PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(frame)
+	var reading = VBoxContainer.new()
+	reading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reading.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	reading.add_theme_constant_override("separation", 10)
+	frame.add_child(reading)
+
 	host.mobile_adv_title_label = Label.new()
 	host.mobile_adv_title_label.modulate = Color("f4fbff")
 	host.mobile_adv_title_label.add_theme_font_size_override("font_size", 25)
 	host.mobile_adv_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(host.mobile_adv_title_label)
+	reading.add_child(host.mobile_adv_title_label)
 
 	host.mobile_adv_body_text = RichTextLabel.new()
 	host.mobile_adv_body_text.fit_content = false
@@ -98,12 +113,22 @@ static func build_mobile_adventure_panel(host) -> void:
 	host.mobile_adv_body_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	host.mobile_adv_body_text.add_theme_font_size_override("normal_font_size", 22)
 	host.mobile_adv_body_text.modulate = host.TEXT_MAIN
-	box.add_child(host.mobile_adv_body_text)
+	reading.add_child(host.mobile_adv_body_text)
 	host.mobile_event_choice_preview = UiWidgets.build_event_choice_preview(host, box, true)
+
+	var space = Control.new()
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_child(space)
 
 	var choice_box = VBoxContainer.new()
 	choice_box.add_theme_constant_override("separation", 10)
-	box.add_child(choice_box)
+	choice_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(choice_box)
+	host.story_screen_view.columns = columns
+	host.story_screen_view.reading = frame
+	host.story_screen_view.space = space
+	host.story_screen_view.choices = choice_box
 	host.mobile_adv_choice_rows = []
 	for _index in range(5):
 		host.mobile_adv_choice_rows.append(UiWidgets.build_centerable_choice_row(choice_box))

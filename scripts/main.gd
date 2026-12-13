@@ -10,6 +10,7 @@ const OverlayBuilder = preload("res://scripts/ui/builders/overlay_builder.gd")
 const TitleBuilder = preload("res://scripts/ui/builders/title_builder.gd")
 const ConfigBuilder = preload("res://scripts/ui/builders/config_builder.gd")
 const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
+const LandscapeHudBuilder = preload("res://scripts/ui/builders/landscape_hud_builder.gd")
 const UiWidgets = preload("res://scripts/ui/builders/ui_widgets.gd")
 const UiStyles = preload("res://scripts/ui/builders/ui_styles.gd")
 const RunState = preload("res://scripts/core/run_state.gd")
@@ -709,10 +710,10 @@ func _notification(what: int) -> void:
 		mobile_night_last_focus_index = -2
 		var choice_surface = session_active and director != null and (_story_phase_supported() or ResponsiveLayout.actions_before_detail(self) or _uses_option_list())
 		var previous_focus = get_viewport().gui_get_focus_owner() if session_active else null
-		if choice_surface and not _is_portrait_mock_view() and not _use_landscape_pixel_story():
-			_reset_event_choice_confirmation()
 		_apply_screen_layout()
 		if choice_surface:
+			if _story_phase_supported():
+				_refresh_background_image()
 			story_preview.refresh_mobile()
 			_render_actions()
 			_refresh_input_prompt()
@@ -907,7 +908,7 @@ func _apply_title_responsive_layout() -> void:
 func _configure_choice_rows(buttons: Array, rows: Array, choice_count: int) -> void:
 	if rows.is_empty():
 		return
-	var visible_count = clampi(choice_count, 0, mini(4, rows.size()))
+	var visible_count = clampi(choice_count, 0, mini(buttons.size(), rows.size()))
 	for row_index in range(rows.size()):
 		var row_data = _ensure_dict(rows[row_index])
 		var row = row_data.get("row")
@@ -1034,10 +1035,11 @@ func _update_landscape_pixel_hud(hud: Dictionary, title_text: String) -> void:
 	if distortion_icon != null:
 		distortion_icon.texture = _distortion_icon_texture()
 		distortion_icon.tooltip_text = _distortion_icon_tooltip()
-	_refresh_landscape_relic_strip(hud.get("relic_flow"), 48)
 	var meta_label = hud.get("meta")
 	if meta_label != null:
 		meta_label.text = "LOOP %d  DAY %d" % [_display_loop_number(), state.day]
+	var icon_size = LandscapeHudBuilder.fit(self, hud, ResponsiveLayout.small_landscape(self))
+	_refresh_landscape_relic_strip(hud.get("relic_flow"), icon_size)
 
 func _refresh_landscape_relic_strip(flow, button_size: int) -> void:
 	if flow == null or state == null:
@@ -1045,7 +1047,7 @@ func _refresh_landscape_relic_strip(flow, button_size: int) -> void:
 	var relic_ids = []
 	for relic_id_variant in state.relics:
 		relic_ids.append(str(relic_id_variant))
-	var signature = "|".join(relic_ids) if not relic_ids.is_empty() else "__empty__"
+	var signature = "%d:%s" % [button_size, "|".join(relic_ids)]
 	if str(flow.get_meta("relic_signature", "")) == signature:
 		return
 	flow.set_meta("relic_signature", signature)
@@ -1078,6 +1080,7 @@ func _refresh_landscape_relic_strip(flow, button_size: int) -> void:
 		button.pressed.connect(_show_relic_detail_popup.bind(relic_id))
 		_style_button(button, _tone_for_rarity(str(relic.get("rarity", "common"))))
 		flow.add_child(button)
+		card_touch.watch(button)
 
 func _hide_landscape_pixel_hud(hud: Dictionary) -> void:
 	if hud.is_empty():
@@ -2805,7 +2808,8 @@ func _refresh_background_image() -> void:
 		else:
 			background_scrim.color = Color(0.02, 0.05, 0.08, 0.12) if bright_background else Color(0.03, 0.06, 0.10, 0.42)
 	var title_visible = title_overlay != null and title_overlay.visible
-	var target_modulate = Color(1, 1, 1, 1.0 if title_visible or pixel_night_map else 0.92 if _use_landscape_pixel_battle() else 0.68 if _pixel_art_prototype_enabled() else 0.42)
+	var illustrated_story = _story_phase_supported() and story_screen_view.body_scrolls_with_page(self)
+	var target_modulate = Color(1, 1, 1, 1.0 if title_visible or pixel_night_map else 0.92 if _use_landscape_pixel_battle() or illustrated_story else 0.68 if _pixel_art_prototype_enabled() else 0.42)
 	if path == current_background_path:
 		if background_crossfade_tween == null:
 			background_image_rect.modulate = target_modulate
@@ -3119,10 +3123,11 @@ func _story_source_text() -> String:
 
 func _story_navigation_actions() -> Array:
 	var actions = []
-	if story_paginator.has_previous():
-		actions.append(_action("前のページへ\n%d / %d" % [story_paginator.page_index, story_paginator.pages.size()], "story_previous", "", false, "neutral", "直前の本文ページへ戻ります。", "◀"))
+	# Keep the first button moving forward on every intermediate page.
 	if story_paginator.has_next():
 		actions.append(_action("次のページへ\n%d / %d" % [story_paginator.page_index + 2, story_paginator.pages.size()], "story_next", "", false, "memory", "本文の続きを表示します。", "▶"))
+	if story_paginator.has_previous():
+		actions.append(_action("前のページへ\n%d / %d" % [story_paginator.page_index, story_paginator.pages.size()], "story_previous", "", false, "neutral", "直前の本文ページへ戻ります。", "◀"))
 	return actions
 
 func _refresh_story_actions() -> void:
@@ -4541,8 +4546,8 @@ func _on_mobile_event_choice_back_pressed() -> void:
 	_reset_event_choice_confirmation()
 	_refresh_ui()
 	if index >= 0 and index < mobile_adv_choice_buttons.size():
-		var button = mobile_adv_choice_buttons[index]
-		if _is_portrait_mock_view():
+		var button = mobile_adv_choice_buttons[index] if mobile_adv_panel.is_visible_in_tree() else action_buttons[index]
+		if story_screen_view.body_scrolls_with_page(self):
 			story_screen_view.reveal_button(self, button)
 		if input_mode_manager.uses_focus_navigation() and button.is_visible_in_tree() and not button.disabled:
 			button.grab_focus()

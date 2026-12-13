@@ -171,8 +171,19 @@ func _mixed_input() -> void:
 	touch.pressed.emit()
 	await _settle()
 	_expect(scene.mobile_event_choice_preview.panel.is_visible_in_tree() and scene.event_choice_confirm_index == 0, "Mobile confirmation missing after rotation")
+	scene.input_mode_manager.mode = "keyboard"
+	scene.mobile_event_choice_preview.back_button.grab_focus()
 	await _rotate(Vector2i(1280, 720))
-	_expect(not scene.mobile_event_choice_preview.panel.visible and scene.event_choice_confirm_index == -1, "Mobile confirmation survived a switch to desktop")
+	_expect(scene.mobile_event_choice_preview.panel.is_visible_in_tree() and scene.mobile_event_choice_preview.back_button.has_focus(), "Resizing hid the back button")
+	var key = InputEventKey.new()
+	key.keycode = KEY_ENTER
+	for pressed in [true, false]:
+		key.pressed = pressed
+		root.push_input(key, true)
+		await process_frame
+	await _settle()
+	_expect(not scene.mobile_event_choice_preview.panel.visible and scene.event_choice_confirm_index == -1, "Back did not dismiss confirmation")
+	_expect(buttons[0].is_visible_in_tree() and buttons[0].has_focus(), "Did not return to the same desktop action")
 	scene.mobile_event_choice_preview.execute_button.pressed.emit()
 	_expect(scene.state.to_dict() == state and scene.director.rng.state == rng, "Hidden confirmation resolved a choice")
 	_move_pointer(Vector2.ZERO)

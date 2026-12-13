@@ -232,7 +232,7 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 		host._complete_story_reveal()
 		host.get_viewport().set_input_as_handled()
 		return true
-	if host.mobile_adv_panel.is_visible_in_tree() and host._is_portrait_mock_view() and host.story_screen_view.read_page(host, event):
+	if host.mobile_adv_panel.is_visible_in_tree() and host.story_screen_view.body_scrolls_with_page(host) and host.story_screen_view.read_page(host, event):
 		host.get_viewport().set_input_as_handled()
 		return true
 	if event.is_action_pressed("game_context_previous"):

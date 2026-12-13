@@ -1,6 +1,13 @@
 extends RefCounted
 class_name StoryScreenView
 
+const ResponsiveLayout = preload("res://scripts/ui/layout/responsive_layout.gd")
+
+var columns: BoxContainer
+var reading: PanelContainer
+var space: Control
+var choices: VBoxContainer
+
 func render(host) -> void:
 	if host.mobile_adv_panel == null:
 		return
@@ -14,35 +21,73 @@ func render(host) -> void:
 	# Cap magnification at the 320px phone layout. A minimized window or a
 	# 64px headless surface must not turn each button into a full page.
 	var pixels = maxf(320.0, host.get_window().size.x) / host.get_viewport_rect().size.x
-	if landscape_pixel:
-		var phase_title = {"event": "EVENT", "memory_choice": "MEMORY", "final_choice": "FINAL CHOICE", "ended": "ENDING"}.get(host.state.phase, "STORY")
-		host._update_landscape_pixel_hud(host.landscape_adv_hud, "%s // %s" % [phase_title, host._scene_title()])
-		host.mobile_adv_panel.custom_minimum_size = Vector2(0, maxf(560.0, host.get_viewport_rect().size.y - 16.0))
-		host._apply_panel_style(host.mobile_adv_panel, Color("081923", 0.96), Color("18d8e6"), 0)
-	else:
-		host._hide_landscape_pixel_hud(host.landscape_adv_hud)
-		host._apply_panel_style(host.mobile_adv_panel, Color("0a2932", 0.94), Color("18d8e6"), 10)
-		host.mobile_adv_panel.get_theme_stylebox("panel").set_content_margin_all(ceilf(10.0 / pixels))
-	_layout_text(host, landscape_pixel, pixels)
+	var split = landscape_pixel and ResponsiveLayout.small_landscape(host)
 	var confirming = host.mobile_event_choice_preview.panel.visible
+	var phone = not landscape_pixel or split
+	_layout_page(host, landscape_pixel, split, confirming, pixels)
 	if host.mobile_adv_title_label != null:
-		host.mobile_adv_title_label.visible = not landscape_pixel and not confirming
+		host.mobile_adv_title_label.visible = phone and not confirming
 		host.mobile_adv_title_label.text = host._scene_title()
+		host.mobile_adv_title_label.modulate = host.GOLD if phone else host.TEXT_MAIN
+		if phone:
+			host.mobile_adv_title_label.text = {"memory_choice": "記憶の選択", "final_choice": "最後の選択", "ended": "結末"}.get(host.state.phase, host.mobile_adv_title_label.text)
 	# Make room for the confirmation and any full-size reward card.
 	if host.mobile_adv_body_text != null:
 		host.mobile_adv_body_text.visible = not confirming
 		var text = body_text(host)
-		if not landscape_pixel and (confirming or text != host.mobile_adv_body_text.text):
+		if phone and (confirming or text != host.mobile_adv_body_text.text):
 			host.game_scroll.scroll_vertical = 0
 		host.mobile_adv_body_text.text = text
 		host.mobile_adv_body_text.visible_characters = host.story_renderer.visible_character_count() if host._story_presentation_active() else -1
 	if confirming:
 		if host.input_mode_manager.uses_focus_navigation():
 			host.mobile_event_choice_preview.back_button.grab_focus()
+		if phone:
+			reveal_button(host, host.mobile_event_choice_preview.execute_button)
 		if landscape_pixel:
 			host._configure_choice_rows(host.mobile_adv_choice_buttons, host.mobile_adv_choice_rows, 0)
 			return
-		reveal_button(host, host.mobile_event_choice_preview.execute_button)
+	_render_choices(host, phone, split, pixels)
+
+func _layout_page(host, landscape_pixel: bool, split: bool, confirming: bool, pixels: float) -> void:
+	var phone = not landscape_pixel or split
+	columns.vertical = not split
+	space.visible = not landscape_pixel and not confirming
+	host.mobile_adv_panel.size_flags_vertical = Control.SIZE_FILL if landscape_pixel else Control.SIZE_EXPAND_FILL
+	columns.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END if split else Control.SIZE_EXPAND_FILL
+	# When the right column overflows, show the opening line before the
+	# user starts scrolling. Keep both columns anchored near the bottom.
+	reading.size_flags_vertical = Control.SIZE_FILL
+	if landscape_pixel:
+		reading.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if split else Control.SIZE_EXPAND_FILL
+	choices.size_flags_vertical = Control.SIZE_SHRINK_END if split else Control.SIZE_FILL
+	columns.visible = not (confirming and landscape_pixel)
+	reading.visible = not confirming
+	choices.size_flags_stretch_ratio = 0.86 if split else 1.0
+	if landscape_pixel:
+		var phase_title = {"event": "EVENT", "memory_choice": "MEMORY", "final_choice": "FINAL CHOICE", "ended": "ENDING"}.get(host.state.phase, "STORY")
+		host._update_landscape_pixel_hud(host.landscape_adv_hud, "%s // %s" % [phase_title, host._scene_title()])
+		host.mobile_adv_panel.custom_minimum_size = Vector2(0, maxf(560.0, host.get_viewport_rect().size.y - 16.0))
+	else:
+		host._hide_landscape_pixel_hud(host.landscape_adv_hud)
+	if phone:
+		var margin = StyleBoxEmpty.new()
+		margin.set_content_margin_all(ceilf(5 / pixels))
+		host.mobile_adv_panel.add_theme_stylebox_override("panel", margin)
+		host._apply_panel_style(reading, Color("081526", 0.92), Color("7795ac"), ceili(6 / pixels))
+		var style = reading.get_theme_stylebox("panel")
+		style.set_content_margin_all(ceilf(11 / pixels))
+		style.border_width_left = ceili(3 / pixels)
+		columns.add_theme_constant_override("separation", ceili(9 / pixels))
+		choices.add_theme_constant_override("separation", ceili(6 / pixels))
+	else:
+		host._apply_panel_style(host.mobile_adv_panel, Color("081923", 0.96), Color("18d8e6"), 0)
+		reading.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		columns.add_theme_constant_override("separation", 10)
+		choices.add_theme_constant_override("separation", 10)
+	_layout_text(host, not phone, pixels)
+
+func _render_choices(host, phone: bool, split: bool, pixels: float) -> void:
 	for i in range(host.mobile_adv_choice_buttons.size()):
 		var button = host.mobile_adv_choice_buttons[i]
 		if i >= host.current_actions.size():
@@ -50,9 +95,13 @@ func render(host) -> void:
 			continue
 		var item = host._ensure_dict(host.current_actions[i])
 		var action_label = str(item.get("label", "選択"))
+		if split and item.get("cmd") == "memory" and action_label.contains("\n"):
+			# Keep the forecast alongside the choice. The full narrative
+			# subtitle remains in the confirmation, above the rules.
+			action_label = action_label.get_slice(" / ", 0) + "\n" + action_label.get_slice("\n", 1)
 		var is_cancel_action = str(item.get("cmd", "")) == "cancel_day_action"
 		var is_selected = ["event", "memory_choice", "final_choice"].has(host.state.phase) and i == host.event_choice_confirm_index
-		if landscape_pixel:
+		if not phone:
 			if is_cancel_action:
 				button.text = "◀ 戻る　%s" % action_label
 			elif is_selected:
@@ -72,8 +121,8 @@ func render(host) -> void:
 		button.tooltip_text = str(item.get("tooltip", ""))
 		button.visible = true
 		host._style_button(button, "memory" if is_selected else str(item.get("tone", "event")))
-		_font(host, button, 18 if landscape_pixel else 14.0 / pixels)
-		button.custom_minimum_size.y = 72 if landscape_pixel else ceilf(48.0 / pixels)
+		_font(host, button, 14.0 / pixels if phone else 18)
+		button.custom_minimum_size.y = ceilf(48.0 / pixels) if phone else 72
 	host._configure_choice_rows(host.mobile_adv_choice_buttons, host.mobile_adv_choice_rows, mini(host.current_actions.size(), host.mobile_adv_choice_buttons.size()))
 
 # Automatic follow_focus would jump over a long page as soon as the first
@@ -86,7 +135,9 @@ func read_page(host, event: InputEvent) -> bool:
 		return false
 	var focused = host.get_viewport().gui_get_focus_owner()
 	var index = host.mobile_adv_choice_buttons.find(focused)
-	if index < 0:
+	var preview = host.mobile_event_choice_preview
+	var confirming = preview.panel.is_visible_in_tree() and focused in [preview.back_button, preview.execute_button]
+	if index < 0 and not (accept and confirming):
 		return false
 	var scroll = host.game_scroll
 	var viewport = scroll.get_global_rect()
@@ -117,8 +168,11 @@ func read_page(host, event: InputEvent) -> bool:
 func reveal_button(host, button: Button) -> void:
 	# Wait for the confirmation or the restored story to finish wrapping.
 	await host.get_tree().process_frame
-	if is_instance_valid(host) and host._is_portrait_mock_view() and button.is_visible_in_tree():
+	if is_instance_valid(host) and body_scrolls_with_page(host) and button.is_visible_in_tree():
 		host.game_scroll.ensure_control_visible(button)
+
+func body_scrolls_with_page(host) -> bool:
+	return host._is_portrait_mock_view() or ResponsiveLayout.small_landscape(host)
 
 func _layout_text(host, landscape: bool, pixels: float) -> void:
 	var body = host.mobile_adv_body_text
@@ -127,7 +181,7 @@ func _layout_text(host, landscape: bool, pixels: float) -> void:
 	body.visible_characters_behavior = TextServer.VC_CHARS_BEFORE_SHAPING if landscape else TextServer.VC_CHARS_AFTER_SHAPING
 	body.fit_content = not landscape
 	body.scroll_active = landscape
-	body.custom_minimum_size.y = 170 if landscape else ceilf(120.0 / pixels)
+	body.custom_minimum_size.y = 170 if landscape else ceilf(56.0 / pixels)
 	_font(host, host.mobile_adv_title_label, 22 if landscape else 18.0 / pixels)
 	_font(host, body, 22 if landscape else 15.0 / pixels, "normal_font_size")
 	var preview = host.mobile_event_choice_preview
