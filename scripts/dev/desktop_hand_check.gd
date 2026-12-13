@@ -63,7 +63,8 @@ func _rewards() -> void:
 		DisplayServer.window_set_size(bounds)
 		await _settle()
 		var columns = 2 if bounds.x < bounds.y else 3
-		_expect(scene.action_card_reward_layout.card_grid.columns == columns, "Card rewards did not reflow at %s" % bounds)
+		var grid = scene.action_card_reward_layout.portrait_grid if bounds.x < bounds.y else scene.action_card_reward_layout.card_grid
+		_expect(grid.is_visible_in_tree() and grid.columns == columns, "Card rewards did not reflow at %s" % bounds)
 	for i in range(scene.current_actions.size()):
 		_reward_visible(i)
 	_expect(scene.action_buttons[0].size.y >= 210, "Reward lost its card height after rotating")

@@ -11,6 +11,9 @@ static func _active_overlay(host) -> Control:
 	return host.menu_navigation.active_panel()
 
 static func route(host, event: InputEvent) -> void:
+	if host.reward_touch.handle(event):
+		host.get_viewport().set_input_as_handled()
+		return
 	if host.mobile_battle_drag_button_index >= 0:
 		if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse:
 			var finger = event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else -1
@@ -84,16 +87,22 @@ static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 			host.get_viewport().set_input_as_handled()
 		return
 	var cancel = event.is_action_pressed("ui_cancel") or event.is_action_pressed("game_cancel")
+	var reading = overlay == host.deck_preview_overlay and host.deck_preview_text_scroll_active
+	if reading and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse):
+		var finger = event.index if event is InputEventScreenTouch or event is InputEventScreenDrag else -1
+		if finger != host.deck_controller.preview_scroll_finger:
+			host.get_viewport().set_input_as_handled()
+			return
 	if overlay == host.relic_detail_overlay and cancel:
 		host._hide_relic_detail_popup()
 	elif overlay == host.deck_preview_overlay and cancel:
 		host._hide_deck_card_preview()
 	elif overlay == host.deck_overlay and (cancel or (event.is_action_pressed("game_deck") and host.deck_overlay_source == "deck")):
 		host._on_deck_overlay_close_pressed()
-	elif overlay == host.deck_preview_overlay and host.deck_preview_text_scroll_active:
+	elif reading and (_is_motion(event) or _is_release(event)):
 		if _is_motion(event):
 			host._update_deck_preview_text_scroll(event.position)
-		elif _is_release(event):
+		else:
 			host.deck_preview_text_scroll_active = false
 		return
 	elif _navigate_dialog(host, overlay, event):
@@ -101,7 +110,9 @@ static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed("game_confirm") or event.is_action_pressed("ui_accept"):
 		var focused = host.get_viewport().gui_get_focus_owner()
-		if focused != null and overlay.is_ancestor_of(focused) and focused.is_visible_in_tree():
+		# Keep navigation inside the dialog while the text is held, but
+		# require release before a second device can confirm a choice.
+		if not reading and focused != null and overlay.is_ancestor_of(focused) and focused.is_visible_in_tree():
 			return
 	else:
 		return

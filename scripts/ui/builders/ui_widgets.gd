@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CardWidgets = preload("res://scripts/ui/builders/card_widgets.gd")
+const PortraitRewardLayout = preload("res://scripts/ui/layout/portrait_reward_layout.gd")
 const UiStyles = preload("res://scripts/ui/builders/ui_styles.gd")
 
 static func make_panel(host, parent: Node, title_text: String, accent: Color, min_height: float = 0.0) -> Dictionary:
@@ -60,6 +61,8 @@ static func build_centerable_choice_row(parent: Control) -> Dictionary:
 	return {"row": row, "left_spacer": left_spacer, "right_spacer": right_spacer}
 
 static func build_card_reward_layout(parent: Control) -> Dictionary:
+	var portrait_grid = PortraitRewardLayout.new()
+	parent.add_child(portrait_grid)
 	var card_grid = GridContainer.new()
 	card_grid.visible = false
 	card_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -71,7 +74,7 @@ static func build_card_reward_layout(parent: Control) -> Dictionary:
 	footer_row.visible = false
 	footer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(footer_row)
-	return {"card_grid": card_grid, "footer_row": footer_row}
+	return {"card_grid": card_grid, "portrait_grid": portrait_grid, "footer_row": footer_row}
 
 static func build_event_choice_preview(host, parent: Control, mobile: bool) -> Dictionary:
 	var panel = PanelContainer.new()

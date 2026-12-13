@@ -208,6 +208,7 @@ var card_copy_presenter = CardCopyPresenterClass.new()
 var desktop_battle_renderer = DesktopBattleRendererClass.new()
 var deck_controller = DeckControllerClass.new(self)
 var shop_preview = preload("res://scripts/ui/shop_preview.gd").new()
+var reward_touch = preload("res://scripts/ui/reward_touch.gd").new()
 var relic_purchase_button: Button
 var battle_feedback = BattleFeedbackClass.new(self)
 var mobile_battle_renderer = MobileBattleRendererClass.new()
@@ -535,6 +536,7 @@ func _ready() -> void:
 	story_preview.bind_layout()
 	menu_navigation.bind()
 	card_forecast.bind_buttons()
+	reward_touch.bind(self)
 	night_preview.bind_buttons()
 	_apply_accessibility_settings()
 	if OS.has_environment("COGAME_AUTO_LOAD_SLOT"):
@@ -558,13 +560,15 @@ func _exit_tree() -> void:
 		web_touch_cancel_callback = null
 
 func _on_web_touch_cancel(args: Array) -> void:
-	if mobile_battle_drag_touch_index < 0:
+	if mobile_battle_drag_touch_index < 0 and reward_touch.finger < 0:
 		return
 	var touches = args[0].changedTouches
 	for i in range(int(touches.length)):
-		if int(touches.item(i).identifier) == mobile_battle_drag_touch_index:
+		var finger = int(touches.item(i).identifier)
+		if finger == reward_touch.finger:
+			reward_touch.cancel()
+		if finger == mobile_battle_drag_touch_index:
 			_cancel_mobile_battle_drag()
-			return
 
 func _apply_bundled_ui_font() -> void:
 	var font_path = PIXEL_UI_FONT_PATH if _pixel_art_prototype_enabled() else UI_FONT_PATH
@@ -690,9 +694,12 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
 		if session_active and director != null:
 			director.save_run()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and mobile_battle_drag_button_index >= 0:
-		_cancel_mobile_battle_drag()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		reward_touch.cancel()
+		if mobile_battle_drag_button_index >= 0:
+			_cancel_mobile_battle_drag()
 	elif what == NOTIFICATION_RESIZED:
+		reward_touch.cancel()
 		if mobile_battle_drag_button_index >= 0:
 			_cancel_mobile_battle_drag()
 		night_preview.clear()
@@ -938,6 +945,7 @@ func _restore_action_buttons_to_grid() -> void:
 		var row_data = _ensure_dict(row_variant)
 		row_data["row"].visible = false
 	if not action_card_reward_layout.is_empty():
+		action_card_reward_layout.portrait_grid.restore()
 		action_card_reward_layout["card_grid"].visible = false
 		action_card_reward_layout["footer_row"].visible = false
 	var moved = false
@@ -964,11 +972,12 @@ func _configure_card_reward_layout() -> void:
 	_restore_action_buttons_to_grid()
 	if action_card_reward_layout.is_empty():
 		return
-	var card_grid: GridContainer = action_card_reward_layout["card_grid"]
+	var card_grid: Control = action_card_reward_layout.portrait_grid if _is_portrait_mock_view() else action_card_reward_layout.card_grid
 	var footer_row: HBoxContainer = action_card_reward_layout["footer_row"]
 	card_grid.visible = true
 	footer_row.visible = true
-	card_grid.columns = 2 if _is_portrait_mock_view() else mini(3, maxi(1, state.pending_card_choices.size()))
+	if card_grid is GridContainer:
+		card_grid.columns = clampi(state.pending_card_choices.size(), 1, 3)
 	for i in range(current_actions.size()):
 		var button = action_buttons[i]
 		var item = _ensure_dict(current_actions[i])
@@ -3254,6 +3263,9 @@ func _render_actions() -> void:
 				var shop_price_mp = -1
 				if state.phase == "shop" and str(item.get("cmd", "")) == "shop" and str(item.get("arg", "")).begins_with("buy_card_"):
 					shop_price_mp = director.shop_card_cost(card)
+				if button.get_parent() == action_card_reward_layout.portrait_grid:
+					_hide_card_visual(card_visual)
+					card_visual = action_card_reward_layout.portrait_grid.card_face(button, i)
 				_render_card_visual(card_visual, card, button.disabled, shop_price_mp)
 		else:
 			button.visible = false
@@ -3261,6 +3273,8 @@ func _render_actions() -> void:
 			button.tooltip_text = ""
 			_hide_card_visual(card_visual)
 			_hide_action_icon_label_visual(icon_label_visual)
+	if state.phase == "card_reward" and _is_portrait_mock_view():
+		action_card_reward_layout.portrait_grid.fit_choices(self)
 	_render_mobile_day_actions()
 	_render_mobile_adventure()
 	_render_mobile_night_map()
@@ -3920,6 +3934,8 @@ func _apply_action_surface_layout() -> void:
 	elif state != null and state.phase == "shop":
 		_configure_shop_layout()
 	elif surface == "adv_choices":
+		if action_card_reward_layout.portrait_grid.visible:
+			_restore_action_buttons_to_grid()
 		_configure_choice_rows(action_buttons, action_choice_rows, current_actions.size())
 	else:
 		_restore_action_buttons_to_grid()
@@ -3939,8 +3955,11 @@ func _apply_action_surface_layout() -> void:
 		"reward_cards":
 			if state != null and state.phase == "card_reward":
 				action_grid.columns = 1
-				var card_row_height = 280 if portrait_mock else 188 if _is_compact_view() else 230
-				var card_columns = 2 if portrait_mock else mini(3, maxi(1, state.pending_card_choices.size()))
+				if portrait_mock:
+					action_scroll.custom_minimum_size = Vector2.ZERO
+					return
+				var card_row_height = 188 if _is_compact_view() else 230
+				var card_columns = clampi(state.pending_card_choices.size(), 1, 3)
 				var card_rows = ceili(float(state.pending_card_choices.size()) / float(card_columns))
 				action_scroll.custom_minimum_size = Vector2(0, card_row_height * card_rows + 10 * maxi(0, card_rows - 1) + 58)
 			else:

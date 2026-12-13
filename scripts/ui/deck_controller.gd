@@ -10,6 +10,7 @@ var deck_delete_selected_choice = -1
 var deck_upgrade_selected_choice = -1
 var deck_preview_text_scroll_start_pointer = Vector2.ZERO
 var deck_preview_text_scroll_start_value = 0.0
+var preview_scroll_finger = -1
 
 var host
 var filters
@@ -425,10 +426,11 @@ func confirm_deck_delete_selection() -> void:
 
 func on_deck_preview_effect_gui_input(event: InputEvent) -> void:
 	var pressed = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or (event is InputEventScreenTouch and event.pressed)
-	if not pressed:
+	if not pressed or host.deck_preview_text_scroll_active:
 		return
 	host.deck_preview_text_scroll_active = true
-	deck_preview_text_scroll_start_pointer = host.get_viewport().get_mouse_position()
+	preview_scroll_finger = event.index if event is InputEventScreenTouch else -1
+	deck_preview_text_scroll_start_pointer = host.deck_preview_visual.effect.get_global_transform() * event.position
 	deck_preview_text_scroll_start_value = host.deck_preview_visual["effect"].get_v_scroll_bar().value
 	host.deck_preview_visual["effect"].accept_event()
 
