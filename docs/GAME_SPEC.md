@@ -69,11 +69,13 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 
 - On victory, escape or defeat, each 100 points reached by the queued memory effects consumes 100 pressure and adds one to the cumulative count immediately. A blocked escape leaves the queue untouched.
 - These rolls join daytime reservations. The HUD shows the pending count. Saving and continuing preserves it. Each roll resolves once at the start of the next battle using that day's table, without increasing the count again. Ordinary in-battle rolls still resolve in combat.
+- The portrait header shows reservations alongside cumulative risk. When multiple draws resolve together, a single notification reports the number of draws and totals by effect. MP loss is capped at the available amount. The alert distinguishes an EN penalty already applied to the current hand from one due next turn. Loading a save does not replay resolved alerts.
 - The updated cumulative count applies to the Day 6 route decision. Entering Day 7 preserves reservations. Ending a run clears any outstanding reservations and retains the cumulative count and remaining pressure. The final battle preview never promises another roll.
 
 ## Card rewards and night paths
 
 - Portrait rewards reserve a full touch target for skipping and fit the card grid to the remaining area, including bonus choices. A tap opens the comparison. Swiping, rotating or interrupting a touch cancels a pending press, including acquisition and skipping.
+- On a portrait reward screen, moving up from Skip focuses the last card even when a change in header height rearranges the rows.
 - Rotation preserves the inspected card, and cancel returns keyboard or gamepad focus to that choice. Holding the rules text keeps navigation inside the comparison and blocks confirmation until the same pointer releases it.
 - Inspecting a reward compares counts by base card, type and current cost. Upgraded copies count toward the base card. The comparison explains a relevant power interaction, a unique power restriction or the number of cards that fit the remaining base energy budget by printed cost.
 - Highlighting a selectable night node follows outgoing edges only. The summary counts each reachable future node once, excluding the candidate itself. The map highlights the next edges in gold and later paths in teal. Scroll dragging cancels the preview. No future encounters are rolled.

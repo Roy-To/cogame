@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal roll_resolved(kind: String, amount: int)
+
 var _host_ref: WeakRef
 var host:
 	get:
@@ -52,10 +54,11 @@ func flush_battle_backflows() -> void:
 	for _i in range(count):
 		enqueue_backflow_roll()
 
-func _mark_backflow_result(message: String) -> void:
+func _mark_backflow_result(message: String, kind: String, amount: int) -> void:
 	host.state.backflow_trigger_serial += 1
 	host.state.last_backflow_result = message
 	host.state.log_event("逆流: %s" % message)
+	roll_resolved.emit(kind, amount)
 
 func change_distortion(amount: int, reason: String = "") -> void:
 	if amount == 0:
@@ -86,17 +89,20 @@ func enqueue_backflow_roll() -> void:
 		"mp_leak":
 			var mp_amounts = host._ensure_array(host._ensure_dict(host.data.backflow_events.get("mp_leak_amount_by_day", {})).get(day_key, [1]))
 			var amount = int(mp_amounts[host.rng.randi_range(0, mp_amounts.size() - 1)])
-			host.state.mp = maxi(0, host.state.mp - amount)
-			_mark_backflow_result("思考が削れ、MP -%d。" % amount)
+			var previous = host.state.mp
+			host.state.mp = maxi(0, previous - amount)
+			var lost = previous - host.state.mp
+			var message = "思考が削れ、MP -%d。" % lost if lost else "思考が削れた。MP減少なし。"
+			_mark_backflow_result(message, roll, lost)
 		"vulnerable":
 			host.battle_effects.add_status("player", "vulnerable", 2)
-			_mark_backflow_result("呼吸が乱れた。脆弱 +2。")
+			_mark_backflow_result("呼吸が乱れた。脆弱 +2。", roll, 2)
 		"weak":
 			host.battle_effects.add_status("player", "weak", 2)
-			_mark_backflow_result("手が震える。弱体 +2。")
+			_mark_backflow_result("手が震える。弱体 +2。", roll, 2)
 		"sedate":
 			host.battle_effects.add_status("player", "sedate", 1)
-			_mark_backflow_result("思考が止まる。次ターンのエナジー -1。")
+			_mark_backflow_result("思考が止まる。次ターンのエナジー -1。", roll, 1)
 		"combat_curse":
 			var curse_id = host.data.random_curse_id(host.rng)
 			if curse_id != "":
@@ -105,7 +111,7 @@ func enqueue_backflow_roll() -> void:
 				if not configured_counts.is_empty():
 					curse_count = maxi(1, int(configured_counts[host.rng.randi_range(0, configured_counts.size() - 1)]))
 				host._add_battle_card(curse_id, "discard", false, curse_count)
-				_mark_backflow_result("ノイズが混ざり、一時的な呪いが捨て札に%d枚加わった。" % curse_count)
+				_mark_backflow_result("ノイズが混ざり、一時的な呪いが捨て札に%d枚加わった。" % curse_count, roll, curse_count)
 
 func queue_pending_enemy_warp(warp: Dictionary) -> void:
 	if warp.is_empty():

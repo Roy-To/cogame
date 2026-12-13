@@ -34,6 +34,9 @@ func fit_choices(game) -> void:
 	_font(host.action_header_label, 19 / pixels)
 	_font(host.action_hint_label, 12 / pixels)
 	var skip = host.action_card_reward_layout.footer_row.get_child(0)
+	# The bottom row can be one or two cards wide after the header reflows.
+	if get_child_count() > 0:
+		skip.focus_neighbor_top = skip.get_path_to(get_child(-1))
 	skip.custom_minimum_size = Vector2(0, ceilf(48 / pixels))
 	_font(skip, 15 / pixels)
 	_layout()
@@ -42,6 +45,7 @@ func restore() -> void:
 	hide()
 	if host == null:
 		return
+	host.action_card_reward_layout.footer_row.get_child(0).focus_neighbor_top = NodePath()
 	host.action_grid.size_flags_vertical = SIZE_FILL
 	for visual in faces:
 		visual.aspect.hide()

@@ -17,6 +17,10 @@ func _run() -> void:
 	await process_frame
 	scene.set_process(false)
 	scene.settings.reduced_motion = true
+	# A full risk warning must fit even without a next-battle reservation.
+	scene.state.tutorial_mode = false
+	scene.state.backflow_total_count = 14
+	scene.state.st = 99
 	for id in ["atk_heavy_strike", "pwr_repeating_night", "skl_breath", "skl_row_screen", "atk_three_slices"]:
 		cards.append(scene.director.data.get_card(id))
 	for scale in [1.0, 1.3]:
@@ -64,8 +68,11 @@ func _metrics() -> Array:
 func _check_grid(bounds: Vector2i, count: int, scale: float) -> void:
 	var label = "%s, %d cards, %s" % [bounds, count, scale]
 	var area = scene.get_viewport_rect()
+	var meter = scene.header_resource_values.backflow
+	_expect(area.encloses(meter.panel.get_global_rect()) and meter.value.text.contains("あと1回で危険"), "Clipped risk warning at " + label)
 	var pixels = bounds.x / area.size.x
 	var skip = scene.action_buttons[count]
+	_expect(skip.find_valid_focus_neighbor(SIDE_TOP) == scene.action_buttons[count - 1], "Up from skip missed last card at " + label)
 	var rect = skip.get_global_rect()
 	var scroll = scene.action_scroll.get_global_rect().intersection(area).grow(1)
 	_expect(scroll.encloses(rect) and rect.size.y * pixels >= 43.9, "Skip small or clipped at " + label)
