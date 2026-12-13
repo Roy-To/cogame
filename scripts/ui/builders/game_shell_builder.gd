@@ -196,7 +196,9 @@ static func _build_header(host, game_frame: VBoxContainer) -> void:
 	host.header_resource_values["block"] = UiWidgets.make_header_resource_chip(host, host.header_resource_flow, "", host.RESOURCE_ICON_BLOCK, Color("65cce8"))
 	host.header_resource_values["block"]["panel"].visible = false
 
-	var header_right = VBoxContainer.new()
+	var header_right = BoxContainer.new()
+	header_right.vertical = true
+	host.header_controls = header_right
 	header_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_right.add_theme_constant_override("separation", 10)
 	host.header_top_row.add_child(header_right)
@@ -216,6 +218,7 @@ static func _build_header(host, game_frame: VBoxContainer) -> void:
 
 	var button_row = HFlowContainer.new()
 	button_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button_row.size_flags_stretch_ratio = 1.31
 	button_row.alignment = FlowContainer.ALIGNMENT_BEGIN
 	button_row.add_theme_constant_override("h_separation", 8)
 	button_row.add_theme_constant_override("v_separation", 8)
@@ -364,6 +367,7 @@ static func _build_run_status(host) -> void:
 static func _build_scene_panel(host) -> void:
 	var scene_panel = UiWidgets.make_panel(host, host.center_col, "Current Scene", host.GOLD, 280)
 	host.scene_panel_node = scene_panel["panel"]
+	host.scene_panel_heading = scene_panel.heading
 	host.battle_stage_box = VBoxContainer.new()
 	host.battle_stage_box.visible = false
 	host.battle_stage_box.add_theme_constant_override("separation", 10)
@@ -402,7 +406,7 @@ static func _build_scene_panel(host) -> void:
 
 	host.battle_stage_enemy_status_label = Label.new()
 	host.battle_stage_enemy_status_label.modulate = host.TEXT_MAIN
-	host.battle_stage_enemy_status_label.add_theme_font_size_override("font_size", 18)
+	host.battle_stage_enemy_status_label.add_theme_font_size_override("font_size", 14)
 	host.battle_stage_enemy_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	host.battle_stage_enemy_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host.battle_stage_box.add_child(host.battle_stage_enemy_status_label)
@@ -418,7 +422,7 @@ static func _build_scene_panel(host) -> void:
 	host.battle_stage_player_status_label.modulate = host.TEXT_MUTE
 	host.battle_stage_player_status_label.add_theme_font_size_override("font_size", 14)
 	host.battle_stage_player_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	host.battle_stage_player_status_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	host.battle_stage_player_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	host.battle_stage_player_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host.battle_stage_box.add_child(host.battle_stage_player_status_label)
 
@@ -476,7 +480,8 @@ static func _build_action_panel(host) -> void:
 	host.action_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_panel["body"].add_child(host.action_hint_label)
 
-	host.battle_hand_dock = VBoxContainer.new()
+	host.battle_hand_dock = BoxContainer.new()
+	host.battle_hand_dock.vertical = true
 	host.battle_hand_dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host.battle_hand_dock.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	host.battle_hand_dock.add_theme_constant_override("separation", 12)
@@ -561,11 +566,12 @@ static func _build_action_panel(host) -> void:
 	UiStyles.style_button(host, host.battle_exhaust_pile_button, "danger")
 	battle_hand_right_pile_row.add_child(host.battle_exhaust_pile_button)
 
-	host.battle_hand_control_row = HBoxContainer.new()
+	host.battle_hand_control_row = BoxContainer.new()
 	host.battle_hand_control_row.add_theme_constant_override("separation", 8)
 	host.battle_hand_control_row.add_child(host.battle_hand_left_rail)
 	var battle_hand_control_spacer = Control.new()
 	battle_hand_control_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	battle_hand_control_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	host.battle_hand_control_row.add_child(battle_hand_control_spacer)
 	host.battle_hand_control_row.add_child(host.battle_hand_right_rail)
 	host.battle_hand_dock.add_child(host.battle_hand_control_row)
@@ -605,6 +611,7 @@ static func _build_action_panel(host) -> void:
 static func _build_battle_and_log_panels(host) -> void:
 	var battle_panel = UiWidgets.make_panel(host, host.right_col, "Deck / Battle", host.RED, 260)
 	host.battle_panel_node = battle_panel["panel"]
+	host.battle_panel_heading = battle_panel.heading
 	host.battle_enemy_image_rect = TextureRect.new()
 	host.battle_enemy_image_rect.custom_minimum_size = Vector2(0, 150)
 	host.battle_enemy_image_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

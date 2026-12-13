@@ -93,6 +93,8 @@ func refresh() -> void:
 	var enemy = drag_target if host.mobile_battle_drag_active else -1
 	var result = Forecast.predict_card(host.director, index, enemy)
 	var card = {} if result.is_empty() else host.state.battle.hand[index]
+	if not _mobile():
+		host.desktop_battle_renderer.show_hand_detail(host, card)
 	_show_enemy_changes(card, result)
 	if result.is_empty():
 		bar.clear_card()

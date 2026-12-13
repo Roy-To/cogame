@@ -236,6 +236,7 @@ var game_scroll
 var main_shell
 var header_panel_node
 var header_top_row
+var header_controls
 var background_image_rect
 var background_scrim
 var background_map_overlay_rect
@@ -390,8 +391,10 @@ var player_panel_node
 var route_panel_node
 var memory_panel_node
 var scene_panel_node
+var scene_panel_heading
 var action_panel_node
 var battle_panel_node
+var battle_panel_heading
 var log_panel_node
 var route_flow
 var relics_text
@@ -741,8 +744,8 @@ func _refresh_input_prompt() -> void:
 	if action_hint_label == null or state == null:
 		return
 	var base_hint = night_preview.summary() if state.phase == "night_map" and night_preview.candidate >= 0 else _action_hint()
-	var prompt = input_mode_manager.prompt()
-	action_hint_label.text = base_hint if prompt == "" else "%s\n%s" % [base_hint, prompt]
+	var prompt = input_mode_manager.prompt(state.phase == "battle")
+	action_hint_label.text = base_hint if prompt == "" else (prompt if base_hint == "" else "%s\n%s" % [base_hint, prompt])
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -893,6 +896,7 @@ func _restore_action_buttons_to_grid() -> void:
 	if not action_card_reward_layout.is_empty():
 		action_card_reward_layout["card_grid"].visible = false
 		action_card_reward_layout["footer_row"].visible = false
+	var moved = false
 	for button in action_buttons:
 		button.set_anchor(SIDE_LEFT, 0.0)
 		button.set_anchor(SIDE_TOP, 0.0)
@@ -905,6 +909,12 @@ func _restore_action_buttons_to_grid() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if button.get_parent() != action_grid:
 			button.reparent(action_grid, false)
+			moved = true
+	# Event and reward panels borrow a prefix of the buttons. Put them back
+	# in hand order so the left-to-right layout matches the command indices.
+	if moved:
+		for button in action_buttons:
+			action_grid.move_child(button, -1)
 
 func _configure_card_reward_layout() -> void:
 	_restore_action_buttons_to_grid()
@@ -1848,8 +1858,10 @@ func _refresh_ui() -> void:
 	if not slot_badge.is_empty():
 		slot_badge["panel"].visible = false
 	phase_badge["label"].text = _phase_title(state.phase)
-	loop_badge["label"].text = "Loop %d / Day %d / %s" % [_display_loop_number(), state.day, _run_mode_label(state.run_mode)]
 	var battle_header = state.phase == "battle"
+	var compact_header = battle_header and not _is_portrait_mock_view() and not _use_landscape_pixel_battle()
+	var loop_format = "Loop%d Day%d %s" if compact_header else "Loop %d / Day %d / %s"
+	loop_badge["label"].text = loop_format % [_display_loop_number(), state.day, _run_mode_label(state.run_mode)]
 	if app_title_label != null:
 		app_title_label.visible = not battle_header
 	if app_subtitle_label != null:
@@ -2576,14 +2588,19 @@ func _battle_enemy_group_label() -> String:
 			names.append(str(_ensure_dict(enemy_state.get("data", {})).get("name", "敵")))
 	return " / ".join(names) if not names.is_empty() else "敵"
 
-func _selected_enemy_summary_text() -> String:
+func _selected_enemy_summary_text(show_statuses: bool = false) -> String:
 	var enemies = _battle_enemies()
 	var selected = int(state.battle.get("selected_enemy_index", 0))
 	if selected < 0 or selected >= enemies.size():
-		return "Enemy: none"
+		return "選択中の敵なし"
 	var enemy_state = _ensure_dict(enemies[selected])
 	var enemy = _ensure_dict(enemy_state.get("data", {}))
-	var base = "Target: [%s] %s   HP %d / %d   Block %d" % [
+	if show_statuses:
+		var target_status = director._status_summary_for_ui("enemy")
+		var own_status = _player_status_summary()
+		if target_status != "なし" or own_status != "なし":
+			return "選択中　%s　%s　／　自分　%s" % [enemy.get("name", "敵"), target_status, own_status]
+	var base = "選択中　[%s] %s   HP %d / %d   防御 %d" % [
 		_enemy_row_label(str(enemy_state.get("row", _enemy_row_for_slot(selected, enemies.size())))),
 		str(enemy.get("name", "敵")),
 		int(enemy_state.get("hp", 0)),
@@ -4014,8 +4031,11 @@ func _apply_action_surface_layout() -> void:
 			action_grid.columns = 2 if portrait_mock else 5
 			action_scroll.custom_minimum_size = Vector2(0, 320 if portrait_mock else 190)
 		"battle_hand":
-			action_grid.columns = 5 if portrait_mock else 3 if _is_compact_view() else 4
-			action_scroll.custom_minimum_size = Vector2(0, 210 if portrait_mock else 150 if _is_compact_view() else 220)
+			if not portrait_mock and not _use_landscape_pixel_battle():
+				ResponsiveLayout.size_desktop_hand(self)
+			else:
+				action_grid.columns = 5
+				action_scroll.custom_minimum_size = Vector2(0, 210)
 		"reward_cards":
 			if state != null and state.phase == "card_reward":
 				action_grid.columns = 1

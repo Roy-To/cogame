@@ -52,6 +52,8 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 
 ### Card preview
 
+- Regular landscape keeps the hand and pile controls below the scrollable battlefield. Each row holds five cards. The right panel shows the full text of the inspected card and restores battle details when inspection ends. Active effects on the selected enemy and player appear together below the enemies.
+- In regular landscape the arrow keys or D-pad move through playable cards. Q/E or LB/RB changes the target while retaining the selected card. Enter or A confirms once, and T or Y ends the turn. An empty or entirely unavailable hand defaults to the end-turn button.
 - Inspect a hand card by enlarging it, dragging it over an enemy, hovering on desktop, or moving keyboard or controller focus. The header compares ending now with playing the card and then ending. Leaving the card restores the current turn forecast.
 - Immediate values show total enemy HP lost after Block and overkill, the change in player Block, remaining EN and backflow pressure. A win or loss stops the forecast before rewards or defeat progression. Random outcomes are estimates.
 - Targeting, hand and RNG changes occur on a private copy. An unavailable card shows the reason. Confirm and end-turn shortcuts are ignored while holding a card.

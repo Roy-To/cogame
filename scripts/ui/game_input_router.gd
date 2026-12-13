@@ -75,15 +75,17 @@ static func _route_overlay(host, overlay: Control, event: InputEvent) -> void:
 		return
 	host.get_viewport().set_input_as_handled()
 
+static func _pressed_side(event: InputEvent) -> int:
+	for direction in DIRECTIONS:
+		if event.is_action_pressed(direction, true):
+			return DIRECTIONS[direction]
+	return -1
+
 # Focus can otherwise escape to cards or phase buttons behind the dialog.
 static func _navigate_dialog(host, overlay: Control, event: InputEvent) -> bool:
 	if overlay not in [host.deck_overlay, host.deck_preview_overlay, host.relic_detail_overlay]:
 		return false
-	var side = -1
-	for direction in DIRECTIONS:
-		if event.is_action_pressed(direction, true):
-			side = DIRECTIONS[direction]
-			break
+	var side = _pressed_side(event)
 	var forward = event.is_action_pressed("ui_focus_next", true, true)
 	var back = event.is_action_pressed("ui_focus_prev", true)
 	if side < 0 and not forward and not back:
@@ -121,6 +123,46 @@ static func _focus_dialog(host, overlay: Control) -> void:
 	elif overlay in [host.deck_overlay, host.deck_preview_overlay]:
 		host.deck_controller.focus_default()
 
+# Godot's geometric focus search can pick labels inside a card or ignore
+# the second row while it is scrolled out of the hand. Use the hand order.
+static func _navigate_hand(host, side: int) -> bool:
+	if side < 0:
+		return false
+	var focused = host.get_viewport().gui_get_focus_owner()
+	if focused == null:
+		ensure_phase_focus(host)
+		return true
+	var count = mini(host.action_buttons.size(), host.state.battle.get("hand", []).size())
+	var index = host.action_buttons.find(focused)
+	if index < 0:
+		if side != SIDE_LEFT or focused not in [host.battle_end_turn_button, host.battle_draw_pile_button, host.battle_discard_pile_button]:
+			return false
+		index = count
+	var step = -1 if side in [SIDE_LEFT, SIDE_TOP] else 1
+	var columns = host.action_grid.columns
+	var row_start = index - index % columns
+	var target = index + step * columns
+	var nearest = -1
+	for i in range(index + step, -1 if step < 0 else count, step):
+		var button = host.action_buttons[i]
+		if button.disabled or not button.is_visible_in_tree():
+			continue
+		if side in [SIDE_LEFT, SIDE_RIGHT]:
+			button.grab_focus()
+			return true
+		if i >= row_start and i < row_start + columns:
+			continue
+		# Prefer the same column, then the closest enabled card in that row.
+		if nearest == -1 or absi(i - target) < absi(nearest - target):
+			nearest = i
+	if nearest >= 0:
+		host.action_buttons[nearest].grab_focus()
+	elif side in [SIDE_BOTTOM, SIDE_RIGHT]:
+		host.battle_end_turn_button.grab_focus()
+	elif side == SIDE_TOP:
+		return false
+	return true
+
 static func _handle_semantic_input(host, event: InputEvent) -> bool:
 	if not host.session_active or host.state == null or host.director == null:
 		return false
@@ -146,10 +188,18 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 			host._cycle_battle_enemy_target(1)
 		host.get_viewport().set_input_as_handled()
 		return true
-	if event.is_action_pressed("game_end_turn") and host.state.phase == "battle":
-		host._on_mobile_battle_end_turn_pressed()
-		host.get_viewport().set_input_as_handled()
-		return true
+	if host.state.phase == "battle":
+		var desktop = host.battle_end_turn_button.is_visible_in_tree()
+		if desktop and _navigate_hand(host, _pressed_side(event)):
+			host.get_viewport().set_input_as_handled()
+			return true
+		if event.is_action_pressed("game_end_turn"):
+			if desktop:
+				# The next turn may reuse the same buttons for a different hand.
+				host.get_viewport().gui_release_focus()
+			host._on_mobile_battle_end_turn_pressed()
+			host.get_viewport().set_input_as_handled()
+			return true
 	if event.is_action_pressed("game_deck"):
 		host._on_deck_button_pressed()
 		host.get_viewport().set_input_as_handled()
@@ -170,6 +220,8 @@ static func _handle_semantic_input(host, event: InputEvent) -> bool:
 				if action_index >= 0:
 					host._on_action_pressed(action_index)
 			else:
+				if focused == host.battle_end_turn_button:
+					focused.release_focus()
 				focused.pressed.emit()
 			host.get_viewport().set_input_as_handled()
 			return true
@@ -189,8 +241,12 @@ static func ensure_phase_focus(host) -> void:
 			return
 	var candidates = []
 	if host.state != null and host.state.phase == "battle":
-		candidates.append_array(host.mobile_battle_card_buttons)
-		candidates.append(host.mobile_battle_end_turn_button)
+		if host.battle_end_turn_button.is_visible_in_tree():
+			candidates.append_array(host.action_buttons)
+			candidates.append(host.battle_end_turn_button)
+		else:
+			candidates.append_array(host.mobile_battle_card_buttons)
+			candidates.append(host.mobile_battle_end_turn_button)
 	elif host.state != null and host.state.phase == "night_map" and host.mobile_night_panel.is_visible_in_tree():
 		candidates.append_array(host.mobile_night_buttons)
 	elif host.state != null and host.state.phase == "day" and host.mobile_day_panel.is_visible_in_tree():

@@ -38,12 +38,12 @@ static func _place_action_panel_for_layout(host, kind: String) -> void:
 	if host.main_shell == null or host.action_panel_node == null or host.content_row == null:
 		return
 	# ResponsiveLayout orders each mobile surface itself, including its action panel.
-	if ResponsiveLayout.use_landscape_pixel_surface(host) or ResponsiveLayout.is_portrait_mock_view(host):
+	if kind == "battle" or ResponsiveLayout.use_landscape_pixel_surface(host) or ResponsiveLayout.is_portrait_mock_view(host):
 		return
 	if host.action_panel_node.get_parent() != host.main_shell:
 		host.action_panel_node.reparent(host.main_shell, false)
 	var phase = host.state.phase if host.state != null else ""
-	var bottom_actions = kind == "battle" or kind == "story" or kind == "reward" or phase == "night_map" or phase == "rest"
+	var bottom_actions = kind == "story" or kind == "reward" or phase == "night_map" or phase == "rest"
 	var target_index = 1
 	if bottom_actions:
 		target_index = host.main_shell.get_child_count() - 1
@@ -90,7 +90,9 @@ static func _show_core_panels(host, kind: String) -> void:
 		host.center_col.visible = true
 	if host.right_col != null:
 		host.right_col.visible = ["day", "night", "battle", "story"].has(kind)
-	for panel in [host.player_panel_node, host.route_panel_node, host.memory_panel_node, host.scene_panel_node, host.action_panel_node, host.battle_panel_node, host.log_panel_node]:
+	# Hiding and showing the hand on every refresh would discard keyboard
+	# focus, including while changing the selected enemy with Q/E.
+	for panel in [host.player_panel_node, host.route_panel_node, host.memory_panel_node, host.battle_panel_node, host.log_panel_node]:
 		if panel != null:
 			panel.visible = false
 	if host.action_panel_node != null:
@@ -210,7 +212,7 @@ static func _apply_screen_panel_sizes(host, kind: String) -> void:
 			"option_list":
 				host.action_panel_node.custom_minimum_size = Vector2(0, 330 if compact else 360)
 			"battle_hand":
-				host.action_panel_node.custom_minimum_size = Vector2(0, 230 if portrait_mock else 320 if not compact else 260)
+				host.action_panel_node.custom_minimum_size = Vector2.ZERO
 			_:
 				host.action_panel_node.custom_minimum_size = Vector2(0, 220)
 	if host.scene_panel_node != null:
@@ -232,12 +234,9 @@ static func _apply_screen_panel_sizes(host, kind: String) -> void:
 			_:
 				host.protagonist_image_rect.custom_minimum_size = Vector2(0, 120 if compact else 180)
 	if kind == "battle":
-		if host.action_grid != null:
-			host.action_grid.columns = 5 if portrait_mock else 3 if compact else 4
-		if host.action_scroll != null:
-			host.action_scroll.custom_minimum_size = Vector2(0, 180 if portrait_mock else 150 if compact else 210)
+		ResponsiveLayout.size_desktop_hand(host)
 		for button in host.action_buttons:
-			button.custom_minimum_size = Vector2(0, 136 if portrait_mock else 88 if compact else 120)
+			button.custom_minimum_size = Vector2(152, 210)
 
 static func _apply_mobile_panel_sizes(host, kind: String, surface: String) -> void:
 	if host.mobile_day_panel != null:

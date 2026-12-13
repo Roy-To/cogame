@@ -8,10 +8,16 @@ static func apply_responsive_layout(host) -> void:
 	var portrait_mock = is_portrait(bounds)
 	var tight = bounds.x < 1280.0 or bounds.y < 820.0
 	var landscape_pixel_surface = use_landscape_pixel_surface(host)
+	var desktop = not portrait_mock and not landscape_pixel_surface
+	var desktop_battle = desktop and screen_layout_kind(host) == "battle"
 	if host.main_shell != null:
 		host.main_shell.add_theme_constant_override("separation", 0 if landscape_pixel_surface else 16)
 	if host.game_scroll != null:
 		host.game_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if landscape_pixel_surface else ScrollContainer.SCROLL_MODE_AUTO
+		host.game_scroll.follow_focus = desktop
+	if host.action_scroll != null:
+		host.action_scroll.follow_focus = desktop
+		_set_hand_layout(host, desktop_battle)
 	if landscape_pixel_surface:
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 			host.game_margin.add_theme_constant_override(side, 8)
@@ -101,6 +107,34 @@ static func apply_responsive_layout(host) -> void:
 		host.battle_title_label.add_theme_font_size_override("font_size", 20 if compact else 22)
 	_order_columns_for_layout(host, portrait_mock)
 
+static func _set_hand_layout(host, pinned: bool) -> void:
+	if host.battle_hand_control_row.vertical == pinned:
+		return
+	host.battle_hand_dock.vertical = not pinned
+	host.battle_hand_control_row.vertical = pinned
+	host.action_header_label.visible = not pinned
+	host.action_panel_node.size_flags_vertical = Control.SIZE_SHRINK_END if pinned else Control.SIZE_EXPAND_FILL
+	# Keep one full row visible when a changing target hint releases space.
+	# Expanding during that layout pass would clamp the scroll offset too soon.
+	host.action_scroll.size_flags_vertical = Control.SIZE_SHRINK_END if pinned else Control.SIZE_EXPAND_FILL
+	host.header_controls.vertical = not pinned
+	host.header_controls.size_flags_stretch_ratio = 1.04 if pinned else 1.0
+	host.phase_badge.panel.visible = not pinned
+	host.scene_panel_heading.visible = not pinned
+	host.battle_panel_heading.visible = not pinned
+	host.battle_stage_title_label.visible = not pinned
+	host.game_scroll.get_parent().add_theme_constant_override("separation", 8 if pinned else 16)
+	host.header_top_row.get_parent().add_theme_constant_override("separation", 6 if pinned else 12)
+	for panel in [host.header_panel_node, host.scene_panel_node, host.action_panel_node]:
+		var style = panel.get_theme_stylebox("panel")
+		style.content_margin_top = 6 if pinned else 16
+		style.content_margin_bottom = 6 if pinned else 16
+
+static func size_desktop_hand(host) -> void:
+	# One complete row. A sixth card starts a second scrollable row.
+	host.action_grid.columns = 5
+	host.action_scroll.custom_minimum_size = Vector2(0, 210)
+
 static func _order_columns_for_layout(host, portrait_mock: bool) -> void:
 	if host.main_shell == null or host.content_row == null:
 		return
@@ -166,7 +200,8 @@ static func _restore_desktop_panel_parents(host) -> void:
 	_reparent_panel(host.scene_panel_node, host.center_col)
 	_reparent_panel(host.battle_panel_node, host.right_col)
 	_reparent_panel(host.log_panel_node, host.right_col)
-	_reparent_panel(host.action_panel_node, host.main_shell)
+	var hand_parent = host.game_scroll.get_parent() if screen_layout_kind(host) == "battle" else host.main_shell
+	_reparent_panel(host.action_panel_node, hand_parent)
 
 static func _reparent_panel(panel: Node, parent: Node) -> void:
 	if panel == null or parent == null:
