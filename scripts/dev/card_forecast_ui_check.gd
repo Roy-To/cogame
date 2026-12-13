@@ -93,11 +93,13 @@ func _run() -> void:
 			scene._toggle_mobile_battle_card_focus(0)
 	scene.state.battle.energy = 3
 	await _check_group(scene, pixel)
-	state.battle.hand = [scene.director.data.get_card("def_defend")]
 	scene.settings["text_scale"] = 1.3
+	await _check_costs(scene, pixel, false)
 	root.size = Vector2i(540,900)
 	DisplayServer.window_set_size(root.size)
 	await process_frame
+	await _check_costs(scene, pixel, true)
+	state.battle.hand = [scene.director.data.get_card("def_defend")]
 	scene._refresh_ui()
 	scene._toggle_mobile_battle_card_focus(0)
 	await process_frame
@@ -155,6 +157,79 @@ func _run() -> void:
 	if failures.is_empty():
 		print("CARD_FORECAST_UI_OK")
 	quit(0 if failures.is_empty() else 1)
+
+func _check_costs(scene, pixel: bool, portrait: bool) -> void:
+	var data = scene.director.data
+	var state = scene.state
+	var mobile = portrait or pixel
+	var bar = scene.pixel_turn_forecast_bar if pixel and not portrait else scene.turn_forecast_bar
+	var row = bar.card_row
+	var enemy = data.get_enemy("enm_small_shadow")
+	scene.director._start_battle_with_enemies("common", [scene.director._make_enemy_state(enemy, 10, 1, "front", "center")])
+	state.battle.energy = 3
+	state.st = 90
+	state.hp = 1
+	state.battle.draw_pile = [data.get_card("atk_strike"), data.get_card("curse_grit")]
+	state.battle.hand = [data.get_card("skl_breath"), data.get_card("mem_pressing_hand"), data.get_card("def_defend")]
+	state.battle.after_combat_effects = data.get_card("mem_closed_door").after_combat_effects
+	scene._refresh_ui()
+	scene.tutorial_overlay.hide()
+	await process_frame
+	_expect(bar.tooltip_text.contains("戦闘後") and bar.tooltip_text.contains("+18"), "Queued pressure missing from baseline")
+	for i in range(3):
+		if mobile:
+			scene._toggle_mobile_battle_card_focus(i)
+		else:
+			scene.action_buttons[i].mouse_entered.emit()
+		for frame in range(4):
+			await process_frame
+		_expect(row.is_visible_in_tree() and scene.get_viewport_rect().encloses(row.get_global_rect()), "Cost preview clipped on card %d" % i)
+		match i:
+			0:
+				_expect(row.with_card.text.contains("引く札") and not row.with_card.text.contains("HP"), "An unknown draw must not promise survival")
+			1:
+				_expect(row.with_card.text.contains("勝利") and row.pressure.text == "90", "Winning card should still show immediate ST")
+				_expect(bar.tooltip_text.contains("戦闘後") and bar.tooltip_text.contains("+42") and bar.tooltip_text.contains("MP-1"), "Missing total cost on the winning card")
+				_expect(row.get("aftermath") != null and row.aftermath.is_visible_in_tree() and row.aftermath.text.contains("32") and row.aftermath.text.contains("1回"), "Missing ST and threshold on victory")
+			2:
+				_expect(row.with_card.text.contains("HP") and not bar.tooltip_text.contains("MP-1"), "Reselection retained a stale cost")
+		var folder = OS.get_environment("COGAME_ENEMY_QA_DIR")
+		if folder != "":
+			var path = folder.path_join("cost-%d-%d-%d.png" % [int(pixel), root.size.x, i])
+			_expect(root.get_texture().get_image().save_png(path) == OK, "Could not capture cost preview")
+		if mobile:
+			scene._toggle_mobile_battle_card_focus(i)
+		else:
+			scene.action_buttons[i].mouse_exited.emit()
+		_expect(bar.tooltip_text.contains("+18") and not bar.tooltip_text.contains("MP-1"), "Cancel must restore previously queued costs")
+	state.battle.after_combat_effects = []
+	scene._refresh_ui()
+	_expect(not bar.tooltip_text.contains("戦闘後"), "Stale cost when the queue is cleared")
+	var shard = data.get_card("mem_mirror_shard")
+	_expect(scene.card_forecast._target_label(shard, 0) == "前列", "Unmodified mirror must target the row")
+	_expect(scene.card_forecast._target_label(data.upgrade_card(shard), 0) == "前列中央", "An upgraded single hit should name its actual target")
+	state.day = 7
+	state.st = 99
+	state.battle.energy = 5
+	state.battle.hand = [data.get_card("atk_many_scratches")]
+	state.battle.after_combat_effects = data.get_card("mem_pressing_hand").after_combat_effects
+	scene._refresh_ui()
+	for frame in range(4):
+		await process_frame
+	_expect(scene.get_viewport_rect().encloses(bar.get_global_rect()), "Turn preview clipped with queued cost at %s" % root.size)
+	if mobile:
+		scene._toggle_mobile_battle_card_focus(0)
+	else:
+		scene.action_buttons[0].mouse_entered.emit()
+	for frame in range(4):
+		await process_frame
+	_expect(scene.get_viewport_rect().encloses(row.get_global_rect()), "Long cost preview clipped at %s" % root.size)
+	if mobile:
+		scene._toggle_mobile_battle_card_focus(0)
+	else:
+		scene.action_buttons[0].mouse_exited.emit()
+	state.day = 1
+	state.battle.after_combat_effects = []
 
 func _check_group(scene, pixel: bool) -> void:
 	scene.director.debug_start_encounter_template("common_full_future_five")

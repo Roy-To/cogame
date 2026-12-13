@@ -236,6 +236,8 @@ regression_capture portrait_battle battle 540 900
 
 mkdir -p "${OUTPUT_DIR}/previews"
 for pixel in 0 1; do
+  script_check "event_forecast_${pixel}" res://scripts/dev/event_forecast_check.gd \
+    COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=day COGAME_EVENT_FORECAST_DIR="${OUTPUT_DIR}/previews"
   script_check "deck_navigation_${pixel}" res://scripts/dev/deck_navigation_check.gd \
     COGAME_PIXEL_ART_PROTOTYPE="$pixel" COGAME_AUTO_PHASE=card_reward COGAME_DECK_NAV_DIR="${OUTPUT_DIR}/previews"
   script_check "rest_preview_${pixel}" res://scripts/dev/rest_preview_check.gd \

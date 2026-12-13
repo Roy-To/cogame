@@ -1,5 +1,7 @@
 extends RefCounted
 
+const EventForecast = preload("res://scripts/ui/event_forecast.gd")
+
 func build(phase: String, host) -> Array:
 	match phase:
 		"event":
@@ -7,8 +9,12 @@ func build(phase: String, host) -> Array:
 			for i in range(host.state.current_event.get("choices", []).size()):
 				var choice = host.state.current_event.get("choices", [])[i]
 				var completed_book = host._event_choice_is_completed_book(choice)
-				var choice_label = "%s\n読了済み" % host._event_choice_label(choice) if completed_book else host._event_choice_label(choice)
-				event_actions.append(host._action(choice_label, "event_choice", str(i), completed_book, "neutral" if completed_book else "event", host._event_choice_tooltip(choice), host._event_choice_icon(choice)))
+				var forecast = EventForecast.predict(host, choice)
+				var label = host._event_choice_label(choice, forecast.summary)
+				var icon = host._event_choice_icon(choice) if forecast.summary.is_empty() else ""
+				var action = host._action(label, "event_choice", str(i), completed_book, "neutral" if completed_book else "event", host._event_choice_tooltip(choice, forecast), icon)
+				action["event_card"] = forecast.card
+				event_actions.append(action)
 			if host.director != null and host.director.can_cancel_day_action():
 				event_actions.append(host._action("昼行動選択に戻る", "cancel_day_action", "", false, "neutral", "この昼行動を取り消し、行動回数を戻します。", "戻"))
 			return event_actions

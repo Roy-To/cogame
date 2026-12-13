@@ -106,10 +106,10 @@ func _target_label(card: Dictionary, index: int) -> String:
 	if index >= 0 and index < enemies.size():
 		var enemy = enemies[index]
 		var row = host._enemy_row_label(str(enemy.get("row", "front")))
-		if card.get("target") == "same_row":
-			return row
 		if host.director._card_uses_selected_enemy_target(card):
 			return row + {"left": "左", "center": "中央", "right": "右"}.get(enemy.get("column", ""), "")
+		if card.get("target") == "same_row":
+			return row
 	return host._card_target_badge(card).trim_prefix("対象:")
 
 func _show_enemy_changes(card: Dictionary, result: Dictionary) -> void:

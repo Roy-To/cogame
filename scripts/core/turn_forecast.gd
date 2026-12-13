@@ -14,7 +14,7 @@ static func predict_card(source, hand_index: int, enemy_index: int = -1) -> Dict
 static func _in_battle(source) -> bool:
 	return source != null and source.state != null and source.state.phase == "battle" and not source.state.battle.is_empty()
 
-# Run the same end-turn rules on a private state. Stop before a draw, a reward
+# Run the same end-turn rules on a private state. Stop before a new hand, a reward
 # or a defeat transition. Never open player storage or sample hidden rolls.
 class ForecastEffects extends "res://scripts/core/battle_effects.gd":
 	var attack := 0
@@ -35,6 +35,7 @@ class Simulation extends "res://scripts/core/run_director.gd":
 	var _energy_gain := 0
 	var _rolls := 0
 	var _victory := false
+	var _unknown_draw := false
 
 	func _init(source) -> void:
 		super(source.data, false)
@@ -61,7 +62,7 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		var enemies = []
 		for enemy in state.battle.enemies:
 			enemies.append({"hp": int(enemy.hp), "block": int(enemy.get("block", 0))})
-		var immediate_uncertain = _rolls > 0 or rng.state != rng_before
+		var immediate_uncertain = _unknown_draw or _rolls > 0 or rng.state != rng_before
 		var result = {
 			"enemies": enemies,
 			"damage": hp_before - _enemy_hp_total(),
@@ -71,6 +72,7 @@ class Simulation extends "res://scripts/core/run_director.gd":
 			"rolls": _rolls,
 			"hp": state.hp,
 			"victory": _victory,
+			"unknown_draw": _unknown_draw,
 			"immediate_uncertain": immediate_uncertain,
 			"uncertain": immediate_uncertain,
 			"ending": {}
@@ -82,6 +84,9 @@ class Simulation extends "res://scripts/core/run_director.gd":
 			ending.uncertain = ending.uncertain or result.uncertain
 			result.uncertain = ending.uncertain
 			result.ending = ending
+			result.after_combat = ending.after_combat
+		else:
+			result.after_combat = _project_aftermath()
 		return result
 
 	# Combat logs include overkill. Read the actual HP changes across all targets.
@@ -96,7 +101,7 @@ class Simulation extends "res://scripts/core/run_director.gd":
 		var st_before = state.st
 		var rng_before = rng.state
 		end_battle_turn()
-		return {
+		var result = {
 			"attack": battle_effects.attack,
 			"blocked": battle_effects.blocked,
 			"enemy_block": battle_effects.enemy_block,
@@ -108,8 +113,50 @@ class Simulation extends "res://scripts/core/run_director.gd":
 			"st_gain": _energy_gain,
 			"carried": int(state.battle.get("carried_energy", 0)),
 			"rolls": _rolls,
-			"uncertain": _rolls > 0 or rng.state != rng_before
+			"unknown_draw": _unknown_draw,
+			"uncertain": _unknown_draw or _rolls > 0 or rng.state != rng_before
 		}
+		result.after_combat = _project_aftermath()
+		return result
+
+	# This is the last operation on the simulation. Preserve the immediate and
+	# turn-end snapshots above, and exclude rewards and defeat penalties.
+	func _project_aftermath() -> Dictionary:
+		if state.battle.get("after_combat_effects", []).is_empty():
+			return {}
+		var st = state.st
+		var mp = state.mp
+		var count = state.backflow_total_count
+		battle_specials.apply_after_combat_effects(state.battle)
+		var rolls = state.backflow_total_count - count
+		return {"st_gain": state.st - st + 100 * rolls, "st_after": state.st, "rolls": rolls, "mp_delta": state.mp - mp}
+
+	func _draw_cards(count: int) -> void:
+		if count <= 0 or state.battle.hand.size() >= _current_player_hand_limit():
+			return
+		_mask_unknown_draws(state.battle.draw_pile)
+		super._draw_cards(count)
+
+	func _reshuffle_discard_into_draw() -> void:
+		var discard = state.battle.discard_pile
+		_mask_unknown_draws(discard)
+		state.battle.draw_pile = discard
+		state.battle.discard_pile = []
+
+	# A known last card and piles with equivalent triggers are deterministic.
+	# For mixed triggers keep the hand size, but never look at which card is on
+	# top, even on a second draw or an indirect draw from an active power.
+	func _mask_unknown_draws(pile: Array) -> void:
+		if pile.size() < 2:
+			return
+		for key in ["on_draw_effects", "end_turn_effects", "passive_battle_mods"]:
+			var common = pile[0].get(key, [])
+			for card in pile:
+				if card.get(key, []) != common:
+					_unknown_draw = true
+					for i in range(pile.size()):
+						pile[i] = {}
+					return
 
 	func _clear_leftover_energy() -> void:
 		var before = state.st

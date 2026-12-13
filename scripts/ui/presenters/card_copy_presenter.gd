@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CardText = preload("res://scripts/core/card_text.gd")
+
 
 func type_label(card_type: String) -> String:
 	return {"attack": "アタック", "skill": "スキル", "power": "パワー", "memory": "記憶", "curse": "呪い"}.get(card_type, card_type)
@@ -9,6 +11,13 @@ func cost_label(card: Dictionary) -> String:
 	return "X" if cost < 0 else "%dE" % cost
 
 func target_badge(card: Dictionary) -> String:
+	# Some memory upgrades replace a row effect with a single-target hit.
+	if card.has("after_combat_effects"):
+		for effect in card.get("effects", []):
+			if effect.get("op") == "hp_damage":
+				var target = CardText.damage_target(effect)
+				if target != "":
+					return "対象:後列可" if target == "単体" and card.get("can_target_back_row", false) else "対象:" + target
 	var label = str(card.get("target_label", ""))
 	if label != "":
 		return "対象:%s" % label
@@ -21,10 +30,12 @@ func card_tooltip(card: Dictionary, host = null) -> String:
 		"Rarity: %s / Cost: %s / Type: %s" % [str(card.get("rarity", "common")), cost_label(card), str(card.get("type", "card"))],
 		"%s / Role: %s / BackRow: %s" % [target_badge(card), str(card.get("role", "none")), str(bool(card.get("can_target_back_row", false)))]
 	]
-	var text = str(card.get("text", ""))
+	var text = card_text(card, host)
 	if text != "":
 		lines.append(text)
 	for timing in [["effects", "使用時"], ["battle_start_effects", "戦闘開始時"], ["on_draw_effects", "ドロー時"], ["end_turn_effects", "ターン終了時"]]:
+		if timing[0] == "effects" and card.has("after_combat_effects"):
+			continue
 		var summary = effects_summary(card.get(timing[0], []), false, host)
 		if summary != "":
 			lines.append("%s: %s" % [timing[1], summary])
@@ -100,17 +111,29 @@ func status_label(status_id: String) -> String:
 		"next_turn_draw_add": "次ターンドロー", "hand_limit_add": "手札上限", "enemy_damage_mul": "敵ダメージ倍率"
 	}.get(status_id, status_id)
 
-func battle_label(card: Dictionary, prefix: String, suffix: String) -> String:
-	var text = _truncate(str(card.get("text", "")), 34)
+func card_face(card: Dictionary, host) -> Dictionary:
+	return {
+		"effect": CardText.immediate_text(card),
+		"aftermath": CardText.after_combat_label(card.get("after_combat_effects", []), _backflow_events(host))
+	}
+
+func card_text(card: Dictionary, host = null, limit: int = 0) -> String:
+	if card.has("after_combat_effects"):
+		return CardText.description(card, _backflow_events(host))
+	var text = str(card.get("text", ""))
+	return _truncate(text, limit) if limit > 0 else text
+
+func battle_label(card: Dictionary, prefix: String, suffix: String, host = null) -> String:
+	var text = card_text(card, host, 34)
 	return "%s%s\n%s  %s%s" % [prefix, str(card.get("name", "Card")), target_badge(card), text, suffix]
 
-func reward_label(card: Dictionary) -> String:
-	return "%s\n[%s / %s / %s]\n%s" % [str(card.get("name", "Unknown")), str(card.get("rarity", "common")), cost_label(card), target_badge(card), _truncate(str(card.get("text", "")), 42)]
+func reward_label(card: Dictionary, host = null) -> String:
+	return "%s\n[%s / %s / %s]\n%s" % [str(card.get("name", "Unknown")), str(card.get("rarity", "common")), cost_label(card), target_badge(card), card_text(card, host, 42)]
 
 func shop_label(card: Dictionary, host) -> String:
 	var reason = _shop_unavailable_reason(card, host)
 	var suffix = "\n%s" % reason if reason != "" else ""
-	return "%s\n[%s / %s / MP %d]\n%s%s" % [str(card.get("name", "Unknown")), str(card.get("rarity", "common")), cost_label(card), _shop_cost(card, host), _truncate(str(card.get("text", "")), 38), suffix]
+	return "%s\n[%s / %s / MP %d]\n%s%s" % [str(card.get("name", "Unknown")), str(card.get("rarity", "common")), cost_label(card), _shop_cost(card, host), card_text(card, host, 38), suffix]
 
 func shop_tooltip(card: Dictionary, host) -> String:
 	if card.is_empty():
@@ -119,18 +142,12 @@ func shop_tooltip(card: Dictionary, host) -> String:
 	var tooltip = card_tooltip(card, host)
 	return "%s\n\n%s" % [reason, tooltip] if reason != "" else tooltip
 
+func _backflow_events(host) -> Dictionary:
+	var data = _data(host)
+	return data.backflow_events if data != null else {}
+
 func _effect_backflow_st_delta(effect: Dictionary, host) -> int:
-	var amount = int(effect.get("amount", 0))
-	match str(effect.get("op", "")):
-		"pressure_add":
-			var multiplier = 6
-			var data = _data(host)
-			if data != null:
-				multiplier = max(1, int(data.backflow_events.get("pressure_to_st_multiplier", multiplier)))
-			return amount * multiplier
-		"st_add": return amount
-		"st_sub": return -amount
-	return 0
+	return CardText.backflow_delta(effect, _backflow_events(host))
 
 func _buff_effect_summary(effect: Dictionary) -> String:
 	var meta = effect.get("meta", {})

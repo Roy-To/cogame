@@ -56,6 +56,8 @@ See `docs/DATA_SCHEMA.md` for the effect DSL and special handlers.
 - Immediate values show total enemy HP lost after Block and overkill, the change in player Block, remaining EN and backflow pressure. A win or loss stops the forecast before rewards or defeat progression. Random outcomes are estimates.
 - Targeting, hand and RNG changes occur on a private copy. An unavailable card shows the reason. Confirm and end-turn shortcuts are ignored while holding a card.
 - Changes in enemy HP and Block are attributed to the original enemy positions, including when a back-row unit advances. The UI marks defeated targets and omits individual predictions for randomized targets.
+- A draw from a pile with different on-draw, end-of-turn or passive effects uses neutral placeholders. The UI shows `引く札で変動` in place of an exact final HP. Drawing the last known card and drawing from a pile with identical triggers retain their effects. This also applies to power draws and reshuffles.
+- Memory cards show their current use-time effects and the pressure and MP due after combat. The header totals all queued costs, including the inspected card. On a guaranteed win it gives the pressure remaining after crossing any thresholds, before rewards. Cancelling restores the existing queue.
 
 ## Card rewards and night paths
 
@@ -125,6 +127,7 @@ Route IDs, ending IDs, and statistics keys are stable implementation identifiers
 
 Day events:
 
+- Day and night choices show immediate HP, MP, backflow pressure and queued rolls after applicable caps and relic bonuses. Reading previews include progress and completion rewards. Ambush previews show chance or guaranteed avoidance. They never reveal the encounter or roll the outcome.
 - Hint at route direction through atmosphere only.
 - Do not show route names.
 - Do not show exact hidden values.

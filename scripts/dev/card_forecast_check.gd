@@ -10,6 +10,8 @@ var failures = []
 func _init() -> void:
 	game.setup(state, 88, false)
 	_expect(_cases(), "Targeted card forecast checks did not finish")
+	_expect(_hidden_draws(), "Hidden draw checks did not finish")
+	_expect(_aftermath(), "After-combat checks did not finish")
 	_expect(_catalog(), "Card catalog comparison did not finish")
 	for message in failures:
 		push_error(message)
@@ -98,6 +100,54 @@ func _cases() -> bool:
 	_battle("atk_three_slices")
 	result = _preview()
 	_expect(result.immediate_uncertain and result.uncertain and result.ending.uncertain, "Random target must mark the projection as an estimate")
+	return true
+
+func _hidden_draws() -> bool:
+	for pile in ["draw_pile", "discard_pile"]:
+		for curse in ["curse_grit", "curse_blank", "curse_rumin", "curse_choke", "curse_gaze"]:
+			_battle("skl_breath")
+			state.hp = 8
+			state.battle.draw_pile = []
+			state.battle[pile] = [game.data.get_card("atk_strike"), game.data.get_card(curse)]
+			var first = _preview()
+			state.battle[pile].reverse()
+			_expect(first == _preview(), "Preview revealed the order of %s in %s" % [curse, pile])
+			_expect(first.get("unknown_draw", false) and first.ending.uncertain, "Missing draw warning for %s in %s" % [curse, pile])
+			_expect(not Forecast.predict(game).uncertain, "An undrawn card must not affect the turn forecast")
+	_battle("skl_breath")
+	state.hp = 8
+	state.battle.draw_pile = [game.data.get_card("curse_grit")]
+	var only = _preview()
+	_expect(not only.uncertain and only.ending.lethal, "A known last card must keep its end-turn effect")
+	state.battle.draw_pile = [game.data.get_card("atk_strike"), game.data.get_card("def_defend")]
+	_expect(not _preview().uncertain, "Ordinary draws have no effect on the forecast")
+	_battle("atk_strike")
+	state.battle.draw_pile.append(game.data.get_card("curse_grit"))
+	_expect(not _preview().uncertain, "Do not warn if no card will be drawn")
+	state.battle.active_powers = [{"power": {"card_cadence": 1, "card_cadence_draw": 1}}]
+	_expect(_preview().get("unknown_draw", false), "Indirect power draws must also protect the draw order")
+	return true
+
+func _aftermath() -> bool:
+	_battle("mem_closed_door")
+	state.st = 90
+	state.battle.enemies[0].hp = 10
+	state.battle.enemies[1].hp = 0
+	game._sync_enemy_mirror_from_current()
+	var win = _preview()
+	_expect(win.victory and win.st == 90 and win.ending.is_empty(), "Winning card must stop at victory")
+	_expect(win.get("after_combat") == {"st_gain": 18, "st_after": 8, "rolls": 1, "mp_delta": 0}, "Missing winning card pressure at threshold")
+	game.play_battle_card(0)
+	_expect(state.st == 8 and state.backflow_total_count == 1, "Victory projection should agree with the real reward transition")
+	_battle("mem_pressing_hand")
+	state.battle.after_combat_effects = game.data.get_card("mem_closed_door").after_combat_effects
+	var before = Forecast.predict(game)
+	var result = _preview()
+	_expect(not result.victory and result.st == state.st, "Deferred costs must not be charged during the turn")
+	_expect(before.get("after_combat", {}).get("st_gain") == 18, "Pending pressure should be visible without selecting a card")
+	_expect(result.get("after_combat", {}).get("st_gain") == 42 and result.get("after_combat", {}).get("mp_delta") == -1, "Combine prior and new costs including MP")
+	game.play_battle_card(0)
+	_expect(Forecast.predict(game) == result.ending, "Queued cost changed after selecting a card")
 	return true
 
 func _catalog() -> bool:

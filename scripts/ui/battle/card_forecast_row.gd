@@ -1,4 +1,4 @@
-extends HBoxContainer
+extends BoxContainer
 
 const GOLD = Color("ffcf76")
 const MINT = Color("a4ebd4")
@@ -15,28 +15,39 @@ var energy: Label
 var pressure: Label
 var without: Label
 var with_card: Label
+var aftermath: Label
+var detail_hint := ""
 var reason: Label
 var metrics: HBoxContainer
+var actions := HBoxContainer.new()
+var outcomes := HBoxContainer.new()
+var divider := VSeparator.new()
 
 func _init() -> void:
 	hide()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", 16)
-	var name_box = _column(self)
+	for row in [actions, outcomes]:
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 14)
+	add_child(actions)
+	add_child(divider)
+	add_child(outcomes)
+	var name_box = _column(actions)
 	title = _label(name_box, GOLD, captions)
 	target = _label(name_box, MUTED, captions)
-	reason = _label(self, GOLD, captions)
+	reason = _label(actions, GOLD, captions)
 	metrics = HBoxContainer.new()
 	metrics.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	metrics.add_theme_constant_override("separation", 14)
-	add_child(metrics)
-	damage = _metric("与ダメ", CORAL)
-	block = _metric("防御", Color("89d5fa"))
-	energy = _metric("残りEN", GOLD)
-	pressure = _metric("逆流値", Color.WHITE)
-	metrics.add_child(VSeparator.new())
-	without = _metric("そのまま終了", MUTED)
-	with_card = _metric("使って終了", MINT)
+	actions.add_child(metrics)
+	damage = _metric(metrics, "与ダメ", CORAL)
+	block = _metric(metrics, "防御", Color("89d5fa"))
+	energy = _metric(metrics, "残りEN", GOLD)
+	pressure = _metric(metrics, "逆流値", Color.WHITE)
+	without = _metric(outcomes, "そのまま終了", MUTED)
+	with_card = _metric(outcomes, "使って終了", MINT)
+	aftermath = _metric(outcomes, "戦闘後", GOLD)
 	set_portrait(false, 1.0)
 
 func _column(parent: Container) -> VBoxContainer:
@@ -56,14 +67,17 @@ func _label(parent: Container, color: Color, group: Array[Label]) -> Label:
 	group.append(label)
 	return label
 
-func _metric(caption: String, color: Color) -> Label:
-	var column = _column(metrics)
+func _metric(row: HBoxContainer, caption: String, color: Color) -> Label:
+	var column = _column(row)
 	_label(column, MUTED, captions).text = caption
 	return _label(column, color, values)
 
 func set_portrait(portrait: bool, scale_factor: float) -> void:
+	vertical = portrait
+	divider.visible = not portrait and outcomes.visible
+	add_theme_constant_override("separation", 4 if portrait else 12)
 	for label in captions + values:
-		var base = (22 if portrait else 16) if label in captions else (26 if portrait else 20)
+		var base = (26 if portrait else 16) if label in captions else (34 if portrait else 20)
 		label.set_meta(&"accessibility_base_font_size", base)
 		label.add_theme_font_size_override("font_size", roundi(base * scale_factor))
 
@@ -75,14 +89,17 @@ func show_result(card: Dictionary, target_text: String, result: Dictionary, base
 	reason.text = str(result.get("reason", ""))
 	reason.visible = reason.text != ""
 	metrics.visible = not reason.visible
+	outcomes.visible = metrics.visible
+	divider.visible = not vertical and metrics.visible
 	if reason.visible:
 		return
 	damage.text = str(result.damage)
 	block.text = "%+d" % result.block
 	energy.text = str(result.energy)
 	pressure.text = _pressure(result.st, result.rolls)
+	detail_hint = show_aftermath(aftermath, result.get("after_combat", {}), result.victory and not result.immediate_uncertain)
 	without.text = _end_text(baseline)
-	without.add_theme_color_override("font_color", CORAL if baseline.lethal else MUTED)
+	without.add_theme_color_override("font_color", GOLD if baseline.get("unknown_draw", false) else (CORAL if baseline.lethal else MUTED))
 	if result.ending.is_empty():
 		with_card.text = "勝利" if result.victory else "HP0 危険"
 	else:
@@ -92,7 +109,10 @@ func show_result(card: Dictionary, target_text: String, result: Dictionary, base
 		if result.ending.is_empty():
 			with_card.text = "目安 " + with_card.text
 	var lethal = int(result.ending.get("hp_after", result.hp)) <= 0
-	with_card.add_theme_color_override("font_color", CORAL if lethal else MINT)
+	var draw = result.get("unknown_draw", false) or result.ending.get("unknown_draw", false)
+	with_card.add_theme_color_override("font_color", GOLD if draw else (CORAL if lethal else MINT))
+	if draw:
+		detail_hint += "\n引く札によって結果が変わります。数値は引いた札の効果を除いた目安です。"
 
 func summary(card: Dictionary) -> String:
 	var first = "%s ／ %s" % [card.name, target.text]
@@ -100,12 +120,28 @@ func summary(card: Dictionary) -> String:
 		return first + "\n" + reason.text
 	return "%s\n敵のHP減少合計 %s ／ 防御 %s ／ 残りEN %s ／ 逆流値 %s\nそのまま終了　%s\n使って終了　%s" % [
 		first, damage.text, block.text, energy.text, pressure.text, without.text, with_card.text
-	]
+	] + detail_hint
 
-func _pressure(st: int, rolls: int) -> String:
+static func show_aftermath(value: Label, cost: Dictionary, victory: bool = false) -> String:
+	var column = value.get_parent()
+	column.visible = not cost.is_empty()
+	if cost.is_empty():
+		return ""
+	var mp = " MP%+d" % cost.mp_delta if cost.mp_delta != 0 else ""
+	column.get_child(0).text = "戦闘後" + mp
+	value.text = "逆流%+d" % cost.st_gain
+	var hint = "\n戦闘後の合計　逆流値%+d%s" % [cost.st_gain, mp]
+	if victory:
+		value.text = "逆流" + _pressure(cost.st_after, cost.rolls)
+		hint += "（報酬前の%s）" % value.text
+	return hint
+
+static func _pressure(st: int, rolls: int) -> String:
 	return str(st) + ("(%d回)" % rolls if rolls > 0 else "")
 
 func _end_text(forecast: Dictionary) -> String:
+	if forecast.get("unknown_draw", false):
+		return "引く札で変動"
 	var prefix = "目安 " if forecast.uncertain else ""
 	var hp = "HP%d" % forecast.hp_after if not forecast.lethal else "HP0危険"
 	return "%s%s 逆流%s" % [prefix, hp, _pressure(forecast.st_after, forecast.rolls)]

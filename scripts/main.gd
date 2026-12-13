@@ -3525,24 +3525,14 @@ func _event_choice_preview_card() -> Dictionary:
 		var memory_action = _ensure_dict(current_actions[event_choice_confirm_index])
 		if str(memory_action.get("arg", "")) == "touch":
 			return _memory_touch_card()
-	var choice = _selected_event_choice()
-	for effect_variant in _ensure_array(choice.get("effects", [])):
-		var effect = _ensure_dict(effect_variant)
-		if str(effect.get("op", "")) != "card_add":
-			continue
-		var card = director.data.get_card(str(effect.get("card_id", ""))) if director != null else {}
-		if not card.is_empty():
-			return card
+	if state != null and state.phase == "event" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
+		return current_actions[event_choice_confirm_index].get("event_card", {})
 	return {}
 
 func _refresh_event_choice_previews() -> void:
-	var choice = _selected_event_choice()
 	var card = _event_choice_preview_card()
-	var effect_text = _effects_summary(choice.get("effects", []), true) if not choice.is_empty() else ""
-	if str(choice.get("goto", "")) == "__open_shop__":
-		effect_text = "ショップへ"
-	var has_confirmation = not choice.is_empty()
-	var confirmation_label = "選択効果："
+	var has_confirmation = not _selected_event_choice().is_empty() and event_choice_confirm_index < current_actions.size()
+	var effect_text = str(current_actions[event_choice_confirm_index].label) if has_confirmation else ""
 	if state != null and state.phase == "memory_choice" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
 		var memory_action = _ensure_dict(current_actions[event_choice_confirm_index])
 		var memory_choice = director.memory_choice_spec(str(memory_action.get("arg", ""))) if director != null else {}
@@ -3557,12 +3547,10 @@ func _refresh_event_choice_previews() -> void:
 			memory_effect_text
 		]
 		has_confirmation = true
-		confirmation_label = "選択内容："
 	elif state != null and state.phase == "final_choice" and event_choice_confirm_index >= 0 and event_choice_confirm_index < current_actions.size():
 		var final_action = _ensure_dict(current_actions[event_choice_confirm_index])
 		effect_text = "扉の先を見て、結末を受け入れます。" if str(final_action.get("arg", "")) == "see" else "扉を閉じ、夜明けを見ずに進みます。"
 		has_confirmation = true
-		confirmation_label = "選択内容："
 	for preview_variant in [mobile_event_choice_preview, desktop_event_choice_preview]:
 		var preview = _ensure_dict(preview_variant)
 		if preview.is_empty():
@@ -3573,7 +3561,14 @@ func _refresh_event_choice_previews() -> void:
 		preview["panel"].visible = should_show
 		if not should_show:
 			continue
-		preview["effect_label"].text = "%s%s" % [confirmation_label, effect_text]
+		var text = "選択内容：" + effect_text
+		if not is_mobile_preview and state.phase == "event":
+			var parts = text.split("　")
+			var lines = []
+			for i in range(0, parts.size(), 2):
+				lines.append("　".join(parts.slice(i, i + 2)))
+			text = "\n".join(lines)
+		preview["effect_label"].text = text
 		var show_preview_card = not card.is_empty()
 		preview["card_center"].visible = show_preview_card
 		if card.is_empty():
@@ -3643,19 +3638,29 @@ func _on_action_unhovered(index: int) -> void:
 		_reset_event_choice_confirmation()
 		_refresh_event_choice_previews()
 
-func _position_desktop_event_choice_preview(action_index: int) -> void:
+func _position_desktop_event_choice_preview(action_index: int, after_layout: bool = false) -> void:
 	if desktop_event_choice_preview.is_empty() or action_index < 0 or action_index >= action_buttons.size():
 		return
 	var panel = desktop_event_choice_preview.get("panel")
 	var button = action_buttons[action_index]
-	if panel == null or button == null:
+	if panel == null or button == null or not panel.visible or action_index != event_choice_confirm_index:
 		return
 	var viewport_size = get_viewport_rect().size
 	var button_rect = button.get_global_rect()
-	var popup_size = Vector2(maxf(330.0, panel.size.x), maxf(460.0, panel.size.y))
+	if not after_layout:
+		# Wrapping the new detail text changes the minimum height on the next layout.
+		panel.custom_minimum_size.x = minf(440.0, viewport_size.x - 24.0)
+		call_deferred("_position_desktop_event_choice_preview", action_index, true)
+	panel.reset_size()
+	var popup_size = panel.size
 	var popup_x = button_rect.end.x + 12.0
 	if popup_x + popup_size.x > viewport_size.x - 12.0:
-		popup_x = button_rect.position.x - popup_size.x - 12.0
+		# Full-width rows put their labels on the left. Keep those visible
+		# unless the pointer itself is over the right-hand side.
+		popup_x = viewport_size.x - popup_size.x - 12.0
+		var pointer = get_viewport().get_mouse_position()
+		if button_rect.has_point(pointer) and pointer.x >= popup_x:
+			popup_x = button_rect.position.x - popup_size.x - 12.0
 	popup_x = clampf(popup_x, 12.0, maxf(12.0, viewport_size.x - popup_size.x - 12.0))
 	var popup_y = clampf(button_rect.position.y - 90.0, 12.0, maxf(12.0, viewport_size.y - popup_size.y - 12.0))
 	panel.position = Vector2(popup_x, popup_y) - global_position
@@ -4198,11 +4203,40 @@ func _render_card_visual(visual: Dictionary, card: Dictionary, disabled: bool, s
 	visual["cost"].text = "X" if int(card.get("cost", -1)) < 0 else str(int(card.get("cost", 0)))
 	visual["name"].text = str(card.get("name", "Card"))
 	visual["type"].text = "%s / %s" % [_card_type_label(card_type), _card_target_badge(card).trim_prefix("対象:")]
-	visual["effect"].text = str(card.get("text", ""))
+	var face = card_copy_presenter.card_face(card, self)
+	visual["effect"].text = face.effect
+	_set_card_aftermath_label(visual, face.aftermath)
 	var shop_price = visual.get("shop_price")
 	if shop_price != null:
 		shop_price.visible = shop_price_mp >= 0
 		shop_price.text = "MP %d" % shop_price_mp if shop_price_mp >= 0 else ""
+
+func _set_card_aftermath_label(visual: Dictionary, text: String) -> void:
+	var badge = visual.get("aftermath")
+	if text.is_empty():
+		if badge != null and badge.visible:
+			badge.hide()
+			_set_card_visual_rect(visual.effect, 0.105, 0.72, 0.895, 0.96)
+		return
+	_set_card_visual_rect(visual.effect, 0.085, 0.72, 0.915, 0.96)
+	if badge == null:
+		badge = CardWidgets.make_card_visual_label(visual.root, 11, HORIZONTAL_ALIGNMENT_CENTER)
+		badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		var style = StyleBoxFlat.new()
+		style.bg_color = Color("26152e", 0.93)
+		badge.add_theme_stylebox_override("normal", style)
+		badge.add_theme_color_override("font_color", Color("fff2c8"))
+		_set_card_visual_rect(badge, 0.09, 0.49, 0.91, 0.59)
+		visual["aftermath"] = badge
+		visual.root.resized.connect(_resize_card_aftermath_label.bind(badge))
+		_resize_card_aftermath_label(badge)
+	badge.text = text
+	badge.show()
+
+func _resize_card_aftermath_label(badge: Label) -> void:
+	var base_size = clampi(roundi(badge.get_parent().size.x / 15.0), 11, 16)
+	badge.set_meta(ACCESSIBILITY_FONT_SIZE_KEYS.font_size, base_size)
+	_apply_accessibility_to_node(badge, float(settings.get("text_scale", 1.0)))
 
 func _apply_pixel_card_frame(visual: Dictionary, card_type: String) -> void:
 	var active = _pixel_art_prototype_enabled()
@@ -4244,27 +4278,16 @@ func _hide_card_visual(visual: Dictionary) -> void:
 func _card_type_label(card_type: String) -> String:
 	return card_copy_presenter.type_label(card_type)
 
-func _event_choice_label(choice: Dictionary) -> String:
-	return str(choice.get("label", "選択"))
+func _event_choice_label(choice: Dictionary, summary: String) -> String:
+	var label = str(choice.get("label", "選択"))
+	return label if summary.is_empty() or summary == label else "%s\n%s" % [label, summary]
 
-func _event_choice_tooltip(choice: Dictionary) -> String:
-	var book_id = _event_choice_book_id(choice)
-	if book_id != "" and state != null and state.completed_books.has(book_id):
+func _event_choice_tooltip(choice: Dictionary, forecast: Dictionary) -> String:
+	if _event_choice_is_completed_book(choice):
 		return "この周回では読了済みです。"
-	var card_lines = []
-	for effect_variant in choice.get("effects", []):
-		if typeof(effect_variant) != TYPE_DICTIONARY:
-			continue
-		var effect = effect_variant
-		if str(effect.get("op", "")) != "card_add":
-			continue
-		var card = director.data.get_card(str(effect.get("card_id", ""))) if director != null else {}
-		if card.is_empty():
-			continue
-		card_lines.append(_card_tooltip(card))
-	if card_lines.is_empty():
-		return ""
-	return "獲得カード\n\n%s" % "\n\n".join(card_lines)
+	if forecast.card.is_empty():
+		return forecast.summary
+	return "%s\n\n獲得カード\n%s" % [forecast.summary, _card_tooltip(forecast.card)]
 
 func _event_choice_book_id(choice: Dictionary) -> String:
 	for effect_variant in _ensure_array(choice.get("effects", [])):
@@ -4761,10 +4784,10 @@ func _card_target_badge(card: Dictionary) -> String:
 	return card_copy_presenter.target_badge(card)
 
 func _battle_card_label(card: Dictionary, prefix: String, suffix: String) -> String:
-	return card_copy_presenter.battle_label(card, prefix, suffix)
+	return card_copy_presenter.battle_label(card, prefix, suffix, self)
 
 func _reward_card_label(card: Dictionary) -> String:
-	return card_copy_presenter.reward_label(card)
+	return card_copy_presenter.reward_label(card, self)
 
 func _shop_relic_offer(index: int) -> Dictionary:
 	if state == null or index < 0 or index >= state.shop_relic_offers.size():
