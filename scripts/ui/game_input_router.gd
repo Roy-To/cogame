@@ -416,7 +416,8 @@ static func _handle_main_touch_scroll(host, event: InputEvent) -> bool:
 			host.main_touch_scroll_dragging = true
 			# The page can scroll in canvas units before the gesture crosses
 			# the button's threshold in display pixels. Cancel its click now.
-			if host.card_touch.finger == event.index and (host._story_phase_supported() or host._uses_option_list()):
+			var scrolling_page = host.game_scroll.get_v_scroll_bar().is_visible_in_tree()
+			if host.card_touch.finger == event.index and (scrolling_page or host._story_phase_supported() or host._uses_option_list()):
 				host.card_touch.cancel()
 		host.game_scroll.scroll_vertical = host.main_touch_scroll_start_value - int(drag_delta.y)
 		host.get_viewport().set_input_as_handled()

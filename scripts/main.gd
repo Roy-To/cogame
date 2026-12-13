@@ -3841,9 +3841,14 @@ func _scroll_mobile_night_to_index(index: int) -> void:
 func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 	if mobile_night_scroll == null:
 		return
+	var portrait = mobile_night_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+	var drag_threshold = MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD
+	if portrait:
+		# Allow a few screen pixels of wobble without losing a tap. Larger
+		# swipes still clear the preview and suppress the synthesized click.
+		drag_threshold = TOUCH_SCROLL_THRESHOLD * get_viewport_rect().size.x / maxf(1, get_window().size.x)
 	if event is InputEventMouseButton:
-		# In portrait the outer game scroll owns the vertical wheel.
-		if event.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP] and mobile_night_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
+		if portrait and event.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
 			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			mobile_night_scroll.scroll_horizontal += 120
@@ -3863,9 +3868,11 @@ func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and mobile_night_scroll_dragging:
 		var pointer_position = event.global_position if not event.global_position.is_zero_approx() else event.position
 		var drag_delta = pointer_position.x - mobile_night_scroll_drag_start_pointer.x
-		if absf(drag_delta) >= MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD:
+		if absf(drag_delta) >= drag_threshold:
 			mobile_night_scroll_drag_moved = true
 			night_preview.clear()
+			if portrait:
+				return
 			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_drag_start_value, mobile_night_scroll_drag_start_pointer.x, pointer_position.x)
 			mobile_night_scroll.mouse_default_cursor_shape = Control.CURSOR_DRAG
 			mobile_night_scroll.accept_event()
@@ -3879,9 +3886,11 @@ func _on_mobile_night_scroll_gui_input(event: InputEvent) -> void:
 			mobile_night_scroll_touch_index = -1
 	elif event is InputEventScreenDrag and event.index == mobile_night_scroll_touch_index:
 		var drag_delta = event.position.x - mobile_night_scroll_touch_start_pointer.x
-		if absf(drag_delta) >= MOBILE_NIGHT_SCROLL_DRAG_THRESHOLD:
+		if absf(drag_delta) >= drag_threshold:
 			mobile_night_scroll_drag_moved = true
 			night_preview.clear()
+			if portrait:
+				return
 			mobile_night_scroll.scroll_horizontal = _night_scroll_drag_target(mobile_night_scroll_touch_start_value, mobile_night_scroll_touch_start_pointer.x, event.position.x)
 			mobile_night_scroll.accept_event()
 

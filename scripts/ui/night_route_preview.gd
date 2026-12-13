@@ -58,11 +58,17 @@ func register_node(button: Button, index: int, enabled: bool) -> void:
 		_bind(button)
 
 func _bind(button: Button) -> void:
-	button.mouse_entered.connect(_show.bind(button))
+	button.mouse_entered.connect(_hover.bind(button))
 	button.button_down.connect(_show.bind(button))
 	button.focus_entered.connect(_focus.bind(button))
 	button.mouse_exited.connect(_leave.bind(button))
 	button.focus_exited.connect(_leave.bind(button))
+
+func _hover(button: Button) -> void:
+	# A touch release can synthesize mouse-enter after rotation. Touch
+	# previews start on button-down and end when the gesture is canceled.
+	if host.input_mode_manager.mode != host.input_mode_manager.MODE_TOUCH:
+		_show(button)
 
 func _focus(button: Button) -> void:
 	if host.input_mode_manager.uses_focus_navigation():
